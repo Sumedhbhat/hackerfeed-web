@@ -16,24 +16,25 @@ import { storyRows } from "./stories";
 
 export type FixtureRow = Record<string, unknown>;
 
+/** Every table with its demo rows, parents before the rows that reference them. */
+export const fixtureTables = [
+	[schema.appUsers, appUserRows],
+	[schema.stories, storyRows],
+	[schema.favorites, favoriteRows],
+	[schema.hfOrganizations, organizationRows],
+	[schema.hfPapers, paperRows],
+	[schema.paperFavorites, paperFavoriteRows],
+	[schema.palettes, paletteRows],
+	[schema.userPreferences, userPreferencesRows],
+	[schema.activityEvents, activityEventRows],
+	[schema.hfAuthors, authorRows],
+	[schema.hfPaperAuthors, paperAuthorRows],
+	[schema.hfPaperKeywords, paperKeywordRows],
+	[schema.hfDailyPaperEntries, dailyPaperEntryRows],
+	[schema.hfIngestionRuns, ingestionRunRows],
+] as const;
+
 /** Every demo row, keyed by SQL table name. */
 export const databaseFixtures = new Map<string, FixtureRow[]>(
-	(
-		[
-			[schema.appUsers, appUserRows],
-			[schema.stories, storyRows],
-			[schema.favorites, favoriteRows],
-			[schema.hfOrganizations, organizationRows],
-			[schema.hfPapers, paperRows],
-			[schema.paperFavorites, paperFavoriteRows],
-			[schema.palettes, paletteRows],
-			[schema.userPreferences, userPreferencesRows],
-			[schema.activityEvents, activityEventRows],
-			[schema.hfAuthors, authorRows],
-			[schema.hfPaperAuthors, paperAuthorRows],
-			[schema.hfPaperKeywords, paperKeywordRows],
-			[schema.hfDailyPaperEntries, dailyPaperEntryRows],
-			[schema.hfIngestionRuns, ingestionRunRows],
-		] as const
-	).map(([table, rows]) => [getTableName(table), rows]),
+	fixtureTables.map(([table, rows]) => [getTableName(table), rows]),
 );

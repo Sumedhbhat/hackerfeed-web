@@ -1,4 +1,3 @@
-import "@tanstack/react-start/server-only";
 import { http } from "@hackerfeed/runtime/http";
 import type { HuggingFaceDailyPaper } from "./schema";
 import { validateHuggingFaceDailyPapersResponse } from "./schema";

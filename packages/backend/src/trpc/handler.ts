@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import type { AuthenticatedWorkosUser } from "../auth/current-user";
 import type { DatabaseContext } from "../database/client";

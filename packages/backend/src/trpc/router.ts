@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import {
 	readingDaysInputSchema,
 	readingDaysOutputSchema,
@@ -42,7 +40,7 @@ import {
 	storiesLastViewedOutputSchema,
 	storyViewInputSchema,
 } from "@hackerfeed/entity-state/view-activity";
-import * as Sentry from "@sentry/cloudflare";
+import * as Sentry from "@sentry/core/server";
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import {
@@ -130,6 +128,8 @@ type ViewActivityApiService = {
 
 const t = initTRPC.context<TrpcContext>().create({
 	transformer: superjson,
+	// The demo build runs this router in the browser.
+	allowOutsideOfServer: true,
 });
 
 const tracedProcedure = t.procedure.use(Sentry.trpcMiddleware());

@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import {
 	favorites as favoritesTable,

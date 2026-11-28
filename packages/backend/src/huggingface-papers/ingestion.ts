@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import { logger } from "@hackerfeed/runtime/logger";
 import type { DatabaseContext } from "../database/client";
 import { fetchHuggingFaceDailyPapersEdition } from "./client";

@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import {
 	type Account,
 	BUILT_IN_PALETTES,
