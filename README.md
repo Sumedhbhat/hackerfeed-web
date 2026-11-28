@@ -39,10 +39,9 @@ checks.
 | `web` | `apps/web` | The frontend Worker (TanStack Start): routes, pages, hooks, demo data, Vite and Wrangler config |
 | `api` | `apps/api` | The API Worker: origin check, CORS, the D1 binding, the papers cron, Wrangler config |
 | `ui` | `packages/ui` | Atoms, molecules and the design tokens stylesheet |
-| `entities` | `packages/entities` | Every type and Zod schema the frontend and the backend both use, Hacker News records included |
 | `runtime` | `packages/runtime` | Logger, trace headers and client-trace linking, Sentry data policy, HTTP client |
 | `backend` | `packages/backend` | Services, repositories, the Drizzle schema, migrations and the tRPC router |
-| `entity-state` | `packages/entity-state` | The backend's API types (`AppRouter`, feature flags), type-only |
+| `entity-state` | `packages/entity-state` | Every model the web app and the API share, one folder per domain (`models.ts`: Zod schemas and types, Hacker News records included), plus the backend's API types (`AppRouter`, feature flags) |
 | `api-client` | `packages/api-client` | Browser transports for tRPC and feature flags |
 | `state-backend` | `apps/state-backend` | The Terraform state Worker |
 | `infra-prod` | `infra/cloudflare-prod` | Terraform root for the `prod` state |
@@ -61,7 +60,7 @@ Run one project's targets with Nx, for example `bunx nx test backend` or
 `bunx nx run-many -t typecheck,test -p ui,web`. `bunx nx graph` draws the
 project graph.
 
-To add a shared library, copy a small one such as `packages/entities`,
+To add a shared library, copy a small one such as `packages/runtime`,
 rename it in `package.json` and `project.json`, and run `bun install`. Nx finds
 its `typecheck` and `test` targets, so CI checks it without workflow changes.
 
@@ -355,14 +354,11 @@ backend's code is in `packages/backend`; `apps/api` is its only host.
 - The browser reaches backend behavior only over HTTP, through the clients in
   `packages/api-client`, at `VITE_API_URL`. `api-client` sees the backend
   only as types, through `packages/entity-state` (tRPC infers its client from
-  the router's type). `entity-state` exports only types, so
-  `verbatimModuleSyntax` makes every import of it `import type`, and a Biome
-  rule stops `api-client` importing `backend` directly.
-- Only `apps/web`, `apps/api`, `apps/web-e2e` and `api-client` (tagged
-  `scope:web` in Nx) may import `entity-state`: a Biome `noRestrictedImports`
-  rule rejects it everywhere else.
-- Every type or schema used on both sides lives in `packages/entities`, never
-  next to the Drizzle tables. The backend maps rows to these DTOs.
+  the router's type, which `entity-state` re-exports with `export type`). A
+  Biome rule stops `api-client` importing `backend` directly.
+- Every model used on both sides lives in `packages/entity-state`, one folder
+  per domain, never next to the Drizzle tables. The backend maps rows to these
+  DTOs. Code only one side uses stays on that side.
 - `packages/ui` is presentational: no app code, workspace packages, API clients
   or auth.
 
@@ -460,4 +456,4 @@ the default reaches them.
 item already written. Readers pick the chat on `/settings` (ChatGPT, Claude,
 Perplexity or Grok); the choice is `user_preferences.chatProvider`, returned by
 `account.me`, so it follows them too. Providers and their prompt URLs live in
-`@hackerfeed/entities/chat-providers`.
+`@hackerfeed/entity-state/chat-providers`.
