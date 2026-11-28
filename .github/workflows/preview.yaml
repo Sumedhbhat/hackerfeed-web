@@ -129,7 +129,7 @@ jobs:
           | **Commit preview** | $version_url |
           | **Commit** | \`${HEAD_SHA:0:7}\` |
 
-          Fixture-backed static demo. Fixed demo session; favorites and views reset on refresh. No database, real sign-in, or AI connections. Does not validate migrations or backend behavior."
+          Fixture-backed static demo: the API's own routes run in the browser over an in-memory copy of the database. Fixed demo session; favorites and views reset on refresh. No real sign-in, D1 or AI connections."
 
           comment_id=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate \
             --jq "map(select(.body | startswith(\"$marker\"))) | first | .id // empty")
