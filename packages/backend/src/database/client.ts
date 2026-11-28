@@ -5,6 +5,11 @@ import {
 	drizzle,
 } from "drizzle-orm/d1";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
+import {
+	type AsyncBatchRemoteCallback,
+	type AsyncRemoteCallback,
+	drizzle as drizzleRemote,
+} from "drizzle-orm/sqlite-proxy";
 
 export type D1DatabaseBinding = AnyD1Database;
 
@@ -20,4 +25,12 @@ export function createDatabaseContext(
 	binding: D1DatabaseBinding,
 ): DatabaseContext {
 	return drizzle(binding, { schema });
+}
+
+/** A database reached through callbacks: the demo's in-memory SQLite. */
+export function createRemoteDatabaseContext(
+	run: AsyncRemoteCallback,
+	batch: AsyncBatchRemoteCallback,
+): DatabaseContext {
+	return drizzleRemote(run, batch, { schema });
 }

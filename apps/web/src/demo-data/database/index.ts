@@ -1,5 +1,4 @@
 import * as schema from "@hackerfeed/entity-state/tables";
-import { getTableName } from "drizzle-orm";
 import { activityEventRows } from "./activity-events";
 import { appUserRows } from "./app-users";
 import { paletteRows, userPreferencesRows } from "./appearance";
@@ -33,8 +32,3 @@ export const fixtureTables = [
 	[schema.hfDailyPaperEntries, dailyPaperEntryRows],
 	[schema.hfIngestionRuns, ingestionRunRows],
 ] as const;
-
-/** Every demo row, keyed by SQL table name. */
-export const databaseFixtures = new Map<string, FixtureRow[]>(
-	fixtureTables.map(([table, rows]) => [getTableName(table), rows]),
-);

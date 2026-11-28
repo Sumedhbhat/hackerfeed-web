@@ -1,8 +1,8 @@
-import type { DatabaseContext } from "@hackerfeed/backend/database/client";
+import {
+	createRemoteDatabaseContext,
+	type DatabaseContext,
+} from "@hackerfeed/backend/database/client";
 import { migrations } from "@hackerfeed/backend/database/migrations";
-import * as schema from "@hackerfeed/entity-state/tables";
-import { sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/sqlite-proxy";
 import type { Database } from "sql.js";
 import initSqlJs from "sql.js/dist/sql-wasm-inline.js";
 import { fixtureTables } from "#/demo-data/database";
@@ -53,7 +53,7 @@ export async function createDemoDatabase(): Promise<DatabaseContext> {
 	sqlite.exec("PRAGMA foreign_keys = ON;");
 	for (const migration of migrations) sqlite.exec(migration);
 
-	const database = drizzle(
+	const database = createRemoteDatabaseContext(
 		async (statement, params, method) =>
 			query(sqlite, statement, params, method),
 		async (batch) => {
@@ -69,16 +69,14 @@ export async function createDemoDatabase(): Promise<DatabaseContext> {
 				throw error;
 			}
 		},
-		{ schema },
 	);
 
 	for (const [table, rows] of fixtureTables)
 		if (rows.length > 0) await database.insert(table).values([...rows]);
 	const [days, minutes] = seededHistoryShift();
-	const { activityEvents } = schema;
-	await database.update(activityEvents).set({
-		occurredAt: sql`datetime(${activityEvents.occurredAt}, ${days}, ${minutes})`,
-		lastUpdatedDate: sql`datetime(${activityEvents.lastUpdatedDate}, ${days}, ${minutes})`,
-	});
+	sqlite.run(
+		'UPDATE activity_events SET "occurredAt" = datetime("occurredAt", ?, ?), "lastUpdatedDate" = datetime("lastUpdatedDate", ?, ?)',
+		[days, minutes, days, minutes],
+	);
 	return database;
 }
