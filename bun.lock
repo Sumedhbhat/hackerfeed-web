@@ -40,7 +40,7 @@
         "@base-ui/react": "^1.9.0",
         "@cloudflare/vite-plugin": "^1.64.0",
         "@hackerfeed/api-client": "workspace:*",
-        "@hackerfeed/entities": "workspace:*",
+        "@hackerfeed/entity-state": "workspace:*",
         "@hackerfeed/runtime": "workspace:*",
         "@hackerfeed/ui": "workspace:*",
         "@sentry/cloudflare": "^11.7.0",
@@ -118,7 +118,7 @@
     "packages/backend": {
       "name": "@hackerfeed/backend",
       "dependencies": {
-        "@hackerfeed/entities": "workspace:*",
+        "@hackerfeed/entity-state": "workspace:*",
         "@hackerfeed/runtime": "workspace:*",
         "@sentry/cloudflare": "^11.7.0",
         "@sentry/core": "^11.7.0",
@@ -136,19 +136,14 @@
         "wrangler": "^4.151.0",
       },
     },
-    "packages/entities": {
-      "name": "@hackerfeed/entities",
+    "packages/entity-state": {
+      "name": "@hackerfeed/entity-state",
       "dependencies": {
         "zod": "^4.6.5",
       },
       "devDependencies": {
-        "vitest": "^5.0.4",
-      },
-    },
-    "packages/entity-state": {
-      "name": "@hackerfeed/entity-state",
-      "devDependencies": {
         "@hackerfeed/backend": "workspace:*",
+        "vitest": "^5.0.4",
       },
     },
     "packages/runtime": {
@@ -356,8 +351,6 @@
     "@hackerfeed/api-client": ["@hackerfeed/api-client@workspace:packages/api-client"],
 
     "@hackerfeed/backend": ["@hackerfeed/backend@workspace:packages/backend"],
-
-    "@hackerfeed/entities": ["@hackerfeed/entities@workspace:packages/entities"],
 
     "@hackerfeed/entity-state": ["@hackerfeed/entity-state@workspace:packages/entity-state"],
 

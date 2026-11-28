@@ -5,7 +5,7 @@ import {
 	paletteSchema,
 	type ThemeMode,
 	themeModeSchema,
-} from "@hackerfeed/entities/appearance";
+} from "@hackerfeed/entity-state/appearance";
 import { Store } from "@tanstack/store";
 import { z } from "zod";
 import {

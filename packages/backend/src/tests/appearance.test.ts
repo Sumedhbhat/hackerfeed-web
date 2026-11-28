@@ -2,7 +2,7 @@ import {
 	BUILT_IN_PALETTES,
 	DEFAULT_PALETTE,
 	MAX_PALETTES_PER_USER,
-} from "@hackerfeed/entities/appearance";
+} from "@hackerfeed/entity-state/appearance";
 import { describe, expect } from "vitest";
 import { palettes, userPreferences } from "../database/schema";
 import { appUserIdOf } from "./support/seed";

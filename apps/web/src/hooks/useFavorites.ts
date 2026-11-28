@@ -1,4 +1,4 @@
-import type { ViewedStoryRecord } from "@hackerfeed/entities/hacker-news";
+import type { ViewedStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import { useStore } from "@tanstack/react-store";
 import { Store } from "@tanstack/store";
 import { useEffect } from "react";

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import {
 	BUILT_IN_PALETTES,
 	DEFAULT_PALETTE,
-} from "@hackerfeed/entities/appearance";
+} from "@hackerfeed/entity-state/appearance";
 import { beforeEach, describe, expect, it } from "vitest";
 import themeInit from "../theme-init.js?raw";
 import {

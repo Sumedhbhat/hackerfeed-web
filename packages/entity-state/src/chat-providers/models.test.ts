@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildChatUrl, chatProviderIdSchema } from "./chat-providers";
+import { buildChatUrl, chatProviderIdSchema } from "./models";
 
 describe("buildChatUrl", () => {
 	it.each(chatProviderIdSchema.options)(

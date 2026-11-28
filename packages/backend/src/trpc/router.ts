@@ -3,7 +3,7 @@ import "@tanstack/react-start/server-only";
 import {
 	readingDaysInputSchema,
 	readingDaysOutputSchema,
-} from "@hackerfeed/entities/analytics";
+} from "@hackerfeed/entity-state/analytics";
 import {
 	accountOutputSchema,
 	paletteIdInputSchema,
@@ -12,27 +12,27 @@ import {
 	paletteSchema,
 	paletteUpdateInputSchema,
 	preferencesUpdateInputSchema,
-} from "@hackerfeed/entities/appearance";
+} from "@hackerfeed/entity-state/appearance";
 import {
 	favoriteStoriesOutputSchema,
 	favoriteStoryIdInputSchema,
 	hackerNewsStorySchema,
 	importedFavoritesOutputSchema,
 	importLocalFavoritesInputSchema,
-} from "@hackerfeed/entities/favorites";
-import type { HackerNewsStoryRecord } from "@hackerfeed/entities/hacker-news";
+} from "@hackerfeed/entity-state/favorites";
+import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import {
 	type PaperFavoritesListInput,
 	type PaperFavoritesListOutput,
 	paperFavoriteInputSchema,
 	paperFavoritesListInputSchema,
 	paperFavoritesListOutputSchema,
-} from "@hackerfeed/entities/paper-favorites";
+} from "@hackerfeed/entity-state/paper-favorites";
 import {
 	type PaperEdition,
 	paperEditionInputSchema,
 	paperEditionOutputSchema,
-} from "@hackerfeed/entities/papers";
+} from "@hackerfeed/entity-state/papers";
 import {
 	type PaperViewAction,
 	paperViewInputSchema,
@@ -41,7 +41,7 @@ import {
 	storiesLastViewedInputSchema,
 	storiesLastViewedOutputSchema,
 	storyViewInputSchema,
-} from "@hackerfeed/entities/view-activity";
+} from "@hackerfeed/entity-state/view-activity";
 import * as Sentry from "@sentry/cloudflare";
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";

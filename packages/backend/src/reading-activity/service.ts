@@ -1,6 +1,6 @@
 import "@tanstack/react-start/server-only";
 
-import type { ReadingDay } from "@hackerfeed/entities/analytics";
+import type { ReadingDay } from "@hackerfeed/entity-state/analytics";
 import {
 	type AuthenticatedWorkosUser,
 	resolveCurrentWorkosUser,

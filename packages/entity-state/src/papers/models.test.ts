@@ -3,7 +3,7 @@ import {
 	arxivIdSchema,
 	editionPaperSchema,
 	paperPresentationSchema,
-} from "./papers";
+} from "./models";
 
 const paper = {
 	abstract: "Original abstract",

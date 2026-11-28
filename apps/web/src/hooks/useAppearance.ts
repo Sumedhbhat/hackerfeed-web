@@ -5,11 +5,11 @@ import {
 	type PaletteInput,
 	type PreferencesUpdateInput,
 	type ThemeMode,
-} from "@hackerfeed/entities/appearance";
+} from "@hackerfeed/entity-state/appearance";
 import {
 	type ChatProviderId,
 	DEFAULT_CHAT_PROVIDER,
-} from "@hackerfeed/entities/chat-providers";
+} from "@hackerfeed/entity-state/chat-providers";
 import {
 	useIsMutating,
 	useMutation,

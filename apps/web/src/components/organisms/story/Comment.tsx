@@ -1,4 +1,4 @@
-import type { HackerNewsCommentRecord } from "@hackerfeed/entities/hacker-news";
+import type { HackerNewsCommentRecord } from "@hackerfeed/entity-state/hacker-news";
 import {
 	Collapsible,
 	CollapsiblePanel,

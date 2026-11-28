@@ -1,7 +1,7 @@
-import { readingDaysOutputSchema } from "@hackerfeed/entities/analytics";
-import { favoriteStoriesOutputSchema } from "@hackerfeed/entities/favorites";
-import { paperFavoritesListOutputSchema } from "@hackerfeed/entities/paper-favorites";
-import { paperEditionOutputSchema } from "@hackerfeed/entities/papers";
+import { readingDaysOutputSchema } from "@hackerfeed/entity-state/analytics";
+import { favoriteStoriesOutputSchema } from "@hackerfeed/entity-state/favorites";
+import { paperFavoritesListOutputSchema } from "@hackerfeed/entity-state/paper-favorites";
+import { paperEditionOutputSchema } from "@hackerfeed/entity-state/papers";
 import { render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { snapshotPapers } from "#/demo-data/snapshot";

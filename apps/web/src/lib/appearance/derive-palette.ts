@@ -1,4 +1,4 @@
-import type { PaletteColors } from "@hackerfeed/entities/appearance";
+import type { PaletteColors } from "@hackerfeed/entity-state/appearance";
 import {
 	clampChroma,
 	formatHex,

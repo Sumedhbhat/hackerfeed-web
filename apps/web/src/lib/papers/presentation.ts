@@ -1,8 +1,8 @@
 import {
 	buildChatUrl,
 	type ChatProviderId,
-} from "@hackerfeed/entities/chat-providers";
-import type { PaperFeedPaper } from "@hackerfeed/entities/papers";
+} from "@hackerfeed/entity-state/chat-providers";
+import type { PaperFeedPaper } from "@hackerfeed/entity-state/papers";
 
 /** What a paper row needs to render; shared by the feed and saved papers. */
 export type PaperPresentation = Omit<

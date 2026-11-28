@@ -1,4 +1,4 @@
-import type { ReadingDay } from "@hackerfeed/entities/analytics";
+import type { ReadingDay } from "@hackerfeed/entity-state/analytics";
 import { Row } from "@hackerfeed/ui/atoms/Row";
 import { StatTile } from "@hackerfeed/ui/molecules/StatTile";
 import { BookOpen, Flame, Trophy } from "lucide-react";

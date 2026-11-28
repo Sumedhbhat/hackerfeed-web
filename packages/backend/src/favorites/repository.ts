@@ -1,6 +1,6 @@
 import "@tanstack/react-start/server-only";
 
-import type { HackerNewsStoryRecord } from "@hackerfeed/entities/hacker-news";
+import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import { and, desc, eq, inArray, notExists, type SQL } from "drizzle-orm";
 import {
 	activityEventSelection,

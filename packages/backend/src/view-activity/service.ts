@@ -1,11 +1,11 @@
 import "@tanstack/react-start/server-only";
 
-import type { HackerNewsStoryRecord } from "@hackerfeed/entities/hacker-news";
+import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import type {
 	PaperViewAction,
 	StoryLastViewed,
 	StoryViewAction,
-} from "@hackerfeed/entities/view-activity";
+} from "@hackerfeed/entity-state/view-activity";
 import {
 	type AuthenticatedWorkosUser,
 	resolveCurrentWorkosUser,

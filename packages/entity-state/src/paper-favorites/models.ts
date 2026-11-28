@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { arxivIdSchema, paperPresentationSchema } from "./papers";
+import { arxivIdSchema, paperPresentationSchema } from "../papers/models";
 
 export const paperFavoriteInputSchema = z
 	.object({

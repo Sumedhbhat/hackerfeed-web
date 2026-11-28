@@ -20,7 +20,7 @@
     "@base-ui/react": "^1.9.0",
     "@cloudflare/vite-plugin": "^1.64.0",
     "@hackerfeed/api-client": "workspace:*",
-    "@hackerfeed/entities": "workspace:*",
+    "@hackerfeed/entity-state": "workspace:*",
     "@hackerfeed/runtime": "workspace:*",
     "@hackerfeed/ui": "workspace:*",
     "@sentry/cloudflare": "^11.7.0",

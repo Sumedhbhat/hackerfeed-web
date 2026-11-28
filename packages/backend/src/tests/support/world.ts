@@ -1,8 +1,8 @@
 import type {
 	PaletteInput,
 	PreferencesUpdateInput,
-} from "@hackerfeed/entities/appearance";
-import type { HackerNewsStoryRecord } from "@hackerfeed/entities/hacker-news";
+} from "@hackerfeed/entity-state/appearance";
+import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import type { DatabaseContext } from "../../database/client";
 import type { TestApi } from "./api";
 import { type DailyPapersEntry, hnStory } from "./data";

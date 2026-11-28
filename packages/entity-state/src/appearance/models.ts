@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { chatProviderIdSchema } from "./chat-providers";
+import { chatProviderIdSchema } from "../chat-providers/models";
 
 export const themeModeSchema = z.enum(["light", "dark", "auto"]);
 export type ThemeMode = z.infer<typeof themeModeSchema>;

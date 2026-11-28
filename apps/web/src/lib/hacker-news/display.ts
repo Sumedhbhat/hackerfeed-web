@@ -1,8 +1,8 @@
 import {
 	buildChatUrl,
 	type ChatProviderId,
-} from "@hackerfeed/entities/chat-providers";
-import type { HackerNewsStoryRecord } from "@hackerfeed/entities/hacker-news";
+} from "@hackerfeed/entity-state/chat-providers";
+import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 
 const RELATIVE_TIME_FORMATTER = new Intl.RelativeTimeFormat("en", {
 	numeric: "auto",

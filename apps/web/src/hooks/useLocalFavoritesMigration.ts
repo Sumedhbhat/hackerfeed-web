@@ -1,5 +1,5 @@
-import { hackerNewsStorySchema } from "@hackerfeed/entities/favorites";
-import type { HackerNewsStoryRecord } from "@hackerfeed/entities/hacker-news";
+import { hackerNewsStorySchema } from "@hackerfeed/entity-state/favorites";
+import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import { useEffect, useRef } from "react";
 import { reportError } from "#/lib/errors/report-error";
 import {

@@ -1,5 +1,5 @@
-import type { SavedPaper } from "@hackerfeed/entities/paper-favorites";
-import type { PaperFeedPaper } from "@hackerfeed/entities/papers";
+import type { SavedPaper } from "@hackerfeed/entity-state/paper-favorites";
+import type { PaperFeedPaper } from "@hackerfeed/entity-state/papers";
 import {
 	useMutation,
 	useMutationState,

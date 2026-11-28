@@ -1,7 +1,7 @@
 import {
 	CHAT_PROVIDERS,
 	chatProviderIdSchema,
-} from "@hackerfeed/entities/chat-providers";
+} from "@hackerfeed/entity-state/chat-providers";
 import { PanelSection } from "@hackerfeed/ui/atoms/PanelSection";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { Text } from "@hackerfeed/ui/atoms/Text";
