@@ -10,7 +10,7 @@ It runs as two Cloudflare Workers: the web app (`apps/web`) and its API
 - TanStack Start, TanStack Router, TanStack Query, React 19
 - Cloudflare Workers: the web app via `@cloudflare/vite-plugin`, the API via Wrangler
 - Cloudflare D1 with Drizzle ORM migrations
-- tRPC for the browser-to-backend application boundary
+- oRPC for the browser-to-backend boundary, contract-first
 - WorkOS AuthKit for authentication
 - Sentry for browser and Worker observability
 - Biome and Vitest for quality checks
@@ -40,9 +40,10 @@ checks.
 | `api` | `apps/api` | The API Worker: origin check, CORS, the D1 binding, the papers cron, Wrangler config |
 | `ui` | `packages/ui` | Atoms, molecules and the design tokens stylesheet |
 | `runtime` | `packages/runtime` | Logger, trace headers and client-trace linking, Sentry data policy, HTTP client |
-| `backend` | `packages/backend` | Services, repositories, migrations and the tRPC router |
-| `entity-state` | `packages/entity-state` | Every model the web app and the API share, one folder per domain (`models.ts`: Zod schemas and types, Hacker News records included; `tables.ts`: Drizzle tables), plus the backend's API types (`AppRouter`, feature flags) |
-| `api-client` | `packages/api-client` | Browser transports for tRPC and feature flags |
+| `backend` | `packages/backend` | Services, repositories, migrations and the oRPC router that implements the contract |
+| `entity-state` | `packages/entity-state` | Every model the web app and the API share, one folder per domain: Zod schemas and types (`models.ts`), the API contract (`contract.ts`), Drizzle tables (`tables.ts`), feature-flag names |
+| `api-client` | `packages/api-client` | Browser transports for the API and feature flags |
+| `error-policy` | `packages/error-policy` | Turns any failure into a named kind, a message a reader can read and one log entry |
 | `state-backend` | `apps/state-backend` | The Terraform state Worker |
 | `infra-prod` | `infra/cloudflare-prod` | Terraform root for the `prod` state |
 | `infra-deploy` | `infra/deploy-access` | Terraform root for the production-only `deploy` state |
@@ -60,7 +61,7 @@ Run one project's targets with Nx, for example `bunx nx test backend` or
 `bunx nx run-many -t typecheck,test -p ui,web`. `bunx nx graph` draws the
 project graph.
 
-To add a shared library, copy a small one such as `packages/runtime`,
+To add a shared library, copy a small one such as `packages/error-policy`,
 rename it in `package.json` and `project.json`, and run `bun install`. Nx finds
 its `typecheck` and `test` targets, so CI checks it without workflow changes.
 
@@ -154,8 +155,8 @@ bun run db:migrate:local
 gh workflow run deploy.yaml
 ```
 
-The API Worker creates one typed `DatabaseContext` from its D1 binding. tRPC
-contexts, services, and repositories receive that Drizzle context; application
+The API Worker creates one typed `DatabaseContext` from its D1 binding. The
+oRPC context, services, and repositories receive that Drizzle context; application
 code must not access `env.DB` directly outside the Worker boundary.
 
 ## Activity analytics
@@ -350,18 +351,19 @@ backend's code is in `packages/backend`; `apps/api` is its only host.
   backend code: TanStack Start's import protection (`apps/web/vite.config.ts`)
   fails both its client and server builds on any backend import. The demo
   build is the one exception: it runs the backend's router in the browser over
-  an in-memory SQLite (`apps/web/src/lib/trpc/demo.ts`), and deploys fail if
+  an in-memory SQLite (`apps/web/src/lib/rpc/demo.ts`), and deploys fail if
   that build reaches production. Its responses carry a `Content-Security-Policy` whose
   `connect-src` lists only the web app, the API, WorkOS, Hacker News and
   Sentry (`apps/web/src/server/content-security-policy.ts`).
 - The browser reaches backend behavior only over HTTP, through the clients in
-  `packages/api-client`, at `VITE_API_URL`. `api-client` sees the backend
-  only as types, through `packages/entity-state` (tRPC infers its client from
-  the router's type, which `entity-state` re-exports with `export type`). A
-  Biome rule stops `api-client` importing `backend` directly.
-- Every model used on both sides lives in `packages/entity-state`, one folder
-  per domain: Zod schemas and types in `models.ts`, Drizzle tables in
-  `tables.ts`. The backend maps rows to the DTOs. Code only one side uses stays on that side.
+  `packages/api-client`, at `VITE_API_URL`. The API's shape is the oRPC
+  contract in `packages/entity-state`: the backend implements it
+  (`implement(contract)`), and `api-client` takes its types from it, so the
+  web side never imports the backend. A Biome rule stops `api-client`
+  importing `backend`.
+- Every model used on both sides lives in `packages/entity-state`: schemas,
+  the contract, the Drizzle tables and the feature-flag names. Code only one
+  side uses stays on that side.
 - `packages/ui` is presentational: no app code, workspace packages, API clients
   or auth.
 
@@ -375,8 +377,9 @@ entry, and dependency cycles. Nx's ESLint boundary rule isn't used:
 typescript-eslint needs the TypeScript JS API, and TypeScript 7 doesn't ship
 one.
 
-tRPC is the current application boundary. Route handlers adapt HTTP/tRPC
-requests to backend services; durable domain behavior belongs in services, and
+The oRPC contract is the application boundary. Handlers adapt each procedure
+to backend services; one middleware turns domain errors into API errors
+(`DOMAIN_ERRORS` in `packages/backend/src/rpc/router.ts`); durable domain behavior belongs in services, and
 database details belong in repositories.
 
 Story freshness is refresh-on-favorite for this rollout. Stale-on-read story

@@ -30,16 +30,17 @@ Every feature should serve this goal.
 
 HackerFeed is a Bun + Nx monorepo deployed as two Cloudflare Workers.
 
-- **`apps/web`** is the frontend: TanStack Start (SSR React) with TanStack Router, Query and Store. It never holds backend code or API routes. It only imports the backend's API types, through `import type` from `@hackerfeed/entity-state`. The demo build is the one exception: it runs the backend's router in the browser over an in-memory SQLite.
+- **`apps/web`** is the frontend: TanStack Start (SSR React) with TanStack Router, Query and Store. It never holds backend code or API routes; it gets the API's types from the contract in `@hackerfeed/entity-state`. The demo build is the one exception: it runs the backend's router in the browser over an in-memory SQLite.
 - **`apps/api`** is the API. It hosts `packages/backend` and is the only Worker that talks to the database (Cloudflare D1, through Drizzle).
-- **`packages/`** holds shared code: `ui` (atoms and molecules), `entity-state` (every model the frontend and backend share, one folder per domain: schemas and Drizzle tables, plus the backend's API types for the web side), `runtime` (logger and similar), `backend` and `api-client`. `api-client` may not import `backend` at all. Packages import each other only through their `package.json` `exports`, never by relative path.
+- **`packages/`** holds shared code: `ui` (atoms and molecules), `entity-state` (every model the frontend and backend share, one folder per domain: schemas, the oRPC API contract, Drizzle tables, feature-flag names), `runtime` (logger and similar), `backend` (implements the contract), `api-client` and `error-policy` (turns a failure into what the reader sees, logged once). `api-client` may not import `backend` at all. Packages import each other only through their `package.json` `exports`, never by relative path.
 
 ### How the pieces fit
 
 - **Hacker News data** comes straight from the public HN API in the browser (`apps/web/src/lib/hacker-news/`). The app fetches the story ID list first, then fetches each story as needed.
 - **Auth** uses WorkOS. The browser sends a bearer token, and the API checks it before any route runs. A user's ID always comes from the verified session, never from request input.
 - **Per-user data** lives in D1: preferences, palettes and reading activity. Every query is scoped to the signed-in user, and each table is read and written only through its owning module in `packages/backend`.
-- **Feature flags** are code, in `packages/backend/src/feature-flags/config.ts`. Use the `feature-flags` skill to change them.
+- **Errors**: services throw domain errors; one table in `packages/backend/src/rpc/router.ts` maps them to oRPC's common codes (`NOT_FOUND`, `BAD_REQUEST`…). The browser reads errors only through `@hackerfeed/error-policy`, never by status.
+- **Feature flags** are code: names in `packages/entity-state/src/feature-flags/models.ts`, rules in `packages/backend/src/feature-flags/config.ts`. Use the `feature-flags` skill to change them.
 - **Logging** goes through `logger` from `@hackerfeed/runtime/logger` (to Sentry and the console), never `console.*`.
 - **UI** follows atomic design. Tailwind classes go only in `packages/ui` atoms and molecules. Organisms and pages in `apps/web/src/components/` compose them without styling of their own.
 
