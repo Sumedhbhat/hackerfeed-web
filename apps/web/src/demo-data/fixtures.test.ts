@@ -1,4 +1,4 @@
-import * as schema from "@hackerfeed/backend/database/schema";
+import * as schema from "@hackerfeed/entity-state/tables";
 import { getTableColumns, getTableName, is } from "drizzle-orm";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { describe, expect, it, vi } from "vitest";

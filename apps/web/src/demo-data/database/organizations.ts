@@ -1,4 +1,4 @@
-import type { hfOrganizations } from "@hackerfeed/backend/database/schema";
+import type { hfOrganizations } from "@hackerfeed/entity-state/tables";
 import { ingestedTimestamps } from "../defaults";
 import { snapshotPapers } from "../snapshot";
 

@@ -1,12 +1,12 @@
-import { asc, eq } from "drizzle-orm";
-import { describe, expect, vi } from "vitest";
 import {
 	hfDailyPaperEntries,
 	hfIngestionRuns,
 	hfPaperAuthors,
 	hfPaperKeywords,
 	hfPapers,
-} from "../database/schema";
+} from "@hackerfeed/entity-state/tables";
+import { asc, eq } from "drizzle-orm";
+import { describe, expect, vi } from "vitest";
 import { fetchHuggingFaceDailyPapersEdition } from "../huggingface-papers/client";
 import { getPreviousIndiaEditionDate } from "../huggingface-papers/edition-date";
 import { runHuggingFaceDailyPapersIngestion } from "../huggingface-papers/ingestion";

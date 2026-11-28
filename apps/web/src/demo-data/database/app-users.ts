@@ -1,4 +1,4 @@
-import type { appUsers } from "@hackerfeed/backend/database/schema";
+import type { appUsers } from "@hackerfeed/entity-state/tables";
 
 type AppUser = typeof appUsers.$inferSelect;
 

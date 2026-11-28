@@ -1,8 +1,5 @@
 import "@tanstack/react-start/server-only";
 
-import { eq, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
-import type { DatabaseContext } from "../database/client";
 import {
 	hfAuthors,
 	hfDailyPaperEntries,
@@ -11,7 +8,10 @@ import {
 	hfPaperAuthors,
 	hfPaperKeywords,
 	hfPapers,
-} from "../database/schema";
+} from "@hackerfeed/entity-state/tables";
+import { eq, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+import type { DatabaseContext } from "../database/client";
 import type { HuggingFaceDailyPaper } from "./schema";
 
 export type IngestionCounts = {

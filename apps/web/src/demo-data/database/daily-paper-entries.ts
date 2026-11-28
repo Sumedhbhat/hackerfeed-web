@@ -1,4 +1,4 @@
-import type { hfDailyPaperEntries } from "@hackerfeed/backend/database/schema";
+import type { hfDailyPaperEntries } from "@hackerfeed/entity-state/tables";
 import { DEMO_DATE, ingestedTimestamps } from "../defaults";
 import { snapshotPapers } from "../snapshot";
 import { paperId } from "./papers";

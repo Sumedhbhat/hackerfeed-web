@@ -1,4 +1,4 @@
-import * as schema from "@hackerfeed/backend/database/schema";
+import * as schema from "@hackerfeed/entity-state/tables";
 import { getTableName } from "drizzle-orm";
 import { activityEventRows } from "./activity-events";
 import { appUserRows } from "./app-users";

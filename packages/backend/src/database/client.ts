@@ -1,7 +1,7 @@
 import "@tanstack/react-start/server-only";
 
+import * as schema from "@hackerfeed/entity-state/tables";
 import { type AnyD1Database, drizzle } from "drizzle-orm/d1";
-import * as schema from "./schema";
 
 export type D1DatabaseBinding = AnyD1Database;
 

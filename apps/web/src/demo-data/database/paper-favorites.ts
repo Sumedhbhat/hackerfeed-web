@@ -1,7 +1,4 @@
-import type {
-	hfPapers,
-	paperFavorites,
-} from "@hackerfeed/backend/database/schema";
+import type { hfPapers, paperFavorites } from "@hackerfeed/entity-state/tables";
 import { sqliteAt } from "../defaults";
 import { demoUser } from "./app-users";
 import { paperRows } from "./papers";

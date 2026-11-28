@@ -1,12 +1,12 @@
 import "@tanstack/react-start/server-only";
 
-import { and, desc, eq } from "drizzle-orm";
-import type { DatabaseContext } from "../database/client";
 import {
 	hfDailyPaperEntries,
 	hfIngestionRuns,
 	hfPapers,
-} from "../database/schema";
+} from "@hackerfeed/entity-state/tables";
+import { and, desc, eq } from "drizzle-orm";
+import type { DatabaseContext } from "../database/client";
 import { loadPaperMetadata } from "./paper-metadata";
 
 export type PaperFeedRecord = {

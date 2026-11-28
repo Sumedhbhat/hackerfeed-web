@@ -1,13 +1,13 @@
-import { asc, eq } from "drizzle-orm";
-import { describe, expect } from "vitest";
-import { UnauthorizedError } from "../auth/current-user";
-import type { DatabaseContext } from "../database/client";
 import {
 	activityEvents,
 	appUsers,
 	favorites,
 	stories,
-} from "../database/schema";
+} from "@hackerfeed/entity-state/tables";
+import { asc, eq } from "drizzle-orm";
+import { describe, expect } from "vitest";
+import { UnauthorizedError } from "../auth/current-user";
+import type { DatabaseContext } from "../database/client";
 import { createFavoriteServiceFromDatabase } from "../favorites/service";
 import { hnStory } from "./support/data";
 import { INTEGRATION, test } from "./support/test";

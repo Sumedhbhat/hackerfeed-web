@@ -5,7 +5,6 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./database/client": "./src/database/client.ts",
-		"./database/schema": "./src/database/schema.ts",
 		"./feature-flags/config": "./src/feature-flags/config.ts",
 		"./feature-flags/service": "./src/feature-flags/service.ts",
 		"./huggingface-papers/ingestion": "./src/huggingface-papers/ingestion.ts",

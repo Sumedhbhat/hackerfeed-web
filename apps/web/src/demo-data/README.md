@@ -17,7 +17,7 @@ the content is public Hacker News and Hugging Face data.
   shape; preview builds (`VITE_DEMO_DATA=true`) answer Hacker News requests
   from it (`src/lib/hacker-news/demo-api.ts`).
 - `database/<table>.ts`: every row of every D1 table, typed from
-  `packages/backend/src/database/schema.ts` and built from the snapshots
+  `@hackerfeed/entity-state/tables` and built from the snapshots
   (papers, authors, organizations, keywords, the day's edition) plus the demo
   reader's own rows (saved stories and papers, activity). `database/index.ts`
   lists them all. `defaults.ts` dates everything on the snapshot's edition day.

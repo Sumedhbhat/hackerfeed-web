@@ -1,7 +1,7 @@
+import { activityEvents, stories } from "@hackerfeed/entity-state/tables";
 import { describe, expect } from "vitest";
 import { insertActivityEvent, readerActivityEvents } from "../activity/events";
 import type { DatabaseContext } from "../database/client";
-import { activityEvents, stories } from "../database/schema";
 import { createUserRepository } from "../users/repository";
 import { INTEGRATION, test } from "./support/test";
 
