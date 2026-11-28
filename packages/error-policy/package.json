@@ -1,0 +1,15 @@
+{
+	"name": "@hackerfeed/error-policy",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/report-error.ts"
+	},
+	"dependencies": {
+		"@hackerfeed/runtime": "workspace:*",
+		"@trpc/client": "^11.19.0"
+	},
+	"devDependencies": {
+		"vitest": "^5.0.4"
+	}
+}

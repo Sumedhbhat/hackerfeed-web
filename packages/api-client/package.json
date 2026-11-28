@@ -16,6 +16,7 @@
 		"zod": "^4.6.5"
 	},
 	"devDependencies": {
+		"@hackerfeed/error-policy": "workspace:*",
 		"happy-dom": "^21.0.4",
 		"vitest": "^5.0.4"
 	}

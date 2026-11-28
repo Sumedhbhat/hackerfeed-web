@@ -1,7 +1,7 @@
 import { hackerNewsStorySchema } from "@hackerfeed/entity-state/favorites";
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
+import { reportError } from "@hackerfeed/error-policy";
 import { useEffect, useRef } from "react";
-import { reportError } from "#/lib/errors/report-error";
 import {
 	hasCompletedLocalFavoritesMigration,
 	markLocalFavoritesMigrationCompleted,

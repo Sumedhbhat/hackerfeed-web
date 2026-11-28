@@ -1,8 +1,8 @@
 import type { ViewedStoryRecord } from "@hackerfeed/entity-state/hacker-news";
+import { reportError } from "@hackerfeed/error-policy";
 import { useStore } from "@tanstack/react-store";
 import { Store } from "@tanstack/store";
 import { useEffect } from "react";
-import { reportError } from "#/lib/errors/report-error";
 import {
 	clearAllFavorites,
 	favoritesStore,

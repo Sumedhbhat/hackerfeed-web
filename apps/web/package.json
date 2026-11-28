@@ -21,6 +21,7 @@
     "@cloudflare/vite-plugin": "^1.64.0",
     "@hackerfeed/api-client": "workspace:*",
     "@hackerfeed/entity-state": "workspace:*",
+    "@hackerfeed/error-policy": "workspace:*",
     "@hackerfeed/runtime": "workspace:*",
     "@hackerfeed/ui": "workspace:*",
     "@sentry/cloudflare": "11.8.0",

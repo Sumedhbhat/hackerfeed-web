@@ -26,7 +26,7 @@ const trpcMock = vi.hoisted(() => ({
 
 const reportErrorMock = vi.hoisted(() => vi.fn());
 
-vi.mock("#/lib/errors/report-error", () => ({ reportError: reportErrorMock }));
+vi.mock("@hackerfeed/error-policy", () => ({ reportError: reportErrorMock }));
 
 vi.mock("#/hooks/useAuthSession", () => ({
 	useAuthSession: () => ({

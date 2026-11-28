@@ -41,6 +41,7 @@
         "@cloudflare/vite-plugin": "^1.64.0",
         "@hackerfeed/api-client": "workspace:*",
         "@hackerfeed/entity-state": "workspace:*",
+        "@hackerfeed/error-policy": "workspace:*",
         "@hackerfeed/runtime": "workspace:*",
         "@hackerfeed/ui": "workspace:*",
         "@sentry/cloudflare": "11.8.0",
@@ -113,6 +114,7 @@
         "zod": "^4.6.5",
       },
       "devDependencies": {
+        "@hackerfeed/error-policy": "workspace:*",
         "happy-dom": "^21.0.4",
         "vitest": "^5.0.4",
       },
@@ -144,6 +146,16 @@
       },
       "devDependencies": {
         "@hackerfeed/backend": "workspace:*",
+        "vitest": "^5.0.4",
+      },
+    },
+    "packages/error-policy": {
+      "name": "@hackerfeed/error-policy",
+      "dependencies": {
+        "@hackerfeed/runtime": "workspace:*",
+        "@trpc/client": "^11.19.0",
+      },
+      "devDependencies": {
         "vitest": "^5.0.4",
       },
     },
@@ -354,6 +366,8 @@
     "@hackerfeed/backend": ["@hackerfeed/backend@workspace:packages/backend"],
 
     "@hackerfeed/entity-state": ["@hackerfeed/entity-state@workspace:packages/entity-state"],
+
+    "@hackerfeed/error-policy": ["@hackerfeed/error-policy@workspace:packages/error-policy"],
 
     "@hackerfeed/runtime": ["@hackerfeed/runtime@workspace:packages/runtime"],
 
