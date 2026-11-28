@@ -61,9 +61,9 @@ describe("saving a paper", () => {
 			const reader = api.as("user_1");
 
 			await expect(
-				reader.paperFavorites.add.mutate({ arxivId: "2607.00001" }),
+				reader.paperFavorites.add({ arxivId: "2607.00001" }),
 			).resolves.toEqual({ arxivId: "2607.00001" });
-			await reader.paperFavorites.add.mutate({ arxivId: "2607.00001" });
+			await reader.paperFavorites.add({ arxivId: "2607.00001" });
 
 			expect(await savedBy(database)).toMatchObject([
 				{ workosUserId: "user_1" },
@@ -79,9 +79,9 @@ describe("saving a paper", () => {
 		INTEGRATION,
 		async ({ api, database }) => {
 			await expect(
-				api.as("user_1").paperFavorites.add.mutate({ arxivId: "2607.99999" }),
+				api.as("user_1").paperFavorites.add({ arxivId: "2607.99999" }),
 			).rejects.toMatchObject({
-				data: { code: "NOT_FOUND" },
+				code: "NOT_FOUND",
 				message: "Paper 2607.99999 was not found",
 			});
 			expect(await savedBy(database)).toEqual([]);
@@ -100,8 +100,8 @@ describe("saving a paper", () => {
 				{ arxivId: "2607.00001", appUserId: "forged-user" },
 			]) {
 				await expect(
-					reader.paperFavorites.add.mutate(input as { arxivId: string }),
-				).rejects.toMatchObject({ data: { code: "BAD_REQUEST" } });
+					reader.paperFavorites.add(input as { arxivId: string }),
+				).rejects.toMatchObject({ code: "BAD_REQUEST" });
 			}
 			expect(await savedBy(database)).toEqual([]);
 		},
@@ -114,9 +114,12 @@ describe("saving a paper", () => {
 			"paperFavorites.remove",
 			"paperFavorites.clear",
 		]) {
-			const response = await api.request(`/api/trpc/${procedure}`, {
-				method: procedure.endsWith(".list") ? "GET" : "POST",
-			});
+			const response = await api.request(
+				`/api/rpc/${procedure.replace(".", "/")}`,
+				{
+					method: procedure.endsWith(".list") ? "GET" : "POST",
+				},
+			);
 			expect(response.status).toBe(401);
 		}
 	});
@@ -129,14 +132,12 @@ describe("removing saved papers", () => {
 		async ({ api, database, huggingFace }) => {
 			await ingestPapers({ database, huggingFace });
 			const one = api.as("user_1");
-			await one.paperFavorites.add.mutate({ arxivId: "2607.00001" });
-			await api
-				.as("user_2")
-				.paperFavorites.add.mutate({ arxivId: "2607.00001" });
+			await one.paperFavorites.add({ arxivId: "2607.00001" });
+			await api.as("user_2").paperFavorites.add({ arxivId: "2607.00001" });
 
-			await one.paperFavorites.remove.mutate({ arxivId: "2607.00001" });
-			await one.paperFavorites.remove.mutate({ arxivId: "2607.00001" });
-			await one.paperFavorites.remove.mutate({ arxivId: "2607.99999" });
+			await one.paperFavorites.remove({ arxivId: "2607.00001" });
+			await one.paperFavorites.remove({ arxivId: "2607.00001" });
+			await one.paperFavorites.remove({ arxivId: "2607.99999" });
 
 			expect(await savedBy(database)).toMatchObject([
 				{ workosUserId: "user_2" },
@@ -155,13 +156,11 @@ describe("removing saved papers", () => {
 		async ({ api, database, huggingFace }) => {
 			await ingestPapers({ database, huggingFace });
 			const one = api.as("user_1");
-			await one.paperFavorites.add.mutate({ arxivId: "2607.00001" });
-			await one.paperFavorites.add.mutate({ arxivId: "2607.00002" });
-			await api
-				.as("user_2")
-				.paperFavorites.add.mutate({ arxivId: "2607.00003" });
+			await one.paperFavorites.add({ arxivId: "2607.00001" });
+			await one.paperFavorites.add({ arxivId: "2607.00002" });
+			await api.as("user_2").paperFavorites.add({ arxivId: "2607.00003" });
 
-			await one.paperFavorites.clear.mutate();
+			await one.paperFavorites.clear();
 
 			expect(await savedBy(database)).toMatchObject([
 				{ workosUserId: "user_2" },
@@ -200,7 +199,7 @@ describe("listing saved papers", () => {
 			]);
 			const reader = api.as("user_1");
 			for (const arxivId of PAPERS) {
-				await reader.paperFavorites.add.mutate({ arxivId });
+				await reader.paperFavorites.add({ arxivId });
 			}
 			await database
 				.update(paperFavorites)
@@ -214,7 +213,7 @@ describe("listing saved papers", () => {
 					.all()
 			).sort((left, right) => right.id.localeCompare(left.id));
 
-			const firstPage = await reader.paperFavorites.list.query({ limit: 2 });
+			const firstPage = await reader.paperFavorites.list({ limit: 2 });
 			expect(firstPage.items.map((paper) => paper.arxivId)).toEqual(
 				byNewest.slice(0, 2).map(({ arxivId }) => arxivId),
 			);
@@ -223,7 +222,7 @@ describe("listing saved papers", () => {
 				createdAt: "2026-07-10 12:00:00",
 				id: byNewest[1]?.id,
 			});
-			const secondPage = await reader.paperFavorites.list.query({
+			const secondPage = await reader.paperFavorites.list({
 				cursor: firstPage.nextCursor ?? undefined,
 				limit: 2,
 			});
@@ -254,7 +253,7 @@ describe("listing saved papers", () => {
 		"never shows another reader's saves",
 		INTEGRATION,
 		async ({ world: { alice } }) => {
-			const listed = await alice.client.paperFavorites.list.query({});
+			const listed = await alice.client.paperFavorites.list({});
 
 			expect(listed.items.map(({ arxivId }) => arxivId)).toEqual(
 				alice.savedPapers,
@@ -271,9 +270,10 @@ describe("listing saved papers", () => {
 				{ readers: { carol: { readPapers: ["2606.00001"] } } },
 			);
 
-			await expect(carol.client.paperFavorites.list.query({})).resolves.toEqual(
-				{ items: [], nextCursor: null },
-			);
+			await expect(carol.client.paperFavorites.list({})).resolves.toEqual({
+				items: [],
+				nextCursor: null,
+			});
 		},
 	);
 
@@ -289,9 +289,9 @@ describe("listing saved papers", () => {
 				}),
 			]);
 			const reader = api.as("user_1");
-			await reader.paperFavorites.add.mutate({ arxivId: "2607.00001" });
+			await reader.paperFavorites.add({ arxivId: "2607.00001" });
 
-			const { items } = await reader.paperFavorites.list.query({});
+			const { items } = await reader.paperFavorites.list({});
 
 			expect(items[0]).toMatchObject({ githubRepo: null, projectPage: null });
 		},
@@ -302,8 +302,8 @@ describe("listing saved papers", () => {
 		INTEGRATION,
 		async (limit, { api }) => {
 			await expect(
-				api.as("user_1").paperFavorites.list.query({ limit }),
-			).rejects.toMatchObject({ data: { code: "BAD_REQUEST" } });
+				api.as("user_1").paperFavorites.list({ limit }),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
 		},
 	);
 
@@ -348,9 +348,9 @@ describe("listing saved papers", () => {
 		INTEGRATION,
 		async ([, cursor], { api }) => {
 			await expect(
-				api.as("user_1").paperFavorites.list.query({ cursor }),
+				api.as("user_1").paperFavorites.list({ cursor }),
 			).rejects.toMatchObject({
-				data: { code: "BAD_REQUEST" },
+				code: "BAD_REQUEST",
 				message: "Invalid paper favorites cursor",
 			});
 		},

@@ -32,7 +32,7 @@ function serverTraceFor(request: Request) {
 
 describe("client trace", () => {
 	it("never lets a forged sentry-trace become the server trace", () => {
-		const forged = new Request("https://hackerfeed.test/api/trpc", {
+		const forged = new Request("https://hackerfeed.test/api/rpc", {
 			headers: {
 				"sentry-trace": FORGED_SENTRY_TRACE,
 				baggage: "sentry-org_id=123,sentry-sampled=true",
@@ -50,7 +50,7 @@ describe("client trace", () => {
 
 	it("links the server trace to the browser trace the client claims", () => {
 		const request = withoutIncomingTrace(
-			new Request("https://hackerfeed.test/api/trpc", {
+			new Request("https://hackerfeed.test/api/rpc", {
 				headers: { [CLIENT_TRACE_HEADER]: FORGED_SENTRY_TRACE },
 			}),
 		);

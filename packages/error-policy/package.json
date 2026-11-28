@@ -3,11 +3,12 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		".": "./src/report-error.ts"
+		".": "./src/report-error.ts",
+		"./server-trace": "./src/server-trace.ts"
 	},
 	"dependencies": {
 		"@hackerfeed/runtime": "workspace:*",
-		"@trpc/client": "^11.19.0"
+		"@orpc/client": "1.16.2"
 	},
 	"devDependencies": {
 		"vitest": "^5.0.4"

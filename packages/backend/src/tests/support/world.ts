@@ -139,25 +139,25 @@ export async function seedWorld<Extra extends string = never>(
 		const workosUserId = `user_${name}`;
 		const client = services.api.as(workosUserId);
 		for (const id of seed.savedStories) {
-			await client.favorites.add.mutate(story(id));
+			await client.favorites.add(story(id));
 		}
 		for (const arxivId of seed.savedPapers) {
-			await client.paperFavorites.add.mutate({ arxivId });
+			await client.paperFavorites.add({ arxivId });
 		}
 		for (const id of seed.readStories) {
-			await client.views.story.mutate({ action: "read", story: story(id) });
+			await client.views.story({ action: "read", story: story(id) });
 		}
 		for (const arxivId of seed.readPapers) {
-			await client.views.paper.mutate({ action: "read", arxivId });
+			await client.views.paper({ action: "read", arxivId });
 		}
 		const paletteId = seed.palette
-			? (await client.palettes.create.mutate(seed.palette)).id
+			? (await client.palettes.create(seed.palette)).id
 			: null;
 		const preferences = paletteId
 			? { ...seed.preferences, paletteId }
 			: seed.preferences;
 		if (Object.keys(preferences).length > 0) {
-			await client.preferences.update.mutate(preferences);
+			await client.preferences.update(preferences);
 		}
 		const reader: WorldReader = {
 			...seed,

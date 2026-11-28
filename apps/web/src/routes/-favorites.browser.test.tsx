@@ -20,7 +20,7 @@ const authMock = vi.hoisted(() => ({
 	user: null as { id: string } | null,
 }));
 
-const trpcMock = vi.hoisted(() => ({
+const apiMock = vi.hoisted(() => ({
 	add: vi.fn(),
 	clear: vi.fn(),
 	list: vi.fn(),
@@ -38,19 +38,19 @@ vi.mock("#/hooks/useAuthSession", () => ({
 	}),
 }));
 
-vi.mock("#/lib/trpc/client", () => ({
-	createTrpcClient: vi.fn(() => ({
+vi.mock("#/lib/rpc/client", () => ({
+	createApiClient: vi.fn(() => ({
 		favorites: {
-			add: { mutate: trpcMock.add },
-			clear: { mutate: trpcMock.clear },
-			list: { query: trpcMock.list },
-			remove: { mutate: trpcMock.remove },
+			add: apiMock.add,
+			clear: apiMock.clear,
+			list: apiMock.list,
+			remove: apiMock.remove,
 		},
 		paperFavorites: {
-			add: { mutate: trpcMock.paperAdd },
-			clear: { mutate: trpcMock.paperClear },
-			list: { query: trpcMock.paperList },
-			remove: { mutate: trpcMock.paperRemove },
+			add: apiMock.paperAdd,
+			clear: apiMock.paperClear,
+			list: apiMock.paperList,
+			remove: apiMock.paperRemove,
 		},
 	})),
 }));
@@ -94,13 +94,13 @@ function makeStory(
 beforeEach(() => {
 	authMock.isLoading = false;
 	authMock.user = null;
-	trpcMock.add.mockResolvedValue(undefined);
-	trpcMock.clear.mockResolvedValue(undefined);
-	trpcMock.list.mockResolvedValue([]);
-	trpcMock.remove.mockResolvedValue(undefined);
-	trpcMock.paperClear.mockResolvedValue(undefined);
-	trpcMock.paperList.mockResolvedValue({ items: [], nextCursor: null });
-	trpcMock.paperRemove.mockResolvedValue(undefined);
+	apiMock.add.mockResolvedValue(undefined);
+	apiMock.clear.mockResolvedValue(undefined);
+	apiMock.list.mockResolvedValue([]);
+	apiMock.remove.mockResolvedValue(undefined);
+	apiMock.paperClear.mockResolvedValue(undefined);
+	apiMock.paperList.mockResolvedValue({ items: [], nextCursor: null });
+	apiMock.paperRemove.mockResolvedValue(undefined);
 	localStorage.clear();
 	clearAllFavorites();
 	vi.clearAllMocks();
@@ -171,7 +171,7 @@ describe("favorites route search", () => {
 describe("FavoritesPage backend source of truth", () => {
 	it("renders backend favorites with database count and saved order", async () => {
 		authMock.user = { id: "workos-favorites-page-list" };
-		trpcMock.list.mockResolvedValue([
+		apiMock.list.mockResolvedValue([
 			makeStory({ id: 2, title: "Database newest saved", time: 10 }),
 			makeStory({ id: 1, title: "Database oldest saved", time: 20 }),
 		]);
@@ -192,7 +192,7 @@ describe("FavoritesPage backend source of truth", () => {
 
 	it("moves focus to the row that takes an unsaved story's place", async () => {
 		authMock.user = { id: "workos-favorites-page-focus" };
-		trpcMock.list.mockResolvedValue([
+		apiMock.list.mockResolvedValue([
 			makeStory({ id: 1, title: "First" }),
 			makeStory({ id: 2, title: "Second" }),
 			makeStory({ id: 3, title: "Third" }),
@@ -214,7 +214,7 @@ describe("FavoritesPage backend source of truth", () => {
 
 	it("offers Undo after unsaving, which puts the story back", async () => {
 		authMock.user = { id: "workos-favorites-page-undo" };
-		trpcMock.list.mockResolvedValue([
+		apiMock.list.mockResolvedValue([
 			makeStory({ id: 1, title: "Keep" }),
 			makeStory({ id: 2, title: "Oops" }),
 		]);
@@ -228,8 +228,8 @@ describe("FavoritesPage backend source of truth", () => {
 		});
 		fireEvent.click(undo);
 
-		expect(trpcMock.add).toHaveBeenCalledTimes(1);
-		expect(trpcMock.add).toHaveBeenCalledWith(
+		expect(apiMock.add).toHaveBeenCalledTimes(1);
+		expect(apiMock.add).toHaveBeenCalledWith(
 			expect.objectContaining({ id: 2, title: "Oops" }),
 		);
 		expect(
@@ -242,7 +242,7 @@ describe("FavoritesPage backend source of truth", () => {
 
 	it("puts focus on a paper's Saved button once Undo brings it back", async () => {
 		authMock.user = { id: "paper-undo-user" };
-		trpcMock.paperList.mockResolvedValue({
+		apiMock.paperList.mockResolvedValue({
 			items: [
 				savedPaper(),
 				savedPaper({ arxivId: "2607.00002", title: "Older Paper" }),
@@ -250,7 +250,7 @@ describe("FavoritesPage backend source of truth", () => {
 			nextCursor: null,
 		});
 		// The server takes a moment, so the row returns after Undo is gone.
-		trpcMock.paperAdd.mockImplementation(
+		apiMock.paperAdd.mockImplementation(
 			() => new Promise((resolve) => setTimeout(resolve, 150)),
 		);
 		render(<FavoritesPage activeType="papers" />);
@@ -274,7 +274,7 @@ describe("FavoritesPage backend source of truth", () => {
 
 	it("has no axe violations with saved stories", async () => {
 		authMock.user = { id: "workos-favorites-page-axe" };
-		trpcMock.list.mockResolvedValue([
+		apiMock.list.mockResolvedValue([
 			makeStory({ id: 1, title: "First" }),
 			makeStory({ id: 2, title: "Second" }),
 		]);
@@ -286,7 +286,7 @@ describe("FavoritesPage backend source of truth", () => {
 	it("does not render local favorites after backend favorites load", async () => {
 		toggleFavorite(makeStory({ id: 10, title: "Local saved story" }));
 		authMock.user = { id: "workos-favorites-page-source" };
-		trpcMock.list.mockResolvedValue([
+		apiMock.list.mockResolvedValue([
 			makeStory({ id: 20, title: "Database saved story" }),
 		]);
 
@@ -304,7 +304,7 @@ describe("FavoritesPage backend source of truth", () => {
 describe("FavoritesPage paper collection", () => {
 	it("filters saved papers by title, author or topic", async () => {
 		authMock.user = { id: "paper-search-user" };
-		trpcMock.paperList.mockResolvedValue({
+		apiMock.paperList.mockResolvedValue({
 			items: [
 				savedPaper(),
 				savedPaper({
@@ -345,7 +345,7 @@ describe("FavoritesPage paper collection", () => {
 
 	it("renders canonical paper links in newest-saved order and removes with the star", async () => {
 		authMock.user = { id: "paper-page-user" };
-		trpcMock.paperList.mockResolvedValue({
+		apiMock.paperList.mockResolvedValue({
 			items: [
 				savedPaper(),
 				savedPaper({
@@ -384,7 +384,7 @@ describe("FavoritesPage paper collection", () => {
 			}),
 		);
 		await waitFor(() =>
-			expect(trpcMock.paperRemove).toHaveBeenCalledWith({
+			expect(apiMock.paperRemove).toHaveBeenCalledWith({
 				arxivId: "2607.00001",
 			}),
 		);
@@ -396,7 +396,7 @@ describe("FavoritesPage paper collection", () => {
 
 	it("clears only papers after confirmation", async () => {
 		authMock.user = { id: "paper-clear-user" };
-		trpcMock.paperList.mockResolvedValue({
+		apiMock.paperList.mockResolvedValue({
 			items: [
 				savedPaper(),
 				savedPaper({ arxivId: "2607.00002", title: "Older Paper" }),
@@ -411,10 +411,10 @@ describe("FavoritesPage paper collection", () => {
 		const dialog = await screen.findByRole("alertdialog", {
 			name: "Clear all saved papers?",
 		});
-		expect(trpcMock.paperClear).not.toHaveBeenCalled();
+		expect(apiMock.paperClear).not.toHaveBeenCalled();
 		fireEvent.click(within(dialog).getByRole("button", { name: "Clear" }));
-		await waitFor(() => expect(trpcMock.paperClear).toHaveBeenCalledTimes(1));
-		expect(trpcMock.clear).not.toHaveBeenCalled();
+		await waitFor(() => expect(apiMock.paperClear).toHaveBeenCalledTimes(1));
+		expect(apiMock.clear).not.toHaveBeenCalled();
 		expect(await screen.findByText("No saved papers yet")).toBeTruthy();
 		// Clear is confirmed in a dialog, so its toast has no Undo.
 		expect(await screen.findByText("Removed 2 from Saved")).toBeTruthy();
@@ -423,7 +423,7 @@ describe("FavoritesPage paper collection", () => {
 
 	it("shows an initial paper load failure and recovers on refresh", async () => {
 		authMock.user = { id: "paper-recovery-user" };
-		trpcMock.paperList
+		apiMock.paperList
 			.mockRejectedValueOnce(new Error("load failed"))
 			.mockResolvedValueOnce({ items: [savedPaper()], nextCursor: null });
 		render(<FavoritesPage activeType="papers" />);
@@ -437,14 +437,14 @@ describe("FavoritesPage paper collection", () => {
 		);
 
 		expect(await screen.findByText("Saved Reasoning Paper")).toBeTruthy();
-		expect(trpcMock.paperList).toHaveBeenCalledTimes(2);
+		expect(apiMock.paperList).toHaveBeenCalledTimes(2);
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
 	it("shows saved papers loading, not an empty Saved page, while they load", async () => {
 		authMock.user = { id: "favorites-slow-papers" };
 		let resolve: (value: unknown) => void = () => undefined;
-		trpcMock.paperList.mockReturnValue(
+		apiMock.paperList.mockReturnValue(
 			new Promise((done) => {
 				resolve = done;
 			}),
@@ -460,7 +460,7 @@ describe("FavoritesPage paper collection", () => {
 
 	it("shows a failed paper load instead of an empty Saved page", async () => {
 		authMock.user = { id: "favorites-failed-papers" };
-		trpcMock.paperList.mockRejectedValue(new Error("load failed"));
+		apiMock.paperList.mockRejectedValue(new Error("load failed"));
 		render(<FavoritesPage />);
 
 		expect((await screen.findByRole("alert")).textContent).toContain(
@@ -471,7 +471,7 @@ describe("FavoritesPage paper collection", () => {
 
 	it("opens the papers tab when only papers are saved, and still lets you pick Stories", async () => {
 		authMock.user = { id: "favorites-default-tab" };
-		trpcMock.paperList.mockResolvedValue({
+		apiMock.paperList.mockResolvedValue({
 			items: [savedPaper()],
 			nextCursor: null,
 		});

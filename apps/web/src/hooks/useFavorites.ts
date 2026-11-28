@@ -8,7 +8,7 @@ import {
 	favoritesStore,
 	toggleFavorite,
 } from "#/lib/favorites-store";
-import { createTrpcClient } from "#/lib/trpc/client";
+import { createApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
 export type UseFavoritesReturn = {
@@ -33,7 +33,7 @@ const backendFavoritesStore = new Store<BackendFavoritesState>({
 let loadingUserId: string | null = null;
 
 async function loadLastViewed(hnStoryId: number) {
-	const [view] = await createTrpcClient().views.storiesLastViewed.query({
+	const [view] = await createApiClient().views.storiesLastViewed({
 		hnStoryIds: [hnStoryId],
 	});
 	if (view) markFavoriteViewed(hnStoryId, view.lastViewedAt);
@@ -86,7 +86,7 @@ export function useFavorites(): UseFavoritesReturn {
 
 		async function loadBackendFavorites() {
 			try {
-				const stories = await createTrpcClient().favorites.list.query();
+				const stories = await createApiClient().favorites.list();
 
 				if (isCurrent) {
 					backendFavoritesStore.setState(() => ({
@@ -138,12 +138,12 @@ export function useFavorites(): UseFavoritesReturn {
 
 		async function persistFavoriteChange() {
 			try {
-				const client = createTrpcClient();
+				const client = createApiClient();
 
 				if (wasFavorited) {
-					await client.favorites.remove.mutate({ hnStoryId: story.id });
+					await client.favorites.remove({ hnStoryId: story.id });
 				} else {
-					await client.favorites.add.mutate(story);
+					await client.favorites.add(story);
 					if (!story.lastViewedAt) {
 						void loadLastViewed(story.id).catch(() => undefined);
 					}
@@ -182,7 +182,7 @@ export function useFavorites(): UseFavoritesReturn {
 
 		async function persistClearFavorites() {
 			try {
-				await createTrpcClient().favorites.clear.mutate();
+				await createApiClient().favorites.clear();
 			} catch (error) {
 				backendFavoritesStore.setState(() => ({
 					items: previousBackendFavorites,

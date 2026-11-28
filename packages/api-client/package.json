@@ -5,18 +5,18 @@
 	"exports": {
 		"./auth": "./src/auth.ts",
 		"./feature-flags": "./src/feature-flags.ts",
-		"./trpc": "./src/trpc.ts"
+		"./rpc": "./src/rpc.ts"
 	},
 	"dependencies": {
 		"@hackerfeed/entity-state": "workspace:*",
+		"@hackerfeed/error-policy": "workspace:*",
 		"@hackerfeed/runtime": "workspace:*",
+		"@orpc/client": "1.16.2",
+		"@orpc/contract": "1.16.2",
 		"@sentry/core": "11.8.0",
-		"@trpc/client": "^11.19.0",
-		"superjson": "^2.2.2",
 		"zod": "^4.6.5"
 	},
 	"devDependencies": {
-		"@hackerfeed/error-policy": "workspace:*",
 		"happy-dom": "^21.0.4",
 		"vitest": "^5.0.4"
 	}

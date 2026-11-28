@@ -24,7 +24,10 @@ describe("appearance access", () => {
 				["palettes.update", "POST"],
 				["palettes.delete", "POST"],
 			]) {
-				const response = await api.request(`/api/trpc/${path}`, { method });
+				const response = await api.request(
+					`/api/rpc/${path.replace(".", "/")}`,
+					{ method },
+				);
 				expect(response.status).toBe(401);
 			}
 		},
@@ -36,7 +39,7 @@ describe("preferences", () => {
 		"answer with the defaults, unsaved, for a reader who never chose",
 		INTEGRATION,
 		async ({ api, database }) => {
-			expect(await api.as("user_reader").account.me.query()).toEqual({
+			expect(await api.as("user_reader").account.me()).toEqual({
 				preferences: {
 					mode: "auto",
 					palette: DEFAULT_PALETTE,
@@ -54,8 +57,8 @@ describe("preferences", () => {
 		async ({ api }) => {
 			const reader = api.as("user_reader");
 
-			await reader.preferences.update.mutate({ paletteId: "ember" });
-			const account = await reader.preferences.update.mutate({ mode: "dark" });
+			await reader.preferences.update({ paletteId: "ember" });
+			const account = await reader.preferences.update({ mode: "dark" });
 
 			expect(account.preferences).toMatchObject({
 				mode: "dark",
@@ -63,7 +66,7 @@ describe("preferences", () => {
 				chatProvider: "chatgpt",
 				saved: true,
 			});
-			expect(await reader.account.me.query()).toEqual(account);
+			expect(await reader.account.me()).toEqual(account);
 		},
 	);
 
@@ -73,8 +76,8 @@ describe("preferences", () => {
 		async ({ api }) => {
 			const reader = api.as("user_reader");
 
-			await reader.preferences.update.mutate({ mode: "dark" });
-			const account = await reader.preferences.update.mutate({
+			await reader.preferences.update({ mode: "dark" });
+			const account = await reader.preferences.update({
 				chatProvider: "claude",
 			});
 
@@ -91,15 +94,15 @@ describe("preferences", () => {
 		"are each reader's own",
 		INTEGRATION,
 		async ({ world: { alice, bob } }) => {
-			await bob.client.preferences.update.mutate({ mode: "auto" });
+			await bob.client.preferences.update({ mode: "auto" });
 
-			expect((await alice.client.account.me.query()).preferences).toEqual({
+			expect((await alice.client.account.me()).preferences).toEqual({
 				mode: alice.preferences.mode,
 				palette: { ...alice.palette, id: alice.paletteId, builtIn: false },
 				chatProvider: alice.preferences.chatProvider,
 				saved: true,
 			});
-			expect((await bob.client.account.me.query()).preferences).toMatchObject({
+			expect((await bob.client.account.me()).preferences).toMatchObject({
 				mode: "auto",
 				palette: { id: bob.preferences.paletteId, builtIn: true },
 			});
@@ -113,8 +116,8 @@ describe("preferences", () => {
 			await expect(
 				api
 					.as("user_reader")
-					.preferences.update.mutate({ paletteId: unknownPaletteId }),
-			).rejects.toMatchObject({ data: { code: "NOT_FOUND" } });
+					.preferences.update({ paletteId: unknownPaletteId }),
+			).rejects.toMatchObject({ code: "NOT_FOUND" });
 		},
 	);
 });
@@ -124,11 +127,11 @@ describe("palettes", () => {
 		"list the built-in palettes, then the reader's own",
 		INTEGRATION,
 		async ({ world: { alice, bob } }) => {
-			expect(await alice.client.palettes.list.query()).toEqual([
+			expect(await alice.client.palettes.list()).toEqual([
 				...BUILT_IN_PALETTES,
 				{ ...sunset, id: alice.paletteId, builtIn: false },
 			]);
-			expect(await bob.client.palettes.list.query()).toEqual(BUILT_IN_PALETTES);
+			expect(await bob.client.palettes.list()).toEqual(BUILT_IN_PALETTES);
 		},
 	);
 
@@ -146,11 +149,11 @@ describe("palettes", () => {
 				"#FFF6D5; background: url(//example.com)",
 			])
 				await expect(
-					reader.palettes.create.mutate({ ...sunset, baseColor }),
-				).rejects.toMatchObject({ data: { code: "BAD_REQUEST" } });
+					reader.palettes.create({ ...sunset, baseColor }),
+				).rejects.toMatchObject({ code: "BAD_REQUEST" });
 			expect(await database.select().from(palettes).all()).toEqual([]);
 
-			const created = await reader.palettes.create.mutate({
+			const created = await reader.palettes.create({
 				...sunset,
 				accentColor: "#7c3aed",
 			});
@@ -166,13 +169,13 @@ describe("palettes", () => {
 		INTEGRATION,
 		async ({ api }) => {
 			const reader = api.as("user_reader");
-			const created = await reader.palettes.create.mutate(sunset);
+			const created = await reader.palettes.create(sunset);
 			const dusk = { ...sunset, name: "Dusk", baseRole: "text" as const };
 
-			expect(
-				await reader.palettes.update.mutate({ ...dusk, id: created.id }),
-			).toEqual({ ...dusk, id: created.id, builtIn: false });
-			expect((await reader.palettes.list.query()).at(-1)).toEqual({
+			expect(await reader.palettes.update({ ...dusk, id: created.id })).toEqual(
+				{ ...dusk, id: created.id, builtIn: false },
+			);
+			expect((await reader.palettes.list()).at(-1)).toEqual({
 				...dusk,
 				id: created.id,
 				builtIn: false,
@@ -187,22 +190,20 @@ describe("palettes", () => {
 			const theirs = alice.paletteId ?? "";
 
 			await expect(
-				bob.client.preferences.update.mutate({ paletteId: theirs }),
-			).rejects.toMatchObject({ data: { code: "NOT_FOUND" } });
+				bob.client.preferences.update({ paletteId: theirs }),
+			).rejects.toMatchObject({ code: "NOT_FOUND" });
 			await expect(
-				bob.client.palettes.update.mutate({
+				bob.client.palettes.update({
 					...sunset,
 					name: "Mine",
 					id: theirs,
 				}),
-			).rejects.toMatchObject({ data: { code: "NOT_FOUND" } });
-			await bob.client.palettes.delete.mutate({ id: theirs });
+			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			await bob.client.palettes.delete({ id: theirs });
 
-			expect((await alice.client.account.me.query()).preferences).toMatchObject(
-				{
-					palette: { ...sunset, id: theirs, builtIn: false },
-				},
-			);
+			expect((await alice.client.account.me()).preferences).toMatchObject({
+				palette: { ...sunset, id: theirs, builtIn: false },
+			});
 		},
 	);
 
@@ -210,9 +211,9 @@ describe("palettes", () => {
 		"fall back to the default when the selected one is deleted",
 		INTEGRATION,
 		async ({ world: { alice } }) => {
-			await alice.client.palettes.delete.mutate({ id: alice.paletteId ?? "" });
+			await alice.client.palettes.delete({ id: alice.paletteId ?? "" });
 
-			expect((await alice.client.account.me.query()).preferences).toEqual({
+			expect((await alice.client.account.me()).preferences).toEqual({
 				mode: alice.preferences.mode,
 				palette: DEFAULT_PALETTE,
 				chatProvider: alice.preferences.chatProvider,
@@ -226,7 +227,7 @@ describe("palettes", () => {
 		INTEGRATION,
 		async ({ api, database }) => {
 			const reader = api.as("user_reader");
-			await reader.account.me.query();
+			await reader.account.me();
 			const owner = await appUserIdOf(database, "user_reader");
 			const [first, ...rest] = Array.from(
 				{ length: MAX_PALETTES_PER_USER },
@@ -234,10 +235,10 @@ describe("palettes", () => {
 			);
 			if (first) await database.batch([first, ...rest]);
 
-			await expect(reader.palettes.create.mutate(sunset)).rejects.toMatchObject(
-				{ data: { code: "BAD_REQUEST" } },
-			);
-			await api.as("user_stranger").palettes.create.mutate(sunset);
+			await expect(reader.palettes.create(sunset)).rejects.toMatchObject({
+				code: "BAD_REQUEST",
+			});
+			await api.as("user_stranger").palettes.create(sunset);
 		},
 	);
 });

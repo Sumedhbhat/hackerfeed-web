@@ -33,7 +33,7 @@ function requireIntegrationTag(task: TestContext["task"]) {
  * - `database`: the real schema on a local D1, emptied before each test.
  * - `api`: the backend's request handler (`createBackend`) with real WorkOS
  *   token checks;
- *   `api.as("user_1")` is a tRPC client signed in as that reader.
+ *   `api.as("user_1")` is an API client signed in as that reader.
  * - `workos`, `huggingFace`: fakes for those services, with defaults a test
  *   can change (`huggingFace.failNext(503)`, `huggingFace.publish(...)`).
  * - `world`: the database already holding readers (`world.alice`, `world.bob`),

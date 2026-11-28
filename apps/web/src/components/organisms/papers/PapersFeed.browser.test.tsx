@@ -12,7 +12,7 @@ import { renderWithQueryClient as render } from "#/test/renderWithQueryClient";
 import { PapersFeed } from "./PapersFeed";
 
 const authMock = vi.hoisted(() => ({ userId: "papers-page-user" }));
-const trpcMock = vi.hoisted(() => ({
+const apiMock = vi.hoisted(() => ({
 	add: vi.fn(),
 	latestEdition: vi.fn(),
 	list: vi.fn(),
@@ -27,18 +27,18 @@ vi.mock("#/hooks/useAuthSession", () => ({
 	}),
 }));
 
-vi.mock("#/lib/trpc/client", () => ({
-	createTrpcClient: () => ({
+vi.mock("#/lib/rpc/client", () => ({
+	createApiClient: () => ({
 		papers: {
-			edition: { query: trpcMock.latestEdition },
+			edition: apiMock.latestEdition,
 		},
 		paperFavorites: {
-			add: { mutate: trpcMock.add },
-			list: { query: trpcMock.list },
-			remove: { mutate: trpcMock.remove },
+			add: apiMock.add,
+			list: apiMock.list,
+			remove: apiMock.remove,
 		},
 		views: {
-			paper: { mutate: trpcMock.viewPaper },
+			paper: apiMock.viewPaper,
 		},
 	}),
 }));
@@ -91,10 +91,10 @@ const edition: PaperEdition = {
 
 beforeEach(() => {
 	authMock.userId = `papers-page-${crypto.randomUUID()}`;
-	trpcMock.add.mockResolvedValue(undefined);
-	trpcMock.list.mockResolvedValue({ items: [], nextCursor: null });
-	trpcMock.remove.mockResolvedValue(undefined);
-	trpcMock.viewPaper.mockResolvedValue(undefined);
+	apiMock.add.mockResolvedValue(undefined);
+	apiMock.list.mockResolvedValue({ items: [], nextCursor: null });
+	apiMock.remove.mockResolvedValue(undefined);
+	apiMock.viewPaper.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -104,7 +104,7 @@ afterEach(() => {
 
 describe("PapersFeed", () => {
 	it("offers the next day only before the latest edition", async () => {
-		trpcMock.latestEdition.mockResolvedValue({
+		apiMock.latestEdition.mockResolvedValue({
 			...emptyEdition,
 			editionDate: "2026-06-22",
 		});
@@ -208,7 +208,7 @@ describe("PapersFeed", () => {
 
 		fireEvent.click(screen.getByRole("link", { name: "Reasoning Paper" }));
 
-		expect(trpcMock.viewPaper).toHaveBeenCalledWith({
+		expect(apiMock.viewPaper).toHaveBeenCalledWith({
 			action: "read",
 			arxivId: "2606.00001",
 		});
@@ -225,7 +225,7 @@ describe("PapersFeed", () => {
 			}),
 		);
 
-		expect(trpcMock.viewPaper).toHaveBeenCalledWith({
+		expect(apiMock.viewPaper).toHaveBeenCalledWith({
 			action: "chat_opened",
 			arxivId: "2606.00001",
 		});
@@ -239,11 +239,11 @@ describe("PapersFeed", () => {
 
 		fireEvent.click(screen.getByRole("link", { name: "Reasoning Paper" }));
 
-		expect(trpcMock.viewPaper).not.toHaveBeenCalled();
+		expect(apiMock.viewPaper).not.toHaveBeenCalled();
 	});
 
 	it("leaves the paper link usable when background tracking fails", () => {
-		trpcMock.viewPaper.mockRejectedValueOnce(new Error("offline"));
+		apiMock.viewPaper.mockRejectedValueOnce(new Error("offline"));
 		render(
 			<PapersFeed edition={edition} filters={{}} onFiltersChange={vi.fn()} />,
 		);
@@ -251,7 +251,7 @@ describe("PapersFeed", () => {
 
 		fireEvent.click(titleLink);
 
-		expect(trpcMock.viewPaper).toHaveBeenCalledTimes(1);
+		expect(apiMock.viewPaper).toHaveBeenCalledTimes(1);
 		expect(titleLink.getAttribute("href")).toBe(
 			"https://huggingface.co/papers/2606.00001",
 		);
@@ -275,7 +275,7 @@ describe("PapersFeed", () => {
 			pressed: true,
 		});
 		expect(remove.getAttribute("aria-pressed")).toBe("true");
-		expect(trpcMock.add).toHaveBeenCalledWith({ arxivId: "2606.00001" });
+		expect(apiMock.add).toHaveBeenCalledWith({ arxivId: "2606.00001" });
 		expect(screen.getByRole("link", { name: "Reasoning Paper" })).toBeTruthy();
 		expect(
 			screen.getByRole("link", {
@@ -294,7 +294,7 @@ describe("PapersFeed", () => {
 	});
 
 	it("refreshes after a mutation failure without replaying the mutation", async () => {
-		trpcMock.add.mockRejectedValueOnce(new Error("offline"));
+		apiMock.add.mockRejectedValueOnce(new Error("offline"));
 		render(
 			<PapersFeed edition={edition} filters={{}} onFiltersChange={vi.fn()} />,
 		);
@@ -318,8 +318,8 @@ describe("PapersFeed", () => {
 		await screen.findByRole("button", {
 			name: "Save Reasoning Paper",
 		});
-		expect(trpcMock.list).toHaveBeenCalledTimes(2);
-		expect(trpcMock.add).toHaveBeenCalledTimes(1);
+		expect(apiMock.list).toHaveBeenCalledTimes(2);
+		expect(apiMock.add).toHaveBeenCalledTimes(1);
 	});
 
 	it("opens the AI chat with paper discussion context", () => {

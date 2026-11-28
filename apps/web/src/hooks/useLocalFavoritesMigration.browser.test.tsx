@@ -9,7 +9,7 @@ const authMock = vi.hoisted(() => ({
 	user: { id: "workos-local-migration" } as { id: string } | null,
 }));
 
-const trpcMock = vi.hoisted(() => ({
+const apiMock = vi.hoisted(() => ({
 	importLocal: vi.fn(),
 }));
 
@@ -17,10 +17,10 @@ vi.mock("#/hooks/useAuthSession", () => ({
 	useAuthSession: () => authMock,
 }));
 
-vi.mock("#/lib/trpc/client", () => ({
-	createTrpcClient: vi.fn(() => ({
+vi.mock("#/lib/rpc/client", () => ({
+	createApiClient: vi.fn(() => ({
 		favorites: {
-			importLocal: { mutate: trpcMock.importLocal },
+			importLocal: apiMock.importLocal,
 		},
 	})),
 }));
@@ -52,7 +52,7 @@ function MigrationProbe() {
 beforeEach(() => {
 	authMock.isLoading = false;
 	authMock.user = { id: "workos-local-migration" };
-	trpcMock.importLocal.mockResolvedValue(undefined);
+	apiMock.importLocal.mockResolvedValue(undefined);
 	localStorage.clear();
 	clearAllFavorites();
 	vi.clearAllMocks();
@@ -77,7 +77,7 @@ describe("useLocalFavoritesMigration", () => {
 		render(<MigrationProbe />);
 
 		await waitFor(() => {
-			expect(trpcMock.importLocal).toHaveBeenCalledWith({
+			expect(apiMock.importLocal).toHaveBeenCalledWith({
 				stories: [validStory],
 			});
 		});

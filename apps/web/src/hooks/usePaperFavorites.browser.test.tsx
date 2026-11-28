@@ -12,7 +12,7 @@ import { usePaperFavorites } from "#/hooks/usePaperFavorites";
 import { renderWithQueryClient as render } from "#/test/renderWithQueryClient";
 
 const authMock = vi.hoisted(() => ({ user: null as { id: string } | null }));
-const trpcMock = vi.hoisted(() => ({
+const apiMock = vi.hoisted(() => ({
 	add: vi.fn(),
 	list: vi.fn(),
 	remove: vi.fn(),
@@ -23,13 +23,13 @@ vi.mock("#/hooks/useAuthSession", () => ({
 	useAuthSession: () => ({ isLoading: false, user: authMock.user }),
 }));
 
-vi.mock("#/lib/trpc/client", () => ({
-	createTrpcClient: () => ({
+vi.mock("#/lib/rpc/client", () => ({
+	createApiClient: () => ({
 		paperFavorites: {
-			add: { mutate: trpcMock.add },
-			list: { query: trpcMock.list },
-			remove: { mutate: trpcMock.remove },
-			clear: { mutate: trpcMock.clear },
+			add: apiMock.add,
+			list: apiMock.list,
+			remove: apiMock.remove,
+			clear: apiMock.clear,
 		},
 	}),
 }));
@@ -115,10 +115,10 @@ function Probe({ second = false }: { second?: boolean }) {
 
 beforeEach(() => {
 	authMock.user = { id: `paper-user-${crypto.randomUUID()}` };
-	trpcMock.add.mockResolvedValue(undefined);
-	trpcMock.list.mockResolvedValue({ items: [], nextCursor: null });
-	trpcMock.remove.mockResolvedValue(undefined);
-	trpcMock.clear.mockResolvedValue(undefined);
+	apiMock.add.mockResolvedValue(undefined);
+	apiMock.list.mockResolvedValue({ items: [], nextCursor: null });
+	apiMock.remove.mockResolvedValue(undefined);
+	apiMock.clear.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -129,10 +129,10 @@ afterEach(() => {
 
 describe("usePaperFavorites", () => {
 	it("leaves a failed refetch behind cached favorites to the toast", async () => {
-		trpcMock.list.mockResolvedValueOnce({ items: [saved()], nextCursor: null });
+		apiMock.list.mockResolvedValueOnce({ items: [saved()], nextCursor: null });
 		const { queryClient } = render(<Probe />);
 		await screen.findByText(/Test Paper/);
-		trpcMock.list.mockRejectedValueOnce(new Error("offline"));
+		apiMock.list.mockRejectedValueOnce(new Error("offline"));
 
 		await act(() =>
 			queryClient.refetchQueries({ queryKey: ["paperFavorites"] }),
@@ -151,7 +151,7 @@ describe("usePaperFavorites", () => {
 	});
 
 	it("loads every page at the maximum page size in server order", async () => {
-		trpcMock.list
+		apiMock.list
 			.mockResolvedValueOnce({ items: [saved()], nextCursor: "page-2" })
 			.mockResolvedValueOnce({
 				items: [saved({ arxivId: "2607.00002", title: "Second Paper" })],
@@ -163,8 +163,8 @@ describe("usePaperFavorites", () => {
 		await waitFor(() =>
 			expect(screen.getByTestId("first").textContent).toContain("2"),
 		);
-		expect(trpcMock.list).toHaveBeenCalledTimes(2);
-		expect(trpcMock.list).toHaveBeenNthCalledWith(
+		expect(apiMock.list).toHaveBeenCalledTimes(2);
+		expect(apiMock.list).toHaveBeenNthCalledWith(
 			1,
 			{
 				cursor: undefined,
@@ -172,7 +172,7 @@ describe("usePaperFavorites", () => {
 			},
 			{ signal: expect.any(AbortSignal) },
 		);
-		expect(trpcMock.list).toHaveBeenNthCalledWith(
+		expect(apiMock.list).toHaveBeenNthCalledWith(
 			2,
 			{
 				cursor: "page-2",
@@ -189,14 +189,14 @@ describe("usePaperFavorites", () => {
 	});
 
 	it("stops when pagination repeats a cursor", async () => {
-		trpcMock.list
+		apiMock.list
 			.mockResolvedValueOnce({ items: [], nextCursor: "repeat" })
 			.mockResolvedValueOnce({ items: [], nextCursor: "repeat" });
 
 		render(<Probe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(2));
 		await new Promise((resolve) => setTimeout(resolve, 50));
-		expect(trpcMock.list).toHaveBeenCalledTimes(2);
+		expect(apiMock.list).toHaveBeenCalledTimes(2);
 		expect(screen.getByTestId("first").textContent).toContain("0");
 		expect(
 			screen.getByText("Could not load favorites. Try again."),
@@ -204,7 +204,7 @@ describe("usePaperFavorites", () => {
 	});
 
 	it("does not automatically call the backend again after a next-page failure", async () => {
-		trpcMock.list
+		apiMock.list
 			.mockResolvedValueOnce({ items: [saved()], nextCursor: "page-2" })
 			.mockRejectedValueOnce(new Error("offline"));
 
@@ -212,11 +212,11 @@ describe("usePaperFavorites", () => {
 		await screen.findByText("Could not load favorites. Try again.");
 		await new Promise((resolve) => setTimeout(resolve, 100));
 
-		expect(trpcMock.list).toHaveBeenCalledTimes(2);
+		expect(apiMock.list).toHaveBeenCalledTimes(2);
 	});
 
 	it("refetches a completed multi-page traversal without treating cursors as repeated", async () => {
-		trpcMock.list
+		apiMock.list
 			.mockResolvedValueOnce({ items: [saved()], nextCursor: "page-2" })
 			.mockResolvedValueOnce({
 				items: [saved({ arxivId: secondPaper.arxivId })],
@@ -229,17 +229,17 @@ describe("usePaperFavorites", () => {
 			});
 
 		const { queryClient } = render(<Probe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(2));
 		await queryClient.refetchQueries({ queryKey: ["paperFavorites"] });
 
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalledTimes(4));
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(4));
 		expect(
 			screen.queryByText("Could not load favorites. Try again."),
 		).toBeNull();
 	});
 
 	it("retries a repeated-cursor traversal after the server cursor is corrected", async () => {
-		trpcMock.list
+		apiMock.list
 			.mockResolvedValueOnce({ items: [], nextCursor: "repeat" })
 			.mockResolvedValueOnce({ items: [], nextCursor: "repeat" })
 			.mockResolvedValueOnce({ items: [saved()], nextCursor: "page-2" })
@@ -252,7 +252,7 @@ describe("usePaperFavorites", () => {
 		await screen.findByText("Could not load favorites. Try again.");
 		fireEvent.click(screen.getByRole("button", { name: "refresh" }));
 
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalledTimes(4));
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(4));
 		await waitFor(() =>
 			expect(screen.getByTestId("first").textContent).toContain("2"),
 		);
@@ -262,7 +262,7 @@ describe("usePaperFavorites", () => {
 	});
 
 	it("recovers from a list failure when retried", async () => {
-		trpcMock.list
+		apiMock.list
 			.mockRejectedValueOnce(new Error("offline"))
 			.mockResolvedValueOnce({ items: [saved()], nextCursor: null });
 		render(<Probe />);
@@ -277,12 +277,12 @@ describe("usePaperFavorites", () => {
 
 	it("reconciles an add that resolves before an older load", async () => {
 		const load = deferred<{ items: SavedPaper[]; nextCursor: null }>();
-		trpcMock.list.mockReturnValue(load.promise);
+		apiMock.list.mockReturnValue(load.promise);
 		render(<Probe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(1));
 
 		fireEvent.click(screen.getByRole("button", { name: "add" }));
-		await waitFor(() => expect(trpcMock.add).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(apiMock.add).toHaveBeenCalledTimes(1));
 		load.resolve({ items: [], nextCursor: null });
 
 		await waitFor(() =>
@@ -292,15 +292,15 @@ describe("usePaperFavorites", () => {
 
 	it("reconciles a remove that resolves before an older load", async () => {
 		const load = deferred<{ items: SavedPaper[]; nextCursor: null }>();
-		trpcMock.list.mockReturnValue(load.promise);
+		apiMock.list.mockReturnValue(load.promise);
 		render(<Probe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(1));
 
 		// The optimistic add establishes a saved item while the initial load remains stale.
 		fireEvent.click(screen.getByRole("button", { name: "add" }));
 		await screen.findByRole("button", { name: "remove" });
 		fireEvent.click(screen.getByRole("button", { name: "remove" }));
-		await waitFor(() => expect(trpcMock.remove).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(apiMock.remove).toHaveBeenCalledTimes(1));
 		load.resolve({ items: [saved()], nextCursor: null });
 
 		await waitFor(() =>
@@ -310,21 +310,21 @@ describe("usePaperFavorites", () => {
 	});
 
 	it("resets and reloads when the authenticated user changes or signs out", async () => {
-		trpcMock.list.mockResolvedValue({ items: [saved()], nextCursor: null });
+		apiMock.list.mockResolvedValue({ items: [saved()], nextCursor: null });
 		const view = render(<Probe />);
 		await waitFor(() =>
 			expect(screen.getByTestId("items").textContent).toContain("Test Paper"),
 		);
 
 		authMock.user = { id: `other-${crypto.randomUUID()}` };
-		trpcMock.list.mockResolvedValue({ items: [], nextCursor: null });
+		apiMock.list.mockResolvedValue({ items: [], nextCursor: null });
 		view.rerender(<Probe />);
 		await waitFor(() =>
 			expect(screen.getByTestId("first").textContent).not.toContain(
 				"Test Paper",
 			),
 		);
-		expect(trpcMock.list).toHaveBeenCalledTimes(2);
+		expect(apiMock.list).toHaveBeenCalledTimes(2);
 
 		authMock.user = null;
 		view.rerender(<Probe />);
@@ -333,13 +333,13 @@ describe("usePaperFavorites", () => {
 
 	it("optimistically adds and blocks duplicate mutation while pending", async () => {
 		let resolveAdd: (() => void) | undefined;
-		trpcMock.add.mockReturnValue(
+		apiMock.add.mockReturnValue(
 			new Promise<void>((resolve) => {
 				resolveAdd = resolve;
 			}),
 		);
 		render(<Probe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalled());
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
 
 		fireEvent.click(screen.getByRole("button", { name: "add" }));
 		await waitFor(() =>
@@ -349,7 +349,7 @@ describe("usePaperFavorites", () => {
 			).toBe(true),
 		);
 		fireEvent.click(screen.getByRole("button", { name: "remove" }));
-		expect(trpcMock.add).toHaveBeenCalledTimes(1);
+		expect(apiMock.add).toHaveBeenCalledTimes(1);
 
 		resolveAdd?.();
 		await waitFor(() =>
@@ -362,8 +362,8 @@ describe("usePaperFavorites", () => {
 
 	it("optimistically removes a saved paper", async () => {
 		const remove = deferred<void>();
-		trpcMock.list.mockResolvedValue({ items: [saved()], nextCursor: null });
-		trpcMock.remove.mockReturnValue(remove.promise);
+		apiMock.list.mockResolvedValue({ items: [saved()], nextCursor: null });
+		apiMock.remove.mockReturnValue(remove.promise);
 		render(<Probe />);
 		fireEvent.click(await screen.findByRole("button", { name: "remove" }));
 
@@ -372,14 +372,14 @@ describe("usePaperFavorites", () => {
 				screen.getByRole<HTMLButtonElement>("button", { name: "add" }).disabled,
 			).toBe(true),
 		);
-		expect(trpcMock.remove).toHaveBeenCalledWith({ arxivId: paper.arxivId });
+		expect(apiMock.remove).toHaveBeenCalledWith({ arxivId: paper.arxivId });
 		remove.resolve();
 	});
 
 	it("rolls failed add and remove mutations back exactly", async () => {
-		trpcMock.add.mockRejectedValueOnce(new Error("add failed"));
+		apiMock.add.mockRejectedValueOnce(new Error("add failed"));
 		const view = render(<Probe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalled());
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
 		fireEvent.click(screen.getByRole("button", { name: "add" }));
 		await waitFor(() =>
 			expect(
@@ -389,8 +389,8 @@ describe("usePaperFavorites", () => {
 
 		cleanup();
 		authMock.user = { id: `remove-${crypto.randomUUID()}` };
-		trpcMock.list.mockResolvedValue({ items: [saved()], nextCursor: null });
-		trpcMock.remove.mockRejectedValueOnce(new Error("remove failed"));
+		apiMock.list.mockResolvedValue({ items: [saved()], nextCursor: null });
+		apiMock.remove.mockRejectedValueOnce(new Error("remove failed"));
 		view.unmount();
 		render(<Probe />);
 		fireEvent.click(await screen.findByRole("button", { name: "remove" }));
@@ -415,12 +415,12 @@ describe("usePaperFavorites", () => {
 		});
 		const remove = deferred<void>();
 		const add = deferred<void>();
-		trpcMock.list.mockResolvedValue({
+		apiMock.list.mockResolvedValue({
 			items: [original, trailing],
 			nextCursor: null,
 		});
-		trpcMock.remove.mockReturnValue(remove.promise);
-		trpcMock.add.mockReturnValue(add.promise);
+		apiMock.remove.mockReturnValue(remove.promise);
+		apiMock.add.mockReturnValue(add.promise);
 		render(<Probe />);
 		await screen.findByRole("button", { name: "remove" });
 
@@ -446,16 +446,16 @@ describe("usePaperFavorites", () => {
 		const load = deferred<{ items: SavedPaper[]; nextCursor: null }>();
 		const firstAdd = deferred<void>();
 		const secondAdd = deferred<void>();
-		trpcMock.list.mockReturnValue(load.promise);
-		trpcMock.add
+		apiMock.list.mockReturnValue(load.promise);
+		apiMock.add
 			.mockReturnValueOnce(firstAdd.promise)
 			.mockReturnValueOnce(secondAdd.promise);
 		render(<Probe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(1));
 
 		fireEvent.click(screen.getByRole("button", { name: "add" }));
 		fireEvent.click(screen.getByRole("button", { name: "add second" }));
-		await waitFor(() => expect(trpcMock.add).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(apiMock.add).toHaveBeenCalledTimes(2));
 		firstAdd.reject(new Error("first failed"));
 		secondAdd.resolve();
 
@@ -471,10 +471,10 @@ describe("usePaperFavorites", () => {
 	it("ignores stale load and mutation completions after sign-out", async () => {
 		const load = deferred<{ items: SavedPaper[]; nextCursor: null }>();
 		const add = deferred<void>();
-		trpcMock.list.mockReturnValue(load.promise);
-		trpcMock.add.mockReturnValue(add.promise);
+		apiMock.list.mockReturnValue(load.promise);
+		apiMock.add.mockReturnValue(add.promise);
 		const view = render(<Probe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalled());
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
 		fireEvent.click(screen.getByRole("button", { name: "add" }));
 
 		authMock.user = null;
@@ -490,14 +490,14 @@ describe("usePaperFavorites", () => {
 	it("ignores stale load and mutation completions after a user switch", async () => {
 		const oldLoad = deferred<{ items: SavedPaper[]; nextCursor: null }>();
 		const oldAdd = deferred<void>();
-		trpcMock.list.mockReturnValueOnce(oldLoad.promise);
-		trpcMock.add.mockReturnValue(oldAdd.promise);
+		apiMock.list.mockReturnValueOnce(oldLoad.promise);
+		apiMock.add.mockReturnValue(oldAdd.promise);
 		const view = render(<Probe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(1));
 		fireEvent.click(screen.getByRole("button", { name: "add" }));
 
 		authMock.user = { id: `new-${crypto.randomUUID()}` };
-		trpcMock.list.mockResolvedValueOnce({
+		apiMock.list.mockResolvedValueOnce({
 			items: [saved({ arxivId: "new-user-paper", title: "New User Paper" })],
 			nextCursor: null,
 		});
@@ -517,9 +517,9 @@ describe("usePaperFavorites", () => {
 	it("isolates stale completions when the same user signs out and reauthenticates", async () => {
 		const oldLoad = deferred<{ items: SavedPaper[]; nextCursor: null }>();
 		const sameUser = authMock.user;
-		trpcMock.list.mockReturnValueOnce(oldLoad.promise);
+		apiMock.list.mockReturnValueOnce(oldLoad.promise);
 		const view = render(<Probe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(1));
 
 		authMock.user = null;
 		view.rerender(<Probe />);
@@ -527,7 +527,7 @@ describe("usePaperFavorites", () => {
 			expect(screen.getByTestId("first").dataset.canFavorite).toBe("false"),
 		);
 		authMock.user = sameUser;
-		trpcMock.list.mockResolvedValueOnce({
+		apiMock.list.mockResolvedValueOnce({
 			items: [saved({ arxivId: "reauth-paper", title: "Reauth Paper" })],
 			nextCursor: null,
 		});
@@ -553,11 +553,11 @@ describe("usePaperFavorites", () => {
 			savedAt: "2026-01-01T00:00:00.000Z",
 		});
 		const clear = deferred<void>();
-		trpcMock.list.mockResolvedValue({
+		apiMock.list.mockResolvedValue({
 			items: [original, older],
 			nextCursor: null,
 		});
-		trpcMock.clear.mockReturnValue(clear.promise);
+		apiMock.clear.mockReturnValue(clear.promise);
 		render(<Probe />);
 		await waitFor(() =>
 			expect(screen.getByTestId("items").textContent).toContain(
@@ -586,8 +586,8 @@ describe("usePaperFavorites", () => {
 	it("refuses to clear while a paper toggle is pending without diverging the cache", async () => {
 		const original = saved();
 		const remove = deferred<void>();
-		trpcMock.list.mockResolvedValue({ items: [original], nextCursor: null });
-		trpcMock.remove.mockReturnValue(remove.promise);
+		apiMock.list.mockResolvedValue({ items: [original], nextCursor: null });
+		apiMock.remove.mockReturnValue(remove.promise);
 		render(<Probe />);
 		await screen.findByText(/Test Paper/);
 
@@ -600,18 +600,18 @@ describe("usePaperFavorites", () => {
 		});
 		expect(clearButton.disabled).toBe(true);
 		fireEvent.click(clearButton);
-		expect(trpcMock.clear).not.toHaveBeenCalled();
+		expect(apiMock.clear).not.toHaveBeenCalled();
 
 		remove.reject(new Error("remove failed"));
 		await screen.findByText(/Could not update favorite/);
 		expect(JSON.parse(screen.getByTestId("items").textContent ?? "[]")).toEqual(
 			[original],
 		);
-		expect(trpcMock.clear).not.toHaveBeenCalled();
+		expect(apiMock.clear).not.toHaveBeenCalled();
 	});
 
 	it("shares one paper load across multiple consumers", async () => {
-		trpcMock.list.mockResolvedValue({ items: [saved()], nextCursor: null });
+		apiMock.list.mockResolvedValue({ items: [saved()], nextCursor: null });
 		render(
 			<>
 				<Probe />
@@ -621,6 +621,6 @@ describe("usePaperFavorites", () => {
 		await waitFor(() =>
 			expect(screen.getByTestId("second").textContent).toContain("1"),
 		);
-		expect(trpcMock.list).toHaveBeenCalledTimes(1);
+		expect(apiMock.list).toHaveBeenCalledTimes(1);
 	});
 });

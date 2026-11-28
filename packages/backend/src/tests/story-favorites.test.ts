@@ -47,9 +47,9 @@ describe("saving a story", () => {
 		async ({ api, database }) => {
 			const story = hnStory();
 
-			await expect(
-				api.as("user_alice").favorites.add.mutate(story),
-			).resolves.toEqual(story);
+			await expect(api.as("user_alice").favorites.add(story)).resolves.toEqual(
+				story,
+			);
 
 			expect(await database.select().from(appUsers).all()).toEqual([
 				{ id: expect.any(String), workosUserId: "user_alice" },
@@ -69,8 +69,8 @@ describe("saving a story", () => {
 		async ({ api, database }) => {
 			const alice = api.as("user_alice");
 
-			await alice.favorites.add.mutate(hnStory());
-			await alice.favorites.add.mutate(hnStory());
+			await alice.favorites.add(hnStory());
+			await alice.favorites.add(hnStory());
 
 			expect(await storiesInDatabase(database)).toHaveLength(1);
 			expect(await favoritesOf(database, "user_alice")).toHaveLength(1);
@@ -86,8 +86,8 @@ describe("saving a story", () => {
 		async ({ api, database }) => {
 			const alice = api.as("user_alice");
 
-			await alice.favorites.add.mutate(hnStory());
-			await alice.favorites.add.mutate(
+			await alice.favorites.add(hnStory());
+			await alice.favorites.add(
 				hnStory({
 					by: "bob",
 					descendants: 9,
@@ -120,10 +120,10 @@ describe("saving a story", () => {
 		async ({ api, database }) => {
 			const alice = api.as("user_alice");
 
-			await alice.favorites.add.mutate(hnStory());
+			await alice.favorites.add(hnStory());
 			const [first] = await favoritesOf(database, "user_alice");
-			await alice.favorites.remove.mutate({ hnStoryId: 123 });
-			await alice.favorites.add.mutate(hnStory());
+			await alice.favorites.remove({ hnStoryId: 123 });
+			await alice.favorites.add(hnStory());
 
 			const saved = await favoritesOf(database, "user_alice");
 			expect(saved).toHaveLength(1);
@@ -132,7 +132,7 @@ describe("saving a story", () => {
 	);
 
 	test("needs a signed-in reader", INTEGRATION, async ({ api, database }) => {
-		const response = await api.request("/api/trpc/favorites.add", {
+		const response = await api.request("/api/rpc/favorites/add", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ json: hnStory() }),
@@ -152,12 +152,12 @@ describe("listing saved stories", () => {
 		INTEGRATION,
 		async ({ api, database }) => {
 			const alice = api.as("user_alice");
-			await alice.favorites.add.mutate(hnStory({ id: 123, title: "Older" }));
+			await alice.favorites.add(hnStory({ id: 123, title: "Older" }));
 			await api
 				.as("user_bob")
-				.favorites.add.mutate(hnStory({ id: 456, title: "Other reader" }));
-			await alice.favorites.add.mutate(hnStory({ id: 789, title: "Newer" }));
-			await alice.views.story.mutate({
+				.favorites.add(hnStory({ id: 456, title: "Other reader" }));
+			await alice.favorites.add(hnStory({ id: 789, title: "Newer" }));
+			await alice.views.story({
 				action: "read",
 				story: hnStory({ id: 789, title: "Newer" }),
 			});
@@ -173,7 +173,7 @@ describe("listing saved stories", () => {
 				.where(eq(favorites.id, newer?.favoriteId ?? ""))
 				.run();
 
-			const listed = await alice.favorites.list.query();
+			const listed = await alice.favorites.list();
 
 			expect(listed).toEqual([
 				{
@@ -190,7 +190,7 @@ describe("listing saved stories", () => {
 		INTEGRATION,
 		async ({ world: { alice, bob } }) => {
 			const savedIds = async (reader: typeof alice) =>
-				(await reader.client.favorites.list.query()).map(({ id }) => id);
+				(await reader.client.favorites.list()).map(({ id }) => id);
 
 			expect(byNumber(await savedIds(alice))).toEqual(
 				byNumber(alice.savedStories),
@@ -204,9 +204,9 @@ describe("listing saved stories", () => {
 		INTEGRATION,
 		async ({ api, database }) => {
 			const alice = api.as("user_alice");
-			await alice.favorites.add.mutate(hnStory({ id: 1 }));
-			await alice.favorites.add.mutate(hnStory({ id: 2 }));
-			await alice.favorites.add.mutate(hnStory({ id: 3 }));
+			await alice.favorites.add(hnStory({ id: 1 }));
+			await alice.favorites.add(hnStory({ id: 2 }));
+			await alice.favorites.add(hnStory({ id: 3 }));
 			const saved = await favoritesOf(database, "user_alice");
 			const ids = ["favorite-b", "favorite-c", "favorite-a"];
 			for (const [index, favorite] of saved.entries()) {
@@ -217,7 +217,7 @@ describe("listing saved stories", () => {
 					.run();
 			}
 
-			const listed = await alice.favorites.list.query();
+			const listed = await alice.favorites.list();
 
 			expect(listed.map((story) => story.id)).toEqual([2, 1, 3]);
 		},
@@ -231,10 +231,10 @@ describe("removing saved stories", () => {
 		async ({ api, database }) => {
 			const alice = api.as("user_alice");
 
-			await alice.favorites.add.mutate(hnStory());
-			await alice.favorites.remove.mutate({ hnStoryId: 123 });
-			await alice.favorites.remove.mutate({ hnStoryId: 123 });
-			await alice.favorites.remove.mutate({ hnStoryId: 999 });
+			await alice.favorites.add(hnStory());
+			await alice.favorites.remove({ hnStoryId: 123 });
+			await alice.favorites.remove({ hnStoryId: 123 });
+			await alice.favorites.remove({ hnStoryId: 999 });
 
 			expect(await favoritesOf(database, "user_alice")).toEqual([]);
 			expect(await favoriteActivity(database)).toEqual([
@@ -248,7 +248,7 @@ describe("removing saved stories", () => {
 		"clearing removes only the reader's own and logs each",
 		INTEGRATION,
 		async ({ world: { alice, bob }, database }) => {
-			await alice.client.favorites.clear.mutate();
+			await alice.client.favorites.clear();
 
 			expect(await favoritesOf(database, alice.workosUserId)).toEqual([]);
 			expect(await favoritesOf(database, bob.workosUserId)).toMatchObject(
@@ -268,13 +268,13 @@ describe("importing favorites saved on the device", () => {
 		INTEGRATION,
 		async ({ api, database }) => {
 			const alice = api.as("user_alice");
-			await alice.favorites.add.mutate(
+			await alice.favorites.add(
 				hnStory({ id: 123, title: "Database favorite" }),
 			);
 			const local = [hnStory({ id: 456, title: "Local favorite" })];
 
 			await expect(
-				alice.favorites.importLocal.mutate({ stories: local }),
+				alice.favorites.importLocal({ stories: local }),
 			).resolves.toEqual(local);
 
 			expect(await favoritesOf(database, "user_alice")).toMatchObject([
@@ -291,8 +291,8 @@ describe("importing favorites saved on the device", () => {
 		const alice = api.as("user_alice");
 		const local = [hnStory({ id: 123 }), hnStory({ id: 456, title: "Second" })];
 
-		await alice.favorites.importLocal.mutate({ stories: local });
-		await alice.favorites.importLocal.mutate({ stories: local });
+		await alice.favorites.importLocal({ stories: local });
+		await alice.favorites.importLocal({ stories: local });
 
 		expect(await storiesInDatabase(database)).toHaveLength(2);
 		expect(await favoritesOf(database, "user_alice")).toHaveLength(2);
@@ -302,7 +302,7 @@ describe("importing favorites saved on the device", () => {
 		"keeps the fresher story already in the database",
 		INTEGRATION,
 		async ({ api, database }) => {
-			await api.as("user_bob").favorites.add.mutate(
+			await api.as("user_bob").favorites.add(
 				hnStory({
 					score: 100,
 					title: "Fresh database title",
@@ -310,7 +310,7 @@ describe("importing favorites saved on the device", () => {
 				}),
 			);
 
-			await api.as("user_alice").favorites.importLocal.mutate({
+			await api.as("user_alice").favorites.importLocal({
 				stories: [
 					hnStory({
 						score: 1,

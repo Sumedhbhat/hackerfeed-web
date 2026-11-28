@@ -14,9 +14,9 @@ vi.mock("#/hooks/useAuthSession", () => ({
 	useAuthSession: () => ({ isLoading: false, user: authMock.user }),
 }));
 
-vi.mock("#/lib/trpc/client", () => ({
-	createTrpcClient: vi.fn(() => ({
-		views: { story: { mutate: viewStory } },
+vi.mock("#/lib/rpc/client", () => ({
+	createApiClient: vi.fn(() => ({
+		views: { story: viewStory },
 	})),
 }));
 

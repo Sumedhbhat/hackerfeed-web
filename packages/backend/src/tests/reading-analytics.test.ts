@@ -118,7 +118,7 @@ describe("a reader's reading days", () => {
 			await expect(
 				api
 					.as("user_alice")
-					.analytics.readingDays.query({ timeZone: "America/New_York" }),
+					.analytics.readingDays({ timeZone: "America/New_York" }),
 			).resolves.toEqual([
 				{ date: "2026-07-01", stories: 1, papers: 1 },
 				{ date: "2026-11-30", stories: 1, papers: 0 },
@@ -147,7 +147,7 @@ describe("a reader's reading days", () => {
 			);
 
 			await expect(
-				api.as("user_alice").analytics.readingDays.query({ timeZone: "UTC" }),
+				api.as("user_alice").analytics.readingDays({ timeZone: "UTC" }),
 			).resolves.toEqual([{ date: "2026-07-01", stories: 2, papers: 0 }]);
 		},
 	);
@@ -157,7 +157,7 @@ describe("a reader's reading days", () => {
 		INTEGRATION,
 		async ({ api }) => {
 			await expect(
-				api.as("user_new").analytics.readingDays.query({ timeZone: "UTC" }),
+				api.as("user_new").analytics.readingDays({ timeZone: "UTC" }),
 			).resolves.toEqual([]);
 		},
 	);
@@ -167,13 +167,13 @@ describe("a reader's reading days", () => {
 
 		for (const timeZone of ["Mars/Olympus", ""]) {
 			await expect(
-				alice.analytics.readingDays.query({ timeZone }),
-			).rejects.toMatchObject({ data: { code: "BAD_REQUEST" } });
+				alice.analytics.readingDays({ timeZone }),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
 		}
 	});
 
 	test("need a session", INTEGRATION, async ({ api }) => {
-		const response = await api.request("/api/trpc/analytics.readingDays");
+		const response = await api.request("/api/rpc/analytics/readingDays");
 
 		expect(response.status).toBe(401);
 	});

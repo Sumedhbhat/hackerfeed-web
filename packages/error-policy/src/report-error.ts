@@ -1,6 +1,10 @@
 import { type LogContext, logger } from "@hackerfeed/runtime/logger";
-import { readServerTraceId } from "@hackerfeed/runtime/trace-headers";
-import { TRPCClientError } from "@trpc/client";
+import type { CommonORPCErrorCode } from "@orpc/client";
+import { classifyApiError } from "./classify";
+import { getServerTraceId } from "./server-trace";
+
+export { type ApiFailure, classifyApiError } from "./classify";
+export { getServerTraceId } from "./server-trace";
 
 /** What the user was doing when it failed; picks the fallback message. */
 export type FailedAction = "load" | "save" | "remove";
@@ -21,49 +25,44 @@ const FALLBACK_MESSAGES: Record<FailedAction, string> = {
 	remove: "Sorry, we couldn't remove this.",
 };
 
-function getStatus(error: unknown): number | undefined {
-	if (error instanceof TRPCClientError) {
-		const status = (error.data as { httpStatus?: unknown } | undefined)
-			?.httpStatus;
-		// The API rejects a missing or expired token before tRPC runs.
-		return typeof status === "number" ? status : getResponse(error)?.status;
-	}
-	return undefined;
-}
+const NETWORK_MESSAGE =
+	"Couldn't reach HackerFeed. Check your connection and try again.";
 
-function getResponse(error: unknown): Response | undefined {
-	if (!(error instanceof TRPCClientError)) return undefined;
-	const response = (error.meta as { response?: unknown } | undefined)?.response;
-	return response instanceof Response ? response : undefined;
-}
+/** What to tell the reader for each API error code; null uses the action's fallback. */
+const CODE_MESSAGES = {
+	BAD_REQUEST: null,
+	UNAUTHORIZED: "Your session expired. Sign in again to continue.",
+	FORBIDDEN: null,
+	NOT_FOUND: null,
+	METHOD_NOT_SUPPORTED: null,
+	NOT_ACCEPTABLE: null,
+	TIMEOUT: null,
+	CONFLICT: null,
+	PRECONDITION_FAILED: null,
+	PAYLOAD_TOO_LARGE: null,
+	UNSUPPORTED_MEDIA_TYPE: null,
+	UNPROCESSABLE_CONTENT: null,
+	TOO_MANY_REQUESTS: "Too many requests. Wait a moment, then try again.",
+	CLIENT_CLOSED_REQUEST: null,
+	INTERNAL_SERVER_ERROR: null,
+	NOT_IMPLEMENTED: null,
+	BAD_GATEWAY: null,
+	SERVICE_UNAVAILABLE: null,
+	GATEWAY_TIMEOUT: null,
+} satisfies Record<CommonORPCErrorCode, string | null>;
 
-function isNetworkError(error: unknown): boolean {
-	if (error instanceof TypeError) return true;
-	return (
-		error instanceof TRPCClientError &&
-		!getResponse(error) &&
-		error.cause instanceof TypeError
-	);
-}
-
-export function getServerTraceId(error: unknown): string | undefined {
-	const response = getResponse(error);
-	return response ? readServerTraceId(response) : undefined;
-}
-
-/** Turns any thrown value into a sentence a user can read. */
+/**
+ * Turns any thrown value into a sentence a user can read. The error's own
+ * text never reaches the reader; it goes to the log.
+ */
 export function toUserMessage(
 	error: unknown,
 	action: FailedAction,
 	fallback = FALLBACK_MESSAGES[action],
 ): string {
-	if (isNetworkError(error)) {
-		return "Couldn't reach HackerFeed. Check your connection and try again.";
-	}
-	const status = getStatus(error);
-	if (status === 401) return "Your session expired. Sign in again to continue.";
-	if (status === 429)
-		return "Too many requests. Wait a moment, then try again.";
+	const failure = classifyApiError(error);
+	if (failure.kind === "network") return NETWORK_MESSAGE;
+	if (failure.kind === "known") return CODE_MESSAGES[failure.code] ?? fallback;
 	return fallback;
 }
 

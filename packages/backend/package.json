@@ -6,10 +6,8 @@
 		".": "./src/index.ts",
 		"./database/client": "./src/database/client.ts",
 		"./database/migrations": "./src/database/migrations.ts",
-		"./feature-flags/config": "./src/feature-flags/config.ts",
-		"./feature-flags/service": "./src/feature-flags/service.ts",
 		"./huggingface-papers/ingestion": "./src/huggingface-papers/ingestion.ts",
-		"./trpc/router": "./src/trpc/router.ts"
+		"./rpc/router": "./src/rpc/router.ts"
 	},
 	"scripts": {
 		"db:generate": "drizzle-kit generate"
@@ -17,15 +15,15 @@
 	"dependencies": {
 		"@hackerfeed/entity-state": "workspace:*",
 		"@hackerfeed/runtime": "workspace:*",
+		"@orpc/client": "1.16.2",
+		"@orpc/server": "1.16.2",
 		"@sentry/core": "11.8.0",
-		"@trpc/server": "^11.19.0",
 		"drizzle-orm": "^0.45.3",
 		"jose": "^6.2.12",
-		"superjson": "^2.2.2",
 		"zod": "^4.6.5"
 	},
 	"devDependencies": {
-		"@trpc/client": "^11.19.0",
+		"@orpc/contract": "1.16.2",
 		"drizzle-kit": "^0.31.11",
 		"vitest": "^5.0.4",
 		"wrangler": "^4.151.0"

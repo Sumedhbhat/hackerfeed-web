@@ -5,7 +5,7 @@ type AuthKit = ReturnType<typeof useAuth>;
 
 /**
  * The live AuthKit client, published by `AuthProvider` so code outside React
- * (tRPC links, fetch helpers, click handlers) can reach it.
+ * (API links, fetch helpers, click handlers) can reach it.
  */
 let authKit: AuthKit | null = null;
 

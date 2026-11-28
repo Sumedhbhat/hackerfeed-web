@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createTrpcClient } from "#/lib/trpc/client";
+import { createApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
 export const READING_DAYS_KEY = ["analytics", "reading-days"] as const;
@@ -11,7 +11,7 @@ export function useReadingDays() {
 
 	return useQuery({
 		queryKey: [...READING_DAYS_KEY, user?.id, timeZone],
-		queryFn: () => createTrpcClient().analytics.readingDays.query({ timeZone }),
+		queryFn: () => createApiClient().analytics.readingDays({ timeZone }),
 		enabled: Boolean(user),
 		meta: { notifyOnError: false },
 	});

@@ -27,7 +27,7 @@ import {
 	readLegacyMode,
 	showAppearance,
 } from "#/lib/appearance/appearance";
-import { createTrpcClient } from "#/lib/trpc/client";
+import { createApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
 const accountQueryKey = (userId: string | undefined) =>
@@ -38,7 +38,7 @@ export function useAccount() {
 	const { user } = useAuthSession();
 	return useQuery({
 		queryKey: accountQueryKey(user?.id),
-		queryFn: () => createTrpcClient().account.me.query(),
+		queryFn: () => createApiClient().account.me(),
 		enabled: Boolean(user),
 		retry: 1,
 	});
@@ -61,7 +61,7 @@ function useSavePreferences() {
 		// One save at a time, in the order they were made, so the last choice wins.
 		scope: { id: "preferences" },
 		mutationFn: ({ changes }: SaveVariables) =>
-			createTrpcClient().preferences.update.mutate(changes),
+			createApiClient().preferences.update(changes),
 		// An account fetch already on its way would bring back the old choice.
 		onMutate: () => queryClient.cancelQueries({ queryKey }),
 		onSuccess: (account) => queryClient.setQueryData(queryKey, account),
@@ -167,19 +167,18 @@ export function usePalettes() {
 
 	const { data } = useQuery({
 		queryKey,
-		queryFn: () => createTrpcClient().palettes.list.query(),
+		queryFn: () => createApiClient().palettes.list(),
 		enabled: Boolean(user),
 	});
 	const save = useMutation({
 		mutationFn: ({ id, ...palette }: PaletteInput & { id?: string }) =>
 			id
-				? createTrpcClient().palettes.update.mutate({ id, ...palette })
-				: createTrpcClient().palettes.create.mutate(palette),
+				? createApiClient().palettes.update({ id, ...palette })
+				: createApiClient().palettes.create(palette),
 		onSuccess: refresh,
 	});
 	const remove = useMutation({
-		mutationFn: (id: string) =>
-			createTrpcClient().palettes.delete.mutate({ id }),
+		mutationFn: (id: string) => createApiClient().palettes.delete({ id }),
 		meta: { errorAction: "remove" },
 		// Deleting the palette in use puts the account back on the default.
 		onSuccess: () =>

@@ -16,7 +16,7 @@ describe("which edition a reader sees", () => {
 				dailyPapersEntry({ arxivId: "2606.00020" }),
 			]);
 
-			const edition = await api.as("user_1").papers.edition.query({});
+			const edition = await api.as("user_1").papers.edition({});
 
 			expect(edition.editionDate).toBe("2026-06-20");
 			expect(edition.papers.map((paper) => paper.arxivId)).toEqual([
@@ -36,7 +36,7 @@ describe("which edition a reader sees", () => {
 
 			const edition = await api
 				.as("user_1")
-				.papers.edition.query({ editionDate: "2026-06-18" });
+				.papers.edition({ editionDate: "2026-06-18" });
 
 			expect(edition.editionDate).toBe("2026-06-18");
 			expect(edition.papers.map((paper) => paper.arxivId)).toEqual([
@@ -56,11 +56,11 @@ describe("which edition a reader sees", () => {
 			).rejects.toThrow("failed with 503");
 			const reader = api.as("user_1");
 
-			await expect(reader.papers.edition.query({})).resolves.toMatchObject({
+			await expect(reader.papers.edition({})).resolves.toMatchObject({
 				editionDate: "2026-06-20",
 			});
 			await expect(
-				reader.papers.edition.query({ editionDate: "2026-06-21" }),
+				reader.papers.edition({ editionDate: "2026-06-21" }),
 			).resolves.toEqual({
 				editionDate: null,
 				papers: [],
@@ -73,7 +73,7 @@ describe("which edition a reader sees", () => {
 		"is empty before any edition was ingested",
 		INTEGRATION,
 		async ({ api }) => {
-			await expect(api.as("user_1").papers.edition.query({})).resolves.toEqual({
+			await expect(api.as("user_1").papers.edition({})).resolves.toEqual({
 				editionDate: null,
 				papers: [],
 				popularKeywords: [],
@@ -105,7 +105,7 @@ describe("popular keywords", () => {
 				}),
 			]);
 
-			const edition = await api.as("user_1").papers.edition.query({});
+			const edition = await api.as("user_1").papers.edition({});
 
 			expect(edition.popularKeywords).toEqual([
 				{ keyword: "agents", paperCount: 2, totalUpvotes: 15 },
@@ -190,7 +190,7 @@ describe("how a paper is presented", () => {
 				}),
 			]);
 
-			const { papers } = await api.as("user_1").papers.edition.query({});
+			const { papers } = await api.as("user_1").papers.edition({});
 
 			expect(papers).toMatchObject([
 				{

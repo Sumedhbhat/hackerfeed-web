@@ -47,13 +47,13 @@ const fixtures: Record<string, string> = {
 	[`${UI}/molecules/BaseUi.tsx`]: `import { Toggle } from "@base-ui/react/toggle";\nexport const A = () => <Toggle />;`,
 	[`${WEB}/components/organisms/x/BaseUi.tsx`]: `import { Toggle } from "@base-ui/react/toggle";\nexport const A = () => <Toggle />;`,
 	[`${API}/BackendCode.ts`]: `import { createDb } from "@hackerfeed/backend/database/client";\nexport const a = createDb;`,
-	[`${API}/BackendTypes.ts`]: `import type { AppRouter } from "@hackerfeed/backend/trpc/router";\nexport type A = AppRouter;`,
-	[`${API}/EntityStateOk.ts`]: `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
+	[`${API}/BackendTypes.ts`]: `import type { AppRouter } from "@hackerfeed/backend/rpc/router";\nexport type A = AppRouter;`,
+	[`${API}/EntityStateOk.ts`]: `import type { ApiContract } from "@hackerfeed/entity-state/contract";\nexport type A = ApiContract;`,
 	"packages/backend/src/EntityStateOk.ts": `import { paletteSchema } from "@hackerfeed/entity-state/appearance";\nexport const a = paletteSchema;`,
-	[`${WEB}/lib/EntityStateOk.ts`]: `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
-	"apps/api/src/EntityStateOk.ts": `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
-	"apps/web-e2e/src/EntityStateOk.ts": `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
-	[`${UI}/molecules/EntityState.tsx`]: `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
+	[`${WEB}/lib/EntityStateOk.ts`]: `import type { ApiContract } from "@hackerfeed/entity-state/contract";\nexport type A = ApiContract;`,
+	"apps/api/src/EntityStateOk.ts": `import type { ApiContract } from "@hackerfeed/entity-state/contract";\nexport type A = ApiContract;`,
+	"apps/web-e2e/src/EntityStateOk.ts": `import type { ApiContract } from "@hackerfeed/entity-state/contract";\nexport type A = ApiContract;`,
+	[`${UI}/molecules/EntityState.tsx`]: `import type { ApiContract } from "@hackerfeed/entity-state/contract";\nexport type A = ApiContract;`,
 };
 
 const expected: Record<string, string[]> = {

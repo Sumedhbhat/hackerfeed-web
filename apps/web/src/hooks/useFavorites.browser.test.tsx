@@ -16,7 +16,7 @@ const authMock = vi.hoisted(() => ({
 	user: null as { id: string } | null,
 }));
 
-const trpcMock = vi.hoisted(() => ({
+const apiMock = vi.hoisted(() => ({
 	add: vi.fn(),
 	clear: vi.fn(),
 	list: vi.fn(),
@@ -35,16 +35,16 @@ vi.mock("#/hooks/useAuthSession", () => ({
 	}),
 }));
 
-vi.mock("#/lib/trpc/client", () => ({
-	createTrpcClient: vi.fn(() => ({
+vi.mock("#/lib/rpc/client", () => ({
+	createApiClient: vi.fn(() => ({
 		favorites: {
-			add: { mutate: trpcMock.add },
-			clear: { mutate: trpcMock.clear },
-			list: { query: trpcMock.list },
-			remove: { mutate: trpcMock.remove },
+			add: apiMock.add,
+			clear: apiMock.clear,
+			list: apiMock.list,
+			remove: apiMock.remove,
 		},
 		views: {
-			storiesLastViewed: { query: trpcMock.lastViewed },
+			storiesLastViewed: apiMock.lastViewed,
 		},
 	})),
 }));
@@ -96,11 +96,11 @@ function FavoritesProbe() {
 beforeEach(() => {
 	authMock.isLoading = false;
 	authMock.user = null;
-	trpcMock.add.mockResolvedValue(undefined);
-	trpcMock.clear.mockResolvedValue(undefined);
-	trpcMock.list.mockResolvedValue([]);
-	trpcMock.remove.mockResolvedValue(undefined);
-	trpcMock.lastViewed.mockResolvedValue([]);
+	apiMock.add.mockResolvedValue(undefined);
+	apiMock.clear.mockResolvedValue(undefined);
+	apiMock.list.mockResolvedValue([]);
+	apiMock.remove.mockResolvedValue(undefined);
+	apiMock.lastViewed.mockResolvedValue([]);
 	localStorage.clear();
 	clearAllFavorites();
 	vi.clearAllMocks();
@@ -117,7 +117,7 @@ afterEach(() => {
 describe("useFavorites backend source of truth", () => {
 	it("loads authenticated favorites from the backend and keeps their saved order", async () => {
 		authMock.user = { id: "workos-use-favorites-list" };
-		trpcMock.list.mockResolvedValue([
+		apiMock.list.mockResolvedValue([
 			makeStory({ id: 2, title: "Saved newest", time: 10 }),
 			makeStory({ id: 1, title: "Saved oldest", time: 20 }),
 		]);
@@ -135,7 +135,7 @@ describe("useFavorites backend source of truth", () => {
 	it("does not use localStorage as source of truth after backend favorites load", async () => {
 		toggleFavorite(makeStory({ id: 10, title: "Local saved story" }));
 		authMock.user = { id: "workos-use-favorites-source" };
-		trpcMock.list.mockResolvedValue([
+		apiMock.list.mockResolvedValue([
 			makeStory({ id: 20, title: "Database saved story" }),
 		]);
 
@@ -150,7 +150,7 @@ describe("useFavorites backend source of truth", () => {
 
 	it("marks a saved story viewed once the reader opens it, keeping the latest time", async () => {
 		authMock.user = { id: "workos-use-favorites-viewed" };
-		trpcMock.list.mockResolvedValue([
+		apiMock.list.mockResolvedValue([
 			{ ...makeStory({ id: 40, title: "Saved unread" }), lastViewedAt: null },
 		]);
 
@@ -167,12 +167,12 @@ describe("useFavorites backend source of truth", () => {
 
 	it("shows a newly saved story as viewed when the reader opened it before", async () => {
 		authMock.user = { id: "workos-use-favorites-save-viewed" };
-		trpcMock.lastViewed.mockResolvedValue([
+		apiMock.lastViewed.mockResolvedValue([
 			{ hnStoryId: 30, lastViewedAt: new Date("2026-11-21T08:00:00Z") },
 		]);
 
 		render(<FavoritesProbe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalled());
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
 		fireEvent.click(screen.getByRole("button", { name: "save story" }));
 
 		await waitFor(() => {
@@ -180,16 +180,16 @@ describe("useFavorites backend source of truth", () => {
 				screen.getByText("A Test Story Title (viewed 2026-11-21)"),
 			).toBeDefined();
 		});
-		expect(trpcMock.lastViewed).toHaveBeenCalledWith({ hnStoryIds: [30] });
+		expect(apiMock.lastViewed).toHaveBeenCalledWith({ hnStoryIds: [30] });
 	});
 
 	it("rolls back and reports a save that fails", async () => {
 		authMock.user = { id: "workos-use-favorites-save-fails" };
 		const error = new Error("database down");
-		trpcMock.add.mockRejectedValue(error);
+		apiMock.add.mockRejectedValue(error);
 
 		render(<FavoritesProbe />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalled());
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
 		fireEvent.click(screen.getByRole("button", { name: "save story" }));
 
 		await waitFor(() =>

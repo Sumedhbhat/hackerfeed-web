@@ -3,10 +3,10 @@ import { getBearerToken } from "../auth/workos-access-token";
 import { createSigningKey } from "./support/external-services";
 import { INTEGRATION, test } from "./support/test";
 
-const PATHS = ["/api/trpc/account.me", "/api/feature-flags", "/x"];
+const PATHS = ["/api/rpc/account/me", "/api/feature-flags", "/x"];
 
 function requestWithHeaders(headers: HeadersInit) {
-	return new Request("https://example.com/api/trpc", { headers });
+	return new Request("https://example.com/api/rpc", { headers });
 }
 
 describe("bearer token parsing", () => {
@@ -93,7 +93,7 @@ describe("signed-in requests", () => {
 			expect((await api.request("/api/feature-flags", { token })).status).toBe(
 				200,
 			);
-			expect(await api.as("user_reader").account.me.query()).toMatchObject({
+			expect(await api.as("user_reader").account.me()).toMatchObject({
 				preferences: { saved: false },
 			});
 		},

@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import { PAGE_SIZE } from "#/lib/hacker-news/queries";
-import { createTrpcClient } from "#/lib/trpc/client";
+import { createApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
 export const STORIES_LAST_VIEWED_KEY = ["views", "stories-last-viewed"];
@@ -17,7 +17,7 @@ export function useStoriesLastViewed(hnStoryIds: number[]): Map<number, Date> {
 		queries: pages.map((page) => ({
 			queryKey: [...STORIES_LAST_VIEWED_KEY, user?.id, page],
 			queryFn: () =>
-				createTrpcClient().views.storiesLastViewed.query({ hnStoryIds: page }),
+				createApiClient().views.storiesLastViewed({ hnStoryIds: page }),
 			enabled: Boolean(user),
 			staleTime: 60_000,
 			meta: { notifyOnError: false },
