@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 
 export function mapHackerNewsStory(story: HackerNewsStoryRecord) {

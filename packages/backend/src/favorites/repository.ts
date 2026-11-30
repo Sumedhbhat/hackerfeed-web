@@ -1,16 +1,14 @@
-import "@tanstack/react-start/server-only";
-
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
+import {
+	favorites as favoritesTable,
+	stories as storiesTable,
+} from "@hackerfeed/entity-state/tables";
 import { and, desc, eq, inArray, notExists, type SQL } from "drizzle-orm";
 import {
 	activityEventSelection,
 	insertActivityEventsFrom,
 } from "../activity/events";
 import type { DatabaseContext } from "../database/client";
-import {
-	favorites as favoritesTable,
-	stories as storiesTable,
-} from "../database/schema";
 import { mapHackerNewsStory } from "../stories/persistence";
 import {
 	lastStoryViews,

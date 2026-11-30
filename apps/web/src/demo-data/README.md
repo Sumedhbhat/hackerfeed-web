@@ -17,7 +17,7 @@ the content is public Hacker News and Hugging Face data.
   shape; preview builds (`VITE_DEMO_DATA=true`) answer Hacker News requests
   from it (`src/lib/hacker-news/demo-api.ts`).
 - `database/<table>.ts`: every row of every D1 table, typed from
-  `packages/backend/src/database/schema.ts` and built from the snapshots
+  `@hackerfeed/entity-state/tables` and built from the snapshots
   (papers, authors, organizations, keywords, the day's edition) plus the demo
   reader's own rows (saved stories and papers, activity). `database/index.ts`
   lists them all. `defaults.ts` dates everything on the snapshot's edition day.
@@ -30,15 +30,16 @@ rewrites both snapshot files. Commit the result; previews then show it.
 ## Where it is used
 
 Cloudflare PR previews and `bun run preview:private` build a static SPA with
-`VITE_DEMO_DATA=true`. The demo tRPC link (`src/lib/trpc/demo.ts`) projects
-these rows into the same API shapes used by the app. Hacker News requests
-use `src/lib/hacker-news/demo-api.ts`.
+`VITE_DEMO_DATA=true`. The demo tRPC link (`src/lib/trpc/demo.ts`) runs the
+API's own router in the browser, over an in-memory SQLite database
+(`src/lib/trpc/demo-database.ts`) built from every migration and filled with
+these rows. Hacker News requests use `src/lib/hacker-news/demo-api.ts`.
 
 Every page starts as Demo Reader (`demo@example.com`) with seeded story and
 paper favorites. Changes live in browser memory, shared across client
 instances on that page. Refreshing or choosing **Reset demo** restores the
-fixtures. There is no WorkOS sign-in, database, browser SQL engine, or AI
-connection. AI stays disabled. Local favorites from an earlier app session
+fixtures. There is no WorkOS sign-in, server database or AI connection. AI
+stays disabled. Local favorites from an earlier app session
 are not imported.
 
 Only `dist/client` is uploaded, as an undeployed version of `hackerfeed-web`

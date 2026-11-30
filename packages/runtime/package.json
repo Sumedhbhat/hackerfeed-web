@@ -11,7 +11,7 @@
 		"./trace-headers": "./src/trace-headers.ts"
 	},
 	"dependencies": {
-		"@sentry/core": "^11.7.0",
+		"@sentry/core": "11.8.0",
 		"ky": "^2.1.0"
 	},
 	"devDependencies": {

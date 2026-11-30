@@ -1,5 +1,4 @@
-import "@tanstack/react-start/server-only";
-
+import { hfPapers, paperFavorites } from "@hackerfeed/entity-state/tables";
 import {
 	and,
 	desc,
@@ -15,7 +14,6 @@ import {
 	insertActivityEventsFrom,
 } from "../activity/events";
 import type { DatabaseContext } from "../database/client";
-import { hfPapers, paperFavorites } from "../database/schema";
 import { loadPaperMetadata } from "../huggingface-papers/paper-metadata";
 
 export type PaperFavoriteCursor = {

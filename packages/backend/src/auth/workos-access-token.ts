@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import { logger, setLogUser } from "@hackerfeed/runtime/logger";
 import type { CryptoKey, JWK, JWTVerifyGetKey, KeyObject } from "jose";
 import { createRemoteJWKSet, jwtVerify } from "jose";

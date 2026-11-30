@@ -1,8 +1,6 @@
-import "@tanstack/react-start/server-only";
-
+import { appUsers } from "@hackerfeed/entity-state/tables";
 import { eq } from "drizzle-orm";
 import type { DatabaseContext } from "../database/client";
-import { appUsers } from "../database/schema";
 
 async function getAppUserByWorkosUserId(
 	database: DatabaseContext,

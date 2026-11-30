@@ -11,9 +11,11 @@
 		"./hacker-news": "./src/hacker-news/models.ts",
 		"./paper-favorites": "./src/paper-favorites/models.ts",
 		"./papers": "./src/papers/models.ts",
-		"./view-activity": "./src/view-activity/models.ts"
+		"./view-activity": "./src/view-activity/models.ts",
+		"./tables": "./src/tables.ts"
 	},
 	"dependencies": {
+		"drizzle-orm": "^0.45.3",
 		"zod": "^4.6.5"
 	},
 	"devDependencies": {

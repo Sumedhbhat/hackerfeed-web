@@ -1,6 +1,5 @@
-import "@tanstack/react-start/server-only";
-
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
+import { hfPapers, stories } from "@hackerfeed/entity-state/tables";
 import type {
 	PaperViewAction,
 	StoryViewAction,
@@ -8,7 +7,6 @@ import type {
 import { eq, inArray, sql } from "drizzle-orm";
 import { insertActivityEvent } from "../activity/events";
 import type { DatabaseContext } from "../database/client";
-import { hfPapers, stories } from "../database/schema";
 import { mapHackerNewsStory } from "../stories/persistence";
 import { lastStoryViews, parseActivityTimestamp } from "./last-viewed";
 

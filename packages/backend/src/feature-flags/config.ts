@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 export type FeatureFlagDefinition = {
 	description: string;
 	enabled: boolean;

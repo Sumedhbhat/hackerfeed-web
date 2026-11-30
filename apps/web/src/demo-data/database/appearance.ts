@@ -1,7 +1,7 @@
 import type {
 	palettes,
 	userPreferences,
-} from "@hackerfeed/backend/database/schema";
+} from "@hackerfeed/entity-state/tables";
 import { sqliteAt } from "../defaults";
 import { demoUser } from "./app-users";
 

@@ -1,13 +1,14 @@
-import * as schema from "@hackerfeed/backend/database/schema";
+import * as schema from "@hackerfeed/entity-state/tables";
 import { getTableColumns, getTableName, is } from "drizzle-orm";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { describe, expect, it, vi } from "vitest";
-import { databaseFixtures as fixtures } from "./database";
+import { type FixtureRow, fixtureTables } from "./database";
 import { type DemoItem, feeds, items } from "./hacker-news";
 
 const tables: SQLiteTable[] = Object.values(schema).filter((value) =>
 	is(value, SQLiteTable),
 );
+const fixtures = new Map<unknown, FixtureRow[]>(fixtureTables);
 
 function columnProblem(
 	column: ReturnType<typeof getTableColumns>[string],
@@ -42,9 +43,10 @@ function columnProblem(
 
 describe("demo database rows", () => {
 	it("has rows for every table", () => {
-		expect([...fixtures.keys()].sort()).toEqual(
-			tables.map((table) => getTableName(table)).sort(),
-		);
+		expect(
+			tables.filter((table) => !fixtures.has(table)).map(getTableName),
+		).toEqual([]);
+		expect(fixtures.size).toBe(tables.length);
 	});
 
 	// Adding, renaming or retyping a column fails here until every fixture row
@@ -54,7 +56,7 @@ describe("demo database rows", () => {
 		for (const table of tables) {
 			const name = getTableName(table);
 			const columns = getTableColumns(table);
-			for (const [index, row] of (fixtures.get(name) ?? []).entries()) {
+			for (const [index, row] of (fixtures.get(table) ?? []).entries()) {
 				const where = `${name} row ${index + 1} (id ${row.id})`;
 				for (const [key, column] of Object.entries(columns)) {
 					if (!(key in row)) {
@@ -86,10 +88,10 @@ describe("demo database rows", () => {
 			for (const foreignKey of getTableConfig(table).foreignKeys) {
 				const { columns, foreignColumns, foreignTable } =
 					foreignKey.reference();
-				const targetRows = fixtures.get(getTableName(foreignTable)) ?? [];
+				const targetRows = fixtures.get(foreignTable) ?? [];
 				const from = columnKey(columns[0].name);
 				const to = columnKey(foreignColumns[0].name, foreignTable);
-				for (const row of fixtures.get(name) ?? []) {
+				for (const row of fixtures.get(table) ?? []) {
 					const value = row[from];
 					if (
 						value !== null &&

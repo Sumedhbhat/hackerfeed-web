@@ -1,12 +1,12 @@
-import { eq } from "drizzle-orm";
-import { describe, expect } from "vitest";
-import type { DatabaseContext } from "../database/client";
 import {
 	activityEvents,
 	appUsers,
 	hfPapers,
 	paperFavorites,
-} from "../database/schema";
+} from "@hackerfeed/entity-state/tables";
+import { eq } from "drizzle-orm";
+import { describe, expect } from "vitest";
+import type { DatabaseContext } from "../database/client";
 import { dailyPapersEntry } from "./support/data";
 import { ingestEdition } from "./support/seed";
 import { INTEGRATION, test } from "./support/test";

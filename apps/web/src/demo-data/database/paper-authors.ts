@@ -1,4 +1,4 @@
-import type { hfPaperAuthors } from "@hackerfeed/backend/database/schema";
+import type { hfPaperAuthors } from "@hackerfeed/entity-state/tables";
 import { ingestedTimestamps } from "../defaults";
 import { snapshotPapers } from "../snapshot";
 import { authorId } from "./authors";

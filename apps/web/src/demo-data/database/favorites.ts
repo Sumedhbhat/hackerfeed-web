@@ -1,4 +1,4 @@
-import type { favorites, stories } from "@hackerfeed/backend/database/schema";
+import type { favorites, stories } from "@hackerfeed/entity-state/tables";
 import { sqliteAt } from "../defaults";
 import { demoUser } from "./app-users";
 import { storyRows } from "./stories";

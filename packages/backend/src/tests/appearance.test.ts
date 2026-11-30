@@ -3,8 +3,8 @@ import {
 	DEFAULT_PALETTE,
 	MAX_PALETTES_PER_USER,
 } from "@hackerfeed/entity-state/appearance";
+import { palettes, userPreferences } from "@hackerfeed/entity-state/tables";
 import { describe, expect } from "vitest";
-import { palettes, userPreferences } from "../database/schema";
 import { appUserIdOf } from "./support/seed";
 import { INTEGRATION, test } from "./support/test";
 import { SUNSET as sunset } from "./support/world";

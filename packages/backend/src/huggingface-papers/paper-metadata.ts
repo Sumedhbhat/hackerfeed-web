@@ -1,8 +1,10 @@
-import "@tanstack/react-start/server-only";
-
+import {
+	hfAuthors,
+	hfPaperAuthors,
+	hfPaperKeywords,
+} from "@hackerfeed/entity-state/tables";
 import { and, eq, inArray } from "drizzle-orm";
 import type { DatabaseContext } from "../database/client";
-import { hfAuthors, hfPaperAuthors, hfPaperKeywords } from "../database/schema";
 
 export async function loadPaperMetadata(
 	database: DatabaseContext,

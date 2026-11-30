@@ -5,7 +5,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./database/client": "./src/database/client.ts",
-		"./database/schema": "./src/database/schema.ts",
+		"./database/migrations": "./src/database/migrations.ts",
 		"./feature-flags/config": "./src/feature-flags/config.ts",
 		"./feature-flags/service": "./src/feature-flags/service.ts",
 		"./huggingface-papers/ingestion": "./src/huggingface-papers/ingestion.ts",
@@ -17,9 +17,7 @@
 	"dependencies": {
 		"@hackerfeed/entity-state": "workspace:*",
 		"@hackerfeed/runtime": "workspace:*",
-		"@sentry/cloudflare": "^11.7.0",
-		"@sentry/core": "^11.7.0",
-		"@tanstack/react-start": "latest",
+		"@sentry/core": "11.8.0",
 		"@trpc/server": "^11.19.0",
 		"drizzle-orm": "^0.45.3",
 		"jose": "^6.2.12",

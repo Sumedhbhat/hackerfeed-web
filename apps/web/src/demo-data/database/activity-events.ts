@@ -2,7 +2,7 @@ import type {
 	activityEvents,
 	hfPapers,
 	stories,
-} from "@hackerfeed/backend/database/schema";
+} from "@hackerfeed/entity-state/tables";
 import { DEMO_DATE, sqliteAt } from "../defaults";
 import { demoUser } from "./app-users";
 import { favoriteRows } from "./favorites";

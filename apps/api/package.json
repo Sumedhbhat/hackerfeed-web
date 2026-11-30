@@ -10,7 +10,7 @@
 	"dependencies": {
 		"@hackerfeed/backend": "workspace:*",
 		"@hackerfeed/runtime": "workspace:*",
-		"@sentry/cloudflare": "^11.7.0"
+		"@sentry/cloudflare": "11.8.0"
 	},
 	"devDependencies": {
 		"vitest": "^5.0.4",

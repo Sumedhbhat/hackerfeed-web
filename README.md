@@ -40,8 +40,8 @@ checks.
 | `api` | `apps/api` | The API Worker: origin check, CORS, the D1 binding, the papers cron, Wrangler config |
 | `ui` | `packages/ui` | Atoms, molecules and the design tokens stylesheet |
 | `runtime` | `packages/runtime` | Logger, trace headers and client-trace linking, Sentry data policy, HTTP client |
-| `backend` | `packages/backend` | Services, repositories, the Drizzle schema, migrations and the tRPC router |
-| `entity-state` | `packages/entity-state` | Every model the web app and the API share, one folder per domain (`models.ts`: Zod schemas and types, Hacker News records included), plus the backend's API types (`AppRouter`, feature flags) |
+| `backend` | `packages/backend` | Services, repositories, migrations and the tRPC router |
+| `entity-state` | `packages/entity-state` | Every model the web app and the API share, one folder per domain (`models.ts`: Zod schemas and types, Hacker News records included; `tables.ts`: Drizzle tables), plus the backend's API types (`AppRouter`, feature flags) |
 | `api-client` | `packages/api-client` | Browser transports for tRPC and feature flags |
 | `state-backend` | `apps/state-backend` | The Terraform state Worker |
 | `infra-prod` | `infra/cloudflare-prod` | Terraform root for the `prod` state |
@@ -142,7 +142,7 @@ bun run cf:typegen
 
 Persistent data uses Cloudflare D1 through the `DB` binding in
 `apps/api/wrangler.jsonc`; the web Worker has no database. Tables are defined in
-`packages/backend/src/database/schema.ts`, SQL migrations live in
+`packages/entity-state/src/<domain>/tables.ts`, SQL migrations live in
 `packages/backend/migrations/`, and Wrangler applies them.
 
 ```bash
@@ -201,7 +201,7 @@ GROUP BY s.id ORDER BY reads DESC LIMIT 20;
 ```
 
 To log a new action, add it to `activityActions` in
-`packages/backend/src/database/schema.ts`. No migration is needed. Story actions must
+`packages/entity-state/src/activity/tables.ts`. No migration is needed. Story actions must
 start with `story.` and set `storyId`, and paper actions must start with
 `paper.` and set `paperId`. A CHECK constraint enforces the prefix and the
 matching column.
@@ -232,9 +232,10 @@ immutable commit URLs are reported on the PR. Because those uploads are newer
 than the last release, roll back from the dashboard's deployment list or with
 `wrangler rollback <version-id>`: a bare `wrangler rollback` targets the
 previous upload, which may be a PR demo. Every browser page gets a fixed demo session; favorites
-and views reset on refresh. No D1, WorkOS, AI connections, or production secrets
-are used, and the API isn't called. Previews do not validate migrations or
-backend behavior. Run
+and views reset on refresh. The API's own routes run in the browser over an
+in-memory SQLite built from every migration; no D1, WorkOS, AI connections, or
+production secrets are used, and the API Worker isn't called. Previews do not
+validate D1 itself or authentication. Run
 `bun run dev:demo` locally, or see [private previews](docs/private-preview.md).
 
 ### Cloudflare tokens
@@ -347,8 +348,10 @@ backend's code is in `packages/backend`; `apps/api` is its only host.
   send any `Origin`, so the token is what protects the data.
 - `apps/web` is the frontend Worker. It has no API routes, no database and no
   backend code: TanStack Start's import protection (`apps/web/vite.config.ts`)
-  fails both its client and server builds on any backend import (except,
-  for the demo build, the Drizzle schema's types). Its responses carry a `Content-Security-Policy` whose
+  fails both its client and server builds on any backend import. The demo
+  build is the one exception: it runs the backend's router in the browser over
+  an in-memory SQLite (`apps/web/src/lib/trpc/demo.ts`), and deploys fail if
+  that build reaches production. Its responses carry a `Content-Security-Policy` whose
   `connect-src` lists only the web app, the API, WorkOS, Hacker News and
   Sentry (`apps/web/src/server/content-security-policy.ts`).
 - The browser reaches backend behavior only over HTTP, through the clients in
@@ -357,8 +360,8 @@ backend's code is in `packages/backend`; `apps/api` is its only host.
   the router's type, which `entity-state` re-exports with `export type`). A
   Biome rule stops `api-client` importing `backend` directly.
 - Every model used on both sides lives in `packages/entity-state`, one folder
-  per domain, never next to the Drizzle tables. The backend maps rows to these
-  DTOs. Code only one side uses stays on that side.
+  per domain: Zod schemas and types in `models.ts`, Drizzle tables in
+  `tables.ts`. The backend maps rows to the DTOs. Code only one side uses stays on that side.
 - `packages/ui` is presentational: no app code, workspace packages, API clients
   or auth.
 

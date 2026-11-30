@@ -30,9 +30,9 @@ Every feature should serve this goal.
 
 HackerFeed is a Bun + Nx monorepo deployed as two Cloudflare Workers.
 
-- **`apps/web`** is the frontend: TanStack Start (SSR React) with TanStack Router, Query and Store. It never holds backend code or API routes. It only imports the backend's API types, through `import type` from `@hackerfeed/entity-state`.
+- **`apps/web`** is the frontend: TanStack Start (SSR React) with TanStack Router, Query and Store. It never holds backend code or API routes. It only imports the backend's API types, through `import type` from `@hackerfeed/entity-state`. The demo build is the one exception: it runs the backend's router in the browser over an in-memory SQLite.
 - **`apps/api`** is the API. It hosts `packages/backend` and is the only Worker that talks to the database (Cloudflare D1, through Drizzle).
-- **`packages/`** holds shared code: `ui` (atoms and molecules), `entity-state` (every model the frontend and backend share, one folder per domain, plus the backend's API types for the web side), `runtime` (logger and similar), `backend` and `api-client`. `api-client` may not import `backend` at all. Packages import each other only through their `package.json` `exports`, never by relative path.
+- **`packages/`** holds shared code: `ui` (atoms and molecules), `entity-state` (every model the frontend and backend share, one folder per domain: schemas and Drizzle tables, plus the backend's API types for the web side), `runtime` (logger and similar), `backend` and `api-client`. `api-client` may not import `backend` at all. Packages import each other only through their `package.json` `exports`, never by relative path.
 
 ### How the pieces fit
 

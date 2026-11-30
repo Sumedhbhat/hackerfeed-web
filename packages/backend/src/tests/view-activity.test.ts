@@ -1,8 +1,12 @@
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
+import {
+	activityEvents,
+	hfPapers,
+	stories,
+} from "@hackerfeed/entity-state/tables";
 import { eq } from "drizzle-orm";
 import { describe, expect } from "vitest";
 import type { DatabaseContext } from "../database/client";
-import { activityEvents, hfPapers, stories } from "../database/schema";
 import { hnStory } from "./support/data";
 import { appUserIdOf, ingestEdition } from "./support/seed";
 import { INTEGRATION, test } from "./support/test";
