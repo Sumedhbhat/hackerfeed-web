@@ -14,7 +14,7 @@ third-party flag service, so don't add one.
 | Piece | File | Role |
 | --- | --- | --- |
 | Names | `packages/entity-state/src/feature-flags/models.ts` | `featureFlagNames`, the one list both sides type-check against. |
-| Config | `packages/backend/src/feature-flags/config.ts` | Every flag: `description`, `enabled`, optional `enabledForUserIds`. Server-only, so the config and its user ids never reach the browser. |
+| Config | `packages/backend/src/feature-flags/config.ts` | Every flag: `description`, `enabled`, optional `enabledForUserIds`. The API sends the browser only booleans, but the config isn't secret: the repo is public, and the demo build bundles whatever the oRPC router imports. |
 | Evaluator | `packages/backend/src/feature-flags/service.ts` | `evaluateFeatureFlags(user)` returns all flags for a session. `isFeatureEnabled(name, user)` checks one flag inside server code. |
 | API | `createBackend` in `packages/backend/src/index.ts`, served by `apps/api` | `GET /api/feature-flags` returns `{ flags: { [name]: boolean } }` for the bearer token's user. Like every API route, it answers `401` without a valid token. `no-store`. |
 | Client fetch | `packages/api-client/src/feature-flags.ts`, configured in `apps/web/src/lib/feature-flags/client.ts` | `fetchFeatureFlags()` sends the AuthKit bearer token. The flag names and types come from `@hackerfeed/entity-state/feature-flags`. |
@@ -42,10 +42,9 @@ flag off.
    ```
    The client and the server both type-check against that name.
 2. **Enforce it on the server** for every endpoint the feature uses. Hiding UI
-   only hides it; anyone can still call the API. Use
-   `isFeatureEnabled("newThing", user)` and answer `404` with
-   `code: "feature_disabled"`. In an oRPC handler, check
-   `context.user` and throw `new ORPCError("NOT_FOUND")`.
+   only hides it; anyone can still call the API. In the oRPC handler, check
+   `isFeatureEnabled("newThing", context.user)` and, when it's off, throw
+   `new ORPCError("NOT_FOUND")`. The browser sees `NOT_FOUND`.
 3. Hide the UI with `const on = useFeatureFlag("newThing")`. Call the hook at
    the top of the component, before any early return. For a whole route, render
    `<Navigate to="/" replace />` when the flag is off.
