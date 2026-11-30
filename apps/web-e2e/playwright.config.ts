@@ -5,7 +5,6 @@ const PORT = 4173;
 // Runs against the same static demo build as PR previews, served the same way.
 export default defineConfig({
 	testDir: "./src",
-	globalSetup: "./src/support/install-browser.ts",
 	fullyParallel: true,
 	workers: 2,
 	forbidOnly: Boolean(process.env.CI),
