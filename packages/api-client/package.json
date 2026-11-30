@@ -13,11 +13,11 @@
 		"@hackerfeed/runtime": "workspace:*",
 		"@orpc/client": "1.16.2",
 		"@orpc/contract": "1.16.2",
-		"@sentry/core": "11.8.0",
+		"@sentry/core": "11.13.0",
 		"zod": "^4.6.5"
 	},
 	"devDependencies": {
 		"happy-dom": "^21.0.4",
-		"vitest": "^5.0.4"
+		"vitest": "^5.1.0"
 	}
 }
