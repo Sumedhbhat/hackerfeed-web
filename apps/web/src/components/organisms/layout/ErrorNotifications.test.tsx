@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import {
 	act,
 	cleanup,
@@ -6,7 +7,6 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react";
-import { TRPCClientError } from "@trpc/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const CLIENT_TRACE_ID = "0123456789abcdef0123456789abcdef";
@@ -16,20 +16,15 @@ vi.mock("@hackerfeed/runtime/logger", () => ({
 	logger: { error: vi.fn(() => CLIENT_TRACE_ID), warn: vi.fn() },
 }));
 
+import { reportError } from "@hackerfeed/error-policy";
+import { attachServerTraceId } from "@hackerfeed/error-policy/server-trace";
 import { ToastProvider } from "@hackerfeed/ui/atoms/Toast";
-import { reportError } from "#/lib/errors/report-error";
 import { ErrorNotifications } from "./ErrorNotifications";
 
 function serverError() {
-	return new TRPCClientError("INTERNAL_SERVER_ERROR", {
-		result: { error: { data: { httpStatus: 500 } } } as never,
-		meta: {
-			response: new Response(null, {
-				status: 500,
-				headers: { "x-sentry-trace-id": SERVER_TRACE_ID },
-			}),
-		},
-	});
+	const error = new ORPCError("INTERNAL_SERVER_ERROR");
+	attachServerTraceId(error, SERVER_TRACE_ID);
+	return error;
 }
 
 afterEach(() => {

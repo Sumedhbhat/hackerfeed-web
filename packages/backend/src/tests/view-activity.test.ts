@@ -32,12 +32,12 @@ describe("recording a story view", () => {
 		async ({ api, database }) => {
 			const alice = api.as("user_alice");
 
-			await alice.views.story.mutate({ action: "read", story: hnStory() });
-			await alice.views.story.mutate({
+			await alice.views.story({ action: "read", story: hnStory() });
+			await alice.views.story({
 				action: "discussion_opened",
 				story: hnStory({ title: "Edited title", score: 50 }),
 			});
-			await alice.views.story.mutate({
+			await alice.views.story({
 				action: "chat_opened",
 				story: hnStory(),
 			});
@@ -67,11 +67,11 @@ describe("recording a story view", () => {
 		INTEGRATION,
 		async ({ api, database }) => {
 			await expect(
-				api.as("user_alice").views.story.mutate({
+				api.as("user_alice").views.story({
 					action: "favorited",
 					story: hnStory(),
 				} as unknown as { action: "read"; story: HackerNewsStoryRecord }),
-			).rejects.toMatchObject({ data: { code: "BAD_REQUEST" } });
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
 			expect(await events(database)).toEqual([]);
 		},
 	);
@@ -83,18 +83,18 @@ describe("when a reader last viewed stories", () => {
 		INTEGRATION,
 		async ({ api, database }) => {
 			const alice = api.as("user_alice");
-			await alice.views.story.mutate({ action: "read", story: hnStory() });
-			await alice.views.story.mutate({
+			await alice.views.story({ action: "read", story: hnStory() });
+			await alice.views.story({
 				action: "discussion_opened",
 				story: hnStory(),
 			});
-			await alice.views.story.mutate({
+			await alice.views.story({
 				action: "chat_opened",
 				story: hnStory({ id: 456 }),
 			});
 			await api
 				.as("user_bob")
-				.views.story.mutate({ action: "read", story: hnStory({ id: 789 }) });
+				.views.story({ action: "read", story: hnStory({ id: 789 }) });
 			const [first, second] = await database
 				.select({ id: activityEvents.id })
 				.from(activityEvents)
@@ -111,7 +111,7 @@ describe("when a reader last viewed stories", () => {
 			}
 
 			await expect(
-				alice.views.storiesLastViewed.query({ hnStoryIds: [123, 456, 789] }),
+				alice.views.storiesLastViewed({ hnStoryIds: [123, 456, 789] }),
 			).resolves.toEqual([
 				{ hnStoryId: 123, lastViewedAt: new Date("2026-11-21T08:00:00Z") },
 			]);
@@ -123,7 +123,7 @@ describe("when a reader last viewed stories", () => {
 		INTEGRATION,
 		async ({ api }) => {
 			await expect(
-				api.as("user_alice").views.storiesLastViewed.query({ hnStoryIds: [] }),
+				api.as("user_alice").views.storiesLastViewed({ hnStoryIds: [] }),
 			).resolves.toEqual([]);
 		},
 	);
@@ -135,8 +135,8 @@ describe("when a reader last viewed stories", () => {
 			const hnStoryIds = Array.from({ length: 51 }, (_, index) => index + 1);
 
 			await expect(
-				api.as("user_alice").views.storiesLastViewed.query({ hnStoryIds }),
-			).rejects.toMatchObject({ data: { code: "BAD_REQUEST" } });
+				api.as("user_alice").views.storiesLastViewed({ hnStoryIds }),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
 		},
 	);
 });
@@ -149,8 +149,8 @@ describe("recording a paper view", () => {
 			await ingestEdition({ database, huggingFace }, "2026-06-20");
 			const alice = api.as("user_alice");
 
-			await alice.views.paper.mutate({ action: "read", arxivId: "2606.00001" });
-			await alice.views.paper.mutate({
+			await alice.views.paper({ action: "read", arxivId: "2606.00001" });
+			await alice.views.paper({
 				action: "chat_opened",
 				arxivId: "2606.00001",
 			});
@@ -179,9 +179,9 @@ describe("recording a paper view", () => {
 			await expect(
 				api
 					.as("user_alice")
-					.views.paper.mutate({ action: "read", arxivId: "2607.99999" }),
+					.views.paper({ action: "read", arxivId: "2607.99999" }),
 			).rejects.toMatchObject({
-				data: { code: "NOT_FOUND" },
+				code: "NOT_FOUND",
 				message: "Paper 2607.99999 was not found",
 			});
 			expect(await events(database)).toEqual([]);
@@ -196,18 +196,18 @@ describe("recording a paper view", () => {
 			const alice = api.as("user_alice");
 
 			await expect(
-				alice.views.paper.mutate({
+				alice.views.paper({
 					action: "read",
 					arxivId: "2606.00001",
 					appUserId: "forged-user",
 				} as { action: "read"; arxivId: string }),
-			).rejects.toMatchObject({ data: { code: "BAD_REQUEST" } });
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
 			await expect(
-				alice.views.paper.mutate({
+				alice.views.paper({
 					action: "read",
 					arxivId: "not-an-arxiv-id",
 				}),
-			).rejects.toMatchObject({ data: { code: "BAD_REQUEST" } });
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
 			expect(await events(database)).toEqual([]);
 		},
 	);
@@ -223,9 +223,12 @@ describe("view activity without a session", () => {
 				"views.story",
 				"views.paper",
 			]) {
-				const response = await api.request(`/api/trpc/${procedure}`, {
-					method: "POST",
-				});
+				const response = await api.request(
+					`/api/rpc/${procedure.replace(".", "/")}`,
+					{
+						method: "POST",
+					},
+				);
 				expect(response.status).toBe(401);
 			}
 			expect(await events(database)).toEqual([]);

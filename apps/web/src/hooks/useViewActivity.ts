@@ -4,7 +4,7 @@ import type {
 	StoryViewAction,
 } from "@hackerfeed/entity-state/view-activity";
 import { useQueryClient } from "@tanstack/react-query";
-import { createTrpcClient } from "#/lib/trpc/client";
+import { createApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 import { markFavoriteViewed } from "./useFavorites";
 import { READING_DAYS_KEY } from "./useReadingDays";
@@ -22,8 +22,8 @@ export function useViewActivity() {
 	return {
 		recordStoryView(story: HackerNewsStoryRecord, action: StoryViewAction) {
 			if (!user) return;
-			void createTrpcClient()
-				.views.story.mutate({ action, story })
+			void createApiClient()
+				.views.story({ action, story })
 				.then(async () => {
 					if (action !== "chat_opened") {
 						markFavoriteViewed(story.id, new Date());
@@ -40,8 +40,8 @@ export function useViewActivity() {
 
 		recordPaperView(arxivId: string, action: PaperViewAction) {
 			if (!user) return;
-			void createTrpcClient()
-				.views.paper.mutate({ action, arxivId })
+			void createApiClient()
+				.views.paper({ action, arxivId })
 				.then(() => {
 					if (action === "read") return refreshReadingDays();
 				})

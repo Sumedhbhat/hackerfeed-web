@@ -30,25 +30,25 @@ describe("fixture demo", () => {
 		const fetch = vi
 			.spyOn(globalThis, "fetch")
 			.mockRejectedValue(new Error("No backend"));
-		const { createTrpcClient } = await import("./client");
-		const first = createTrpcClient();
+		const { createApiClient } = await import("./client");
+		const first = createApiClient();
 		const seed = favoriteStoriesOutputSchema.parse(
-			await first.favorites.list.query(),
+			await first.favorites.list(),
 		);
 		expect(seed).toHaveLength(3);
-		await first.favorites.remove.mutate({ hnStoryId: seed[0].id });
-		const second = createTrpcClient();
-		expect(await second.favorites.list.query()).toHaveLength(2);
-		await second.favorites.add.mutate(seed[0]);
-		await second.favorites.add.mutate(seed[0]);
-		expect(await first.favorites.list.query()).toHaveLength(3);
-		await second.favorites.clear.mutate();
-		expect(await first.favorites.list.query()).toEqual([]);
-		await second.favorites.importLocal.mutate({ stories: [seed[0], seed[0]] });
-		expect(
-			(await first.favorites.list.query()).map((story) => story.id),
-		).toEqual([seed[0].id]);
-		expect(await (await createDemoApi())("favorites.list")).toHaveLength(3);
+		await first.favorites.remove({ hnStoryId: seed[0].id });
+		const second = createApiClient();
+		expect(await second.favorites.list()).toHaveLength(2);
+		await second.favorites.add(seed[0]);
+		await second.favorites.add(seed[0]);
+		expect(await first.favorites.list()).toHaveLength(3);
+		await second.favorites.clear();
+		expect(await first.favorites.list()).toEqual([]);
+		await second.favorites.importLocal({ stories: [seed[0], seed[0]] });
+		expect((await first.favorites.list()).map((story) => story.id)).toEqual([
+			seed[0].id,
+		]);
+		expect(await (await createDemoApi()).favorites.list()).toHaveLength(3);
 		expect(fetch).not.toHaveBeenCalled();
 		fetch.mockRestore();
 	});
@@ -60,7 +60,7 @@ describe("fixture demo", () => {
 			const api = await createDemoApi();
 			const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 			const days = readingDaysOutputSchema.parse(
-				await api("analytics.readingDays", { timeZone }),
+				await api.analytics.readingDays({ timeZone }),
 			);
 			expect(days.at(-1)).toMatchObject({
 				date: new Intl.DateTimeFormat("en-CA", { timeZone }).format(now),
@@ -68,7 +68,7 @@ describe("fixture demo", () => {
 				papers: 4,
 			});
 			const views = storiesLastViewedOutputSchema.parse(
-				await api("views.storiesLastViewed", {
+				await api.views.storiesLastViewed({
 					hnStoryIds: storyRows.map((story) => story.hnStoryId),
 				}),
 			);
@@ -84,7 +84,7 @@ describe("fixture demo", () => {
 	it("serves the snapshot's paper edition, authors, keywords and saved papers", async () => {
 		const api = await createDemoApi();
 		const edition = paperEditionOutputSchema.parse(
-			await api("papers.edition", {}),
+			await api.papers.edition({}),
 		);
 		expect(edition.papers).toHaveLength(snapshotPapers.length);
 		const withKeywords = snapshotPapers.find(
@@ -106,14 +106,17 @@ describe("fixture demo", () => {
 			),
 		).toBe(true);
 		const first = paperFavoritesListOutputSchema.parse(
-			await api("paperFavorites.list", { limit: 1 }),
+			await api.paperFavorites.list({ limit: 1 }),
 		);
 		const second = paperFavoritesListOutputSchema.parse(
-			await api("paperFavorites.list", { limit: 1, cursor: first.nextCursor }),
+			await api.paperFavorites.list({
+				limit: 1,
+				cursor: first.nextCursor ?? undefined,
+			}),
 		);
 		expect(second.items[0].arxivId).not.toBe(first.items[0].arxivId);
 		await expect(
-			api("paperFavorites.add", { arxivId: "9999.99999" }),
+			api.paperFavorites.add({ arxivId: "9999.99999" }),
 		).rejects.toThrow();
 	});
 

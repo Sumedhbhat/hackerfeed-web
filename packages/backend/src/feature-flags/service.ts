@@ -1,11 +1,9 @@
+import type {
+	FeatureFlagName,
+	FeatureFlags,
+} from "@hackerfeed/entity-state/feature-flags";
 import type { AuthenticatedWorkosUser } from "../auth/current-user";
-import {
-	type FeatureFlagDefinition,
-	type FeatureFlagName,
-	featureFlags,
-} from "./config";
-
-export type FeatureFlags = Record<FeatureFlagName, boolean>;
+import { type FeatureFlagDefinition, featureFlags } from "./config";
 
 type FeatureFlagConfig = Record<FeatureFlagName, FeatureFlagDefinition>;
 

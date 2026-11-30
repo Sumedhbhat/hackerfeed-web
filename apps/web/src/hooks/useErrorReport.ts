@@ -1,10 +1,10 @@
+import { getServerTraceId } from "@hackerfeed/error-policy";
 import {
 	getTraceId,
 	type LogContext,
 	logger,
 } from "@hackerfeed/runtime/logger";
 import { useEffect, useState } from "react";
-import { getServerTraceId } from "#/lib/errors/report-error";
 
 /**
  * Reports an error shown by an error UI once (from an effect, not render) and

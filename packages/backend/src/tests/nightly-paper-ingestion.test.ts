@@ -73,7 +73,7 @@ describe("a successful nightly run", () => {
 			});
 			const edition = await api
 				.as("user_reader")
-				.papers.edition.query({ editionDate: EDITION });
+				.papers.edition({ editionDate: EDITION });
 			expect(edition.papers.map((paper) => paper.title)).toEqual([
 				"First",
 				"Second",
@@ -123,7 +123,7 @@ describe("running the same edition again", () => {
 			expect(await database.select().from(hfPapers)).toHaveLength(2);
 			const edition = await api
 				.as("user_reader")
-				.papers.edition.query({ editionDate: EDITION });
+				.papers.edition({ editionDate: EDITION });
 			expect(edition.papers.map((paper) => paper.title)).toEqual([
 				"Second, revised",
 				"First",

@@ -1,9 +1,11 @@
-import type { FeatureFlags } from "@hackerfeed/entity-state";
+import type {
+	FeatureFlagName,
+	FeatureFlags,
+} from "@hackerfeed/entity-state/feature-flags";
 import { z } from "zod";
 import type { ApiAuth } from "./auth";
 
-export type { FeatureFlags };
-export type FeatureFlagName = keyof FeatureFlags;
+export type { FeatureFlagName, FeatureFlags };
 
 const featureFlagsResponseSchema = z.object({
 	flags: z.record(z.string(), z.boolean()),

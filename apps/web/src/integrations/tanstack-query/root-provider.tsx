@@ -1,3 +1,4 @@
+import { type FailedAction, reportError } from "@hackerfeed/error-policy";
 import {
 	MutationCache,
 	QueryCache,
@@ -5,7 +6,6 @@ import {
 	QueryClientProvider,
 } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { type FailedAction, reportError } from "#/lib/errors/report-error";
 
 type ErrorMeta = {
 	/** What a failure stopped the user doing; defaults to load / save. */

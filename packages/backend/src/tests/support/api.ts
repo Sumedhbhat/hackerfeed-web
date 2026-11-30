@@ -1,15 +1,16 @@
-import { createTRPCClient, httpLink } from "@trpc/client";
-import superjson from "superjson";
+import type { ApiContract } from "@hackerfeed/entity-state/contract";
+import { createORPCClient } from "@orpc/client";
+import { RPCLink } from "@orpc/client/fetch";
+import type { ContractRouterClient } from "@orpc/contract";
 import type { DatabaseContext } from "../../database/client";
 import { createBackend } from "../../index";
-import type { AppRouter } from "../../trpc/router";
 import type { createFakeWorkos } from "./external-services";
 
 const API_ORIGIN = "https://api.hackerfeed.test";
 
 /**
  * The backend as the browser reaches it through apps/api: real auth, routing
- * and tRPC over HTTP. apps/api's origin check is tested in apps/api.
+ * and oRPC over HTTP. apps/api's origin check is tested in apps/api.
  */
 export function createTestApi(
 	workos: ReturnType<typeof createFakeWorkos>,
@@ -31,19 +32,16 @@ export function createTestApi(
 
 	return {
 		request,
-		/** A tRPC client signed in as this WorkOS user. */
-		as(workosUserId: string) {
+		/** An API client signed in as this WorkOS user. */
+		as(workosUserId: string): ContractRouterClient<ApiContract> {
 			const token = workos.accessToken(workosUserId);
-			return createTRPCClient<AppRouter>({
-				links: [
-					httpLink({
-						url: `${API_ORIGIN}/api/trpc`,
-						transformer: superjson,
-						headers: async () => ({ Authorization: `Bearer ${await token}` }),
-						fetch: (url, init) => handle(new Request(url, init)),
-					}),
-				],
-			});
+			return createORPCClient(
+				new RPCLink({
+					url: `${API_ORIGIN}/api/rpc`,
+					headers: async () => ({ Authorization: `Bearer ${await token}` }),
+					fetch: (request) => handle(request),
+				}),
+			);
 		},
 	};
 }

@@ -30,9 +30,9 @@ rewrites both snapshot files. Commit the result; previews then show it.
 ## Where it is used
 
 Cloudflare PR previews and `bun run preview:private` build a static SPA with
-`VITE_DEMO_DATA=true`. The demo tRPC link (`src/lib/trpc/demo.ts`) runs the
-API's own router in the browser, over an in-memory SQLite database
-(`src/lib/trpc/demo-database.ts`) built from every migration and filled with
+`VITE_DEMO_DATA=true`. The demo link (`src/lib/rpc/demo.ts`) runs the API's
+own router in the browser, over an in-memory SQLite database
+(`src/lib/rpc/demo-database.ts`) built from every migration and filled with
 these rows. Hacker News requests use `src/lib/hacker-news/demo-api.ts`.
 
 Every page starts as Demo Reader (`demo@example.com`) with seeded story and

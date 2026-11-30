@@ -1,5 +1,4 @@
-import { createTrpcClient } from "@hackerfeed/api-client/trpc";
-import { TRPCClientError } from "@trpc/client";
+import { ORPCError } from "@orpc/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const CLIENT_TRACE_ID = "0123456789abcdef0123456789abcdef";
@@ -17,17 +16,14 @@ import {
 	reportError,
 	toUserMessage,
 } from "./report-error";
+import { attachServerTraceId } from "./server-trace";
 
-function trpcError(httpStatus: number) {
-	return new TRPCClientError("procedure failed", {
-		result: { error: { data: { httpStatus } } } as never,
-		meta: {
-			response: new Response(null, {
-				status: httpStatus,
-				headers: { "x-sentry-trace-id": SERVER_TRACE_ID },
-			}),
-		},
-	});
+function apiError(
+	code: "INTERNAL_SERVER_ERROR" | "UNAUTHORIZED" | "TOO_MANY_REQUESTS",
+) {
+	const error = new ORPCError(code, { message: "procedure failed" });
+	attachServerTraceId(error, SERVER_TRACE_ID);
+	return error;
 }
 
 afterEach(() => {
@@ -36,37 +32,39 @@ afterEach(() => {
 
 describe("toUserMessage", () => {
 	it("falls back to a message for what the user was doing", () => {
-		expect(toUserMessage(trpcError(500), "save")).toBe(
+		expect(toUserMessage(apiError("INTERNAL_SERVER_ERROR"), "save")).toBe(
 			"Sorry, we couldn't save this.",
 		);
 		expect(toUserMessage(new Error("boom"), "load")).toBe(
 			"Sorry, we couldn't load this.",
 		);
-		expect(toUserMessage(trpcError(500), "remove", "Couldn't clear.")).toBe(
-			"Couldn't clear.",
-		);
+		expect(
+			toUserMessage(
+				apiError("INTERNAL_SERVER_ERROR"),
+				"remove",
+				"Couldn't clear.",
+			),
+		).toBe("Couldn't clear.");
 	});
 
 	it("explains network, session and rate-limit failures", () => {
-		const offline = TRPCClientError.from(new TypeError("Failed to fetch"));
+		const offline = new TypeError("Failed to fetch");
 
 		expect(toUserMessage(offline, "save")).toMatch(/couldn't reach/i);
-		expect(toUserMessage(trpcError(401), "save")).toMatch(/sign in again/i);
-		expect(toUserMessage(trpcError(429), "save")).toMatch(/too many/i);
+		expect(toUserMessage(apiError("UNAUTHORIZED"), "save")).toMatch(
+			/sign in again/i,
+		);
+		expect(toUserMessage(apiError("TOO_MANY_REQUESTS"), "save")).toMatch(
+			/too many/i,
+		);
 	});
 
-	it("asks to sign in again when the API rejects the token before tRPC", async () => {
-		vi.stubGlobal("fetch", async () =>
-			Response.json({ error: "Unauthorized" }, { status: 401 }),
-		);
-		const client = createTrpcClient({
-			apiUrl: "https://api.test",
-			auth: { getHeaders: async () => ({}) },
+	it("never shows the error's own text", () => {
+		const error = new ORPCError("NOT_FOUND", {
+			message: "Palette 0b7f3c52 was not found",
 		});
-		const error = await client.account.me.query().catch((cause) => cause);
-		vi.unstubAllGlobals();
 
-		expect(toUserMessage(error, "load")).toMatch(/sign in again/i);
+		expect(toUserMessage(error, "save")).toBe("Sorry, we couldn't save this.");
 	});
 });
 
@@ -74,7 +72,7 @@ describe("reportError", () => {
 	it("logs once and notifies with both trace IDs", () => {
 		const notices: ErrorNotice[] = [];
 		const unsubscribe = onErrorNotice((notice) => notices.push(notice));
-		const error = trpcError(500);
+		const error = apiError("INTERNAL_SERVER_ERROR");
 
 		reportError("Favorite save failed", error, {
 			action: "save",

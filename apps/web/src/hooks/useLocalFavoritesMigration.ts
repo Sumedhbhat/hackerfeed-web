@@ -1,13 +1,13 @@
 import { hackerNewsStorySchema } from "@hackerfeed/entity-state/favorites";
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
+import { reportError } from "@hackerfeed/error-policy";
 import { useEffect, useRef } from "react";
-import { reportError } from "#/lib/errors/report-error";
 import {
 	hasCompletedLocalFavoritesMigration,
 	markLocalFavoritesMigrationCompleted,
 } from "#/lib/favorites/local-migration";
 import { getFavorites } from "#/lib/favorites-store";
-import { createTrpcClient } from "#/lib/trpc/client";
+import { createApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
 export function getMigratableLocalFavorites(): HackerNewsStoryRecord[] {
@@ -39,7 +39,7 @@ export function useLocalFavoritesMigration(): void {
 				const stories = getMigratableLocalFavorites();
 
 				if (stories.length > 0) {
-					await createTrpcClient().favorites.importLocal.mutate({
+					await createApiClient().favorites.importLocal({
 						stories,
 					});
 				}

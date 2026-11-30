@@ -7,7 +7,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { createTrpcClient } from "#/lib/trpc/client";
+import { createApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
 const PAGE_LIMIT = 50;
@@ -124,12 +124,12 @@ export function usePaperFavorites(): UsePaperFavoritesReturn {
 		queryKey,
 		enabled: !isAuthLoading && !authTransitioning && Boolean(auth.userId),
 		queryFn: async ({ signal }) => {
-			const client = createTrpcClient();
+			const client = createApiClient();
 			const cursors = new Set<string>();
 			const items: SavedPaper[] = [];
 			let cursor: string | undefined;
 			do {
-				const result = await client.paperFavorites.list.query(
+				const result = await client.paperFavorites.list(
 					{ cursor, limit: PAGE_LIMIT },
 					{ signal },
 				);
@@ -151,11 +151,11 @@ export function usePaperFavorites(): UsePaperFavoritesReturn {
 		// The feed shows this failure next to its Refresh button.
 		meta: { notifyOnError: false },
 		mutationFn: async ({ paper, remove }: MutationVariables) => {
-			const client = createTrpcClient();
+			const client = createApiClient();
 			if (remove) {
-				await client.paperFavorites.remove.mutate({ arxivId: paper.arxivId });
+				await client.paperFavorites.remove({ arxivId: paper.arxivId });
 			} else {
-				await client.paperFavorites.add.mutate({ arxivId: paper.arxivId });
+				await client.paperFavorites.add({ arxivId: paper.arxivId });
 			}
 		},
 		onMutate: async (variables) => {
@@ -189,7 +189,7 @@ export function usePaperFavorites(): UsePaperFavoritesReturn {
 		meta: { notifyOnError: false },
 		mutationFn: async ({ epoch }: { epoch: number }) => {
 			if (epoch !== auth.epoch) return;
-			await createTrpcClient().paperFavorites.clear.mutate();
+			await createApiClient().paperFavorites.clear();
 		},
 		onMutate: async () => {
 			await queryClient.cancelQueries({ queryKey, exact: true });

@@ -18,7 +18,7 @@ const authMock = vi.hoisted(() => ({
 	user: null as { id: string } | null,
 }));
 
-const trpcMock = vi.hoisted(() => ({
+const apiMock = vi.hoisted(() => ({
 	add: vi.fn(),
 	clear: vi.fn(),
 	list: vi.fn(),
@@ -33,16 +33,16 @@ vi.mock("#/hooks/useAuthSession", () => ({
 	}),
 }));
 
-vi.mock("#/lib/trpc/client", () => ({
-	createTrpcClient: vi.fn(() => ({
+vi.mock("#/lib/rpc/client", () => ({
+	createApiClient: vi.fn(() => ({
 		favorites: {
-			add: { mutate: trpcMock.add },
-			clear: { mutate: trpcMock.clear },
-			list: { query: trpcMock.list },
-			remove: { mutate: trpcMock.remove },
+			add: apiMock.add,
+			clear: apiMock.clear,
+			list: apiMock.list,
+			remove: apiMock.remove,
 		},
 		views: {
-			story: { mutate: trpcMock.viewStory },
+			story: apiMock.viewStory,
 		},
 	})),
 }));
@@ -98,11 +98,11 @@ function makeStory(
 beforeEach(() => {
 	authMock.isLoading = false;
 	authMock.user = null;
-	trpcMock.add.mockResolvedValue(undefined);
-	trpcMock.clear.mockResolvedValue(undefined);
-	trpcMock.list.mockResolvedValue([]);
-	trpcMock.remove.mockResolvedValue(undefined);
-	trpcMock.viewStory.mockResolvedValue(undefined);
+	apiMock.add.mockResolvedValue(undefined);
+	apiMock.clear.mockResolvedValue(undefined);
+	apiMock.list.mockResolvedValue([]);
+	apiMock.remove.mockResolvedValue(undefined);
+	apiMock.viewStory.mockResolvedValue(undefined);
 	chatProviderStore.setState(() => "chatgpt");
 	localStorage.clear();
 	clearAllFavorites();
@@ -238,9 +238,7 @@ describe("StoryCard link actions", () => {
 
 		fireEvent.click(screen.getByRole("link", { name: story.title ?? "" }));
 
-		expect(trpcMock.viewStory.mock.calls).toEqual([
-			[{ action: "read", story }],
-		]);
+		expect(apiMock.viewStory.mock.calls).toEqual([[{ action: "read", story }]]);
 	});
 
 	it("records middle-click reads but not other auxiliary clicks", () => {
@@ -252,9 +250,7 @@ describe("StoryCard link actions", () => {
 		fireEvent(title, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
 		fireEvent(title, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
 
-		expect(trpcMock.viewStory.mock.calls).toEqual([
-			[{ action: "read", story }],
-		]);
+		expect(apiMock.viewStory.mock.calls).toEqual([[{ action: "read", story }]]);
 	});
 
 	it("greys the title when the reader viewed the story before, on any device", () => {
@@ -300,7 +296,7 @@ describe("StoryCard link actions", () => {
 		fireEvent.click(screen.getByRole("link", { name: /^17 comments: / }));
 		fireEvent.click(screen.getByRole("link", { name: /^chat with ai: /i }));
 
-		expect(trpcMock.viewStory.mock.calls).toEqual([
+		expect(apiMock.viewStory.mock.calls).toEqual([
 			[{ action: "discussion_opened", story }],
 			[{ action: "chat_opened", story }],
 		]);
@@ -311,7 +307,7 @@ describe("StoryCard link actions", () => {
 
 		fireEvent.click(screen.getByRole("link", { name: "A Test Story Title" }));
 
-		expect(trpcMock.viewStory).not.toHaveBeenCalled();
+		expect(apiMock.viewStory).not.toHaveBeenCalled();
 	});
 });
 
@@ -388,7 +384,7 @@ describe("StoryCard favorite toggle", () => {
 	it("reflects backend favorite state for authenticated users", async () => {
 		const story = makeStory({ id: 901 });
 		authMock.user = { id: "workos-story-card-backend-state" };
-		trpcMock.list.mockResolvedValue([story]);
+		apiMock.list.mockResolvedValue([story]);
 
 		renderWithQueryClient(<StoryCard story={story} />);
 
@@ -405,22 +401,22 @@ describe("StoryCard favorite toggle", () => {
 	it("saves through the backend for authenticated users", async () => {
 		const story = makeStory({ id: 902 });
 		authMock.user = { id: "workos-story-card-add" };
-		trpcMock.list.mockResolvedValue([]);
+		apiMock.list.mockResolvedValue([]);
 
 		renderWithQueryClient(<StoryCard story={story} />);
-		await waitFor(() => expect(trpcMock.list).toHaveBeenCalled());
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
 
 		fireEvent.click(
 			screen.getByRole("button", { name: /^save a test story title$/i }),
 		);
 
-		expect(trpcMock.add).toHaveBeenCalledWith(story);
+		expect(apiMock.add).toHaveBeenCalledWith(story);
 	});
 
 	it("removes through the backend for authenticated users", async () => {
 		const story = makeStory({ id: 903 });
 		authMock.user = { id: "workos-story-card-remove" };
-		trpcMock.list.mockResolvedValue([story]);
+		apiMock.list.mockResolvedValue([story]);
 
 		renderWithQueryClient(<StoryCard story={story} />);
 		await waitFor(() => {
@@ -439,6 +435,6 @@ describe("StoryCard favorite toggle", () => {
 			}),
 		);
 
-		expect(trpcMock.remove).toHaveBeenCalledWith({ hnStoryId: 903 });
+		expect(apiMock.remove).toHaveBeenCalledWith({ hnStoryId: 903 });
 	});
 });
