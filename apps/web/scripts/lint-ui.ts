@@ -1,4 +1,4 @@
-import { globSync } from "node:fs";
+import { globSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { build, normalizePath, transformWithOxc } from "vite";
 
@@ -8,7 +8,10 @@ const componentFiles = [
 	"packages/ui/src/{atoms,molecules}/**/*.{jsx,tsx}",
 ];
 
-export async function findUnusedUi(repo: string): Promise<string[]> {
+export async function findUnusedUi(checkout: string): Promise<string[]> {
+	// The bundler names modules by their real path, so a symlinked checkout
+	// (macOS's temp folder is one) must be resolved for the lookups to match.
+	const repo = realpathSync(checkout);
 	const web = resolve(repo, "apps/web");
 	const components = globSync(componentFiles, {
 		cwd: repo,

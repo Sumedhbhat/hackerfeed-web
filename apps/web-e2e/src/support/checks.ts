@@ -135,6 +135,12 @@ export function settled(page: Page) {
 
 /** Sets the root text size and returns how much the smallest visible text grew. */
 export async function scaleText(page: Page, percent: number) {
+	// Reduced motion leaves every property on a 1ms transition (styles.css), and
+	// reading sizes before its first frame sees the old ones. Text size is
+	// measured as it ends up, so jump straight there.
+	await page.addStyleTag({
+		content: "*, *::before, *::after { transition: none !important; }",
+	});
 	const before = await page.evaluate((size) => {
 		const texts = [...document.querySelectorAll("body *")].filter(
 			(el) =>

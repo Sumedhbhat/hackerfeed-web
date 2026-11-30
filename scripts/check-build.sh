@@ -23,9 +23,6 @@ if [[ -n "$matches" ]]; then
   exit 1
 fi
 
-if [[ -z "${PLAYWRIGHT_CHROMIUM_PATH:-}" ]]; then
-  bun run --cwd apps/web-e2e playwright install chromium
-fi
 # Require Playwright to start its own demo server.
 CI=true bun run e2e
 bunx nx run-many -t fmt,validate

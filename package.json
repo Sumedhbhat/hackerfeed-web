@@ -21,6 +21,8 @@
     "security:audit": "bun audit --audit-level=high",
     "test": "nx run-many -t test",
     "e2e": "nx run web-e2e:e2e",
+    "e2e:ui": "bun run --cwd apps/web-e2e e2e:ui",
+    "e2e:headed": "bun run --cwd apps/web-e2e e2e:headed",
     "typecheck": "nx run-many -t typecheck",
     "format": "biome format",
     "lint:ui": "node apps/web/scripts/lint-ui.ts",

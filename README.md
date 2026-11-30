@@ -74,6 +74,9 @@ bun run build            # Production builds (apps/web/dist, apps/api/dist)
 gh workflow run deploy.yaml  # Deploy with Terraform outputs in CI
 bun run test             # Every project's tests, through Nx
 bun run typecheck        # Every project's typecheck, through Nx
+bun run e2e              # End-to-end tests against the demo build, headless
+bun run e2e:ui           # The same tests in Playwright's UI mode
+bun run e2e:headed       # The same tests in a visible Chromium, one at a time
 bun run lint             # Run Biome lint and the unused UI check
 bun run lint:ui          # Find UI components unused by the app
 bun run format           # Run Biome format
@@ -91,9 +94,10 @@ The hook checks the frozen lockfile, then runs `bun run check:push` and blocks
 the push if a check fails. The command runs the same Build checks and
 dependency override ledger validation as CI. It needs Bun, Node.js 24,
 actionlint, ShellCheck, Terraform (CI uses 1.13.4), Python 3, OpenSSL, jq, and
-Mike Farah's yq v4 on `PATH`. Playwright downloads Chromium on the first run or
-uses the browser at `PLAYWRIGHT_CHROMIUM_PATH`. Install the browser's system
-libraries if needed with `bun run --cwd apps/web-e2e playwright install-deps chromium`.
+Mike Farah's yq v4 on `PATH`. `bun install` downloads the Chromium build the
+pinned Playwright drives, if it is missing. To use another Chromium, install
+with `--ignore-scripts` and set `PLAYWRIGHT_CHROMIUM_PATH` to it. On Linux, install the browser's system libraries if
+needed with `bun run --cwd apps/web-e2e playwright install-deps chromium`.
 
 ## Environment
 
