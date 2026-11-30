@@ -34,6 +34,7 @@ function query(
 /**
  * Moves the seeded history so it ends today: fixture times are the reader's
  * own wall-clock times on the snapshot's day, stored as UTC like the API does.
+ * Times still ahead of now are held at now, so a new view always wins.
  */
 function seededHistoryShift(now = new Date()) {
 	const today = new Intl.DateTimeFormat("en-CA").format(now);
@@ -75,7 +76,7 @@ export async function createDemoDatabase(): Promise<DatabaseContext> {
 		if (rows.length > 0) await database.insert(table).values([...rows]);
 	const [days, minutes] = seededHistoryShift();
 	sqlite.run(
-		'UPDATE activity_events SET "occurredAt" = datetime("occurredAt", ?, ?), "lastUpdatedDate" = datetime("lastUpdatedDate", ?, ?)',
+		'UPDATE activity_events SET "occurredAt" = min(datetime("occurredAt", ?, ?), datetime(\'now\')), "lastUpdatedDate" = min(datetime("lastUpdatedDate", ?, ?), datetime(\'now\'))',
 		[days, minutes, days, minutes],
 	);
 	return database;

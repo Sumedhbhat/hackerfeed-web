@@ -2,8 +2,10 @@ import { readingDaysOutputSchema } from "@hackerfeed/entity-state/analytics";
 import { favoriteStoriesOutputSchema } from "@hackerfeed/entity-state/favorites";
 import { paperFavoritesListOutputSchema } from "@hackerfeed/entity-state/paper-favorites";
 import { paperEditionOutputSchema } from "@hackerfeed/entity-state/papers";
+import { storiesLastViewedOutputSchema } from "@hackerfeed/entity-state/view-activity";
 import { render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { storyRows } from "#/demo-data/database/stories";
 import { snapshotPapers } from "#/demo-data/snapshot";
 import { matchesFilters } from "#/lib/papers/presentation";
 import { createDemoApi } from "./demo";
@@ -47,17 +49,32 @@ describe("fixture demo", () => {
 		fetch.mockRestore();
 	});
 
-	it("ends the seeded reading history today", async () => {
-		const api = await createDemoApi();
-		const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-		const days = readingDaysOutputSchema.parse(
-			await api("analytics.readingDays", { timeZone }),
-		);
-		expect(days.at(-1)).toMatchObject({
-			date: new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date()),
-			stories: 6,
-			papers: 4,
-		});
+	it("ends the seeded reading history today, with no view after now", async () => {
+		const now = new Date(2026, 5, 15, 3);
+		vi.useFakeTimers({ toFake: ["Date"], now });
+		try {
+			const api = await createDemoApi();
+			const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+			const days = readingDaysOutputSchema.parse(
+				await api("analytics.readingDays", { timeZone }),
+			);
+			expect(days.at(-1)).toMatchObject({
+				date: new Intl.DateTimeFormat("en-CA", { timeZone }).format(now),
+				stories: 6,
+				papers: 4,
+			});
+			const views = storiesLastViewedOutputSchema.parse(
+				await api("views.storiesLastViewed", {
+					hnStoryIds: storyRows.map((story) => story.hnStoryId),
+				}),
+			);
+			expect(views).toHaveLength(6);
+			expect(views.filter(({ lastViewedAt }) => lastViewedAt > now)).toEqual(
+				[],
+			);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("serves the snapshot's paper edition, authors, keywords and saved papers", async () => {
