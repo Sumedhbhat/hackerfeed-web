@@ -8,7 +8,7 @@
 	"targets": {
 		"typecheck": {},
 		"e2e": {
-			"command": "bun run e2e",
+			"command": "playwright test",
 			"options": { "cwd": "{projectRoot}" },
 			"cache": false
 		}
