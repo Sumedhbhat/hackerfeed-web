@@ -4,7 +4,7 @@ import { paperFavoritesListOutputSchema } from "@hackerfeed/entity-state/paper-f
 import { paperEditionOutputSchema } from "@hackerfeed/entity-state/papers";
 import { storiesLastViewedOutputSchema } from "@hackerfeed/entity-state/view-activity";
 import { render, renderHook, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { storyRows } from "#/demo-data/database/stories";
 import { snapshotPapers } from "#/demo-data/snapshot";
 import { matchesFilters } from "#/lib/papers/presentation";
@@ -19,6 +19,10 @@ vi.mock("@workos-inc/authkit-react", () => ({
 	},
 }));
 afterEach(() => vi.unstubAllEnvs());
+// Starting sql.js and the backend once can take seconds on a busy machine.
+beforeAll(async () => {
+	await createDemoApi();
+}, 30_000);
 
 describe("fixture demo", () => {
 	it("runs the API's routes over the fixtures in memory, shared by every client and reset by a reload", async () => {
