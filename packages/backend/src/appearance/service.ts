@@ -8,8 +8,8 @@ import {
 	type Palette,
 	type PaletteInput,
 	type PreferencesUpdateInput,
-} from "@hackerfeed/entities/appearance";
-import { DEFAULT_CHAT_PROVIDER } from "@hackerfeed/entities/chat-providers";
+} from "@hackerfeed/entity-state/appearance";
+import { DEFAULT_CHAT_PROVIDER } from "@hackerfeed/entity-state/chat-providers";
 import {
 	type AuthenticatedWorkosUser,
 	resolveCurrentWorkosUser,

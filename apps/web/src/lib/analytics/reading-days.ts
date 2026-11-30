@@ -1,4 +1,4 @@
-import type { ReadingDay } from "@hackerfeed/entities/analytics";
+import type { ReadingDay } from "@hackerfeed/entity-state/analytics";
 
 /** `YYYY-MM-DD` on the reader's own calendar. */
 export function localDateKey(date: Date): string {

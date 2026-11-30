@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { hackerNewsStorySchema } from "./favorites";
-import { arxivIdSchema } from "./papers";
+import { hackerNewsStorySchema } from "../favorites/models";
+import { arxivIdSchema } from "../papers/models";
 
 export const storyViewActionSchema = z.enum([
 	"read",

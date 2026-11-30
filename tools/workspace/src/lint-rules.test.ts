@@ -49,12 +49,10 @@ const fixtures: Record<string, string> = {
 	[`${API}/BackendCode.ts`]: `import { createDb } from "@hackerfeed/backend/database/client";\nexport const a = createDb;`,
 	[`${API}/BackendTypes.ts`]: `import type { AppRouter } from "@hackerfeed/backend/trpc/router";\nexport type A = AppRouter;`,
 	[`${API}/EntityStateOk.ts`]: `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
+	"packages/backend/src/EntityStateOk.ts": `import { paletteSchema } from "@hackerfeed/entity-state/appearance";\nexport const a = paletteSchema;`,
 	[`${WEB}/lib/EntityStateOk.ts`]: `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
 	"apps/api/src/EntityStateOk.ts": `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
 	"apps/web-e2e/src/EntityStateOk.ts": `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
-	"packages/backend/src/EntityState.ts": `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
-	"packages/entities/src/EntityState.ts": `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
-	"apps/state-backend/src/EntityState.ts": `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
 	[`${UI}/molecules/EntityState.tsx`]: `import type { AppRouter } from "@hackerfeed/entity-state";\nexport type A = AppRouter;`,
 };
 
@@ -84,12 +82,10 @@ const expected: Record<string, string[]> = {
 	[`${API}/BackendCode.ts`]: [LAYER_IMPORT],
 	[`${API}/BackendTypes.ts`]: [LAYER_IMPORT],
 	[`${API}/EntityStateOk.ts`]: [],
+	"packages/backend/src/EntityStateOk.ts": [],
 	[`${WEB}/lib/EntityStateOk.ts`]: [],
 	"apps/api/src/EntityStateOk.ts": [],
 	"apps/web-e2e/src/EntityStateOk.ts": [],
-	"packages/backend/src/EntityState.ts": [LAYER_IMPORT],
-	"packages/entities/src/EntityState.ts": [LAYER_IMPORT],
-	"apps/state-backend/src/EntityState.ts": [LAYER_IMPORT],
 	[`${UI}/molecules/EntityState.tsx`]: [LAYER_IMPORT],
 };
 

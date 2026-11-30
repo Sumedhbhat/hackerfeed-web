@@ -3,7 +3,7 @@ import {
 	createReadingDateFormatter,
 	type ReadingDay,
 	readingDaysInputSchema,
-} from "@hackerfeed/entities/analytics";
+} from "@hackerfeed/entity-state/analytics";
 import {
 	BUILT_IN_PALETTES,
 	DEFAULT_PALETTE,
@@ -13,28 +13,28 @@ import {
 	paletteUpdateInputSchema,
 	preferencesUpdateInputSchema,
 	type ThemeMode,
-} from "@hackerfeed/entities/appearance";
+} from "@hackerfeed/entity-state/appearance";
 import {
 	type ChatProviderId,
 	DEFAULT_CHAT_PROVIDER,
-} from "@hackerfeed/entities/chat-providers";
+} from "@hackerfeed/entity-state/chat-providers";
 import {
 	type FavoriteStoryInput,
 	favoriteStoryIdInputSchema,
 	hackerNewsStorySchema,
 	importLocalFavoritesInputSchema,
-} from "@hackerfeed/entities/favorites";
+} from "@hackerfeed/entity-state/favorites";
 import {
 	paperFavoriteInputSchema,
 	paperFavoritesListInputSchema,
 	type SavedPaper,
-} from "@hackerfeed/entities/paper-favorites";
-import { paperEditionInputSchema } from "@hackerfeed/entities/papers";
+} from "@hackerfeed/entity-state/paper-favorites";
+import { paperEditionInputSchema } from "@hackerfeed/entity-state/papers";
 import {
 	paperViewInputSchema,
 	storiesLastViewedInputSchema,
 	storyViewInputSchema,
-} from "@hackerfeed/entities/view-activity";
+} from "@hackerfeed/entity-state/view-activity";
 import { TRPCClientError, type TRPCLink } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 import { activityEventRows } from "#/demo-data/database/activity-events";

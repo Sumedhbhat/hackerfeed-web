@@ -3,7 +3,7 @@ import "@tanstack/react-start/server-only";
 import type {
 	PaletteInput,
 	PreferencesUpdateInput,
-} from "@hackerfeed/entities/appearance";
+} from "@hackerfeed/entity-state/appearance";
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import type { DatabaseContext } from "../database/client";
 import { palettes, userPreferences } from "../database/schema";

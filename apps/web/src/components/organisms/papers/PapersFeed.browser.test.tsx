@@ -1,4 +1,4 @@
-import type { PaperEdition } from "@hackerfeed/entities/papers";
+import type { PaperEdition } from "@hackerfeed/entity-state/papers";
 import {
 	act,
 	cleanup,

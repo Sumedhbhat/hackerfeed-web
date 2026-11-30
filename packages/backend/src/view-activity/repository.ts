@@ -1,10 +1,10 @@
 import "@tanstack/react-start/server-only";
 
-import type { HackerNewsStoryRecord } from "@hackerfeed/entities/hacker-news";
+import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import type {
 	PaperViewAction,
 	StoryViewAction,
-} from "@hackerfeed/entities/view-activity";
+} from "@hackerfeed/entity-state/view-activity";
 import { eq, inArray, sql } from "drizzle-orm";
 import { insertActivityEvent } from "../activity/events";
 import type { DatabaseContext } from "../database/client";

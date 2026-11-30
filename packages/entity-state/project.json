@@ -5,6 +5,7 @@
 	"sourceRoot": "packages/entity-state/src",
 	"tags": ["type:entity-state"],
 	"targets": {
-		"typecheck": {}
+		"typecheck": {},
+		"test": {}
 	}
 }

@@ -1,5 +1,5 @@
-import { CHAT_PROVIDERS } from "@hackerfeed/entities/chat-providers";
-import type { ViewedStoryRecord } from "@hackerfeed/entities/hacker-news";
+import { CHAT_PROVIDERS } from "@hackerfeed/entity-state/chat-providers";
+import type { ViewedStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import { ButtonLink } from "@hackerfeed/ui/atoms/Button";
 import { Heading } from "@hackerfeed/ui/atoms/Heading";
 import { Icon } from "@hackerfeed/ui/atoms/Icon";

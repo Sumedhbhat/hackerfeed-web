@@ -1,4 +1,4 @@
-import type { HackerNewsStoryRecord } from "@hackerfeed/entities/hacker-news";
+import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import { StoryListSkeleton } from "@hackerfeed/ui/molecules/StoryListSkeleton";
 import {
 	cleanup,

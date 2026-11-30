@@ -3,7 +3,7 @@ import "@tanstack/react-start/server-only";
 import type {
 	PaperEdition,
 	PopularPaperKeyword,
-} from "@hackerfeed/entities/papers";
+} from "@hackerfeed/entity-state/papers";
 import type { DatabaseContext } from "../database/client";
 import {
 	createHuggingFacePaperFeedRepository,

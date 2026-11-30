@@ -3,7 +3,7 @@ import "@tanstack/react-start/server-only";
 import type {
 	PaperFavoritesListInput,
 	PaperFavoritesListOutput,
-} from "@hackerfeed/entities/paper-favorites";
+} from "@hackerfeed/entity-state/paper-favorites";
 import { z } from "zod";
 import {
 	type AuthenticatedWorkosUser,

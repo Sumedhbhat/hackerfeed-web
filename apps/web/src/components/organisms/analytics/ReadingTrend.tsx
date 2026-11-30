@@ -1,4 +1,4 @@
-import type { ReadingDay } from "@hackerfeed/entities/analytics";
+import type { ReadingDay } from "@hackerfeed/entity-state/analytics";
 import { Heading } from "@hackerfeed/ui/atoms/Heading";
 import { Row } from "@hackerfeed/ui/atoms/Row";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";

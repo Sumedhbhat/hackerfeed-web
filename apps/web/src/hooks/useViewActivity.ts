@@ -1,8 +1,8 @@
-import type { HackerNewsStoryRecord } from "@hackerfeed/entities/hacker-news";
+import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import type {
 	PaperViewAction,
 	StoryViewAction,
-} from "@hackerfeed/entities/view-activity";
+} from "@hackerfeed/entity-state/view-activity";
 import { useQueryClient } from "@tanstack/react-query";
 import { createTrpcClient } from "#/lib/trpc/client";
 import { useAuthSession } from "./useAuthSession";

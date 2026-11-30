@@ -3,9 +3,21 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./analytics": "./src/analytics/models.ts",
+		"./appearance": "./src/appearance/models.ts",
+		"./chat-providers": "./src/chat-providers/models.ts",
+		"./favorites": "./src/favorites/models.ts",
+		"./hacker-news": "./src/hacker-news/models.ts",
+		"./paper-favorites": "./src/paper-favorites/models.ts",
+		"./papers": "./src/papers/models.ts",
+		"./view-activity": "./src/view-activity/models.ts"
+	},
+	"dependencies": {
+		"zod": "^4.6.5"
 	},
 	"devDependencies": {
-		"@hackerfeed/backend": "workspace:*"
+		"@hackerfeed/backend": "workspace:*",
+		"vitest": "^5.0.4"
 	}
 }

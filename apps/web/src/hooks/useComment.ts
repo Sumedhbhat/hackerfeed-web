@@ -1,4 +1,4 @@
-import type { HackerNewsCommentRecord } from "@hackerfeed/entities/hacker-news";
+import type { HackerNewsCommentRecord } from "@hackerfeed/entity-state/hacker-news";
 import { useEffect, useRef, useState } from "react";
 import { formatStoryAge } from "#/lib/hacker-news/display";
 import { useThreadExpansion } from "./useThreadExpansion";

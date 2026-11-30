@@ -1,5 +1,5 @@
-import type { HackerNewsStoryRecord } from "@hackerfeed/entities/hacker-news";
-import type { SavedPaper } from "@hackerfeed/entities/paper-favorites";
+import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
+import type { SavedPaper } from "@hackerfeed/entity-state/paper-favorites";
 import {
 	cleanup,
 	fireEvent,

@@ -1,5 +1,5 @@
-import { CHAT_PROVIDERS } from "@hackerfeed/entities/chat-providers";
-import type { PaperViewAction } from "@hackerfeed/entities/view-activity";
+import { CHAT_PROVIDERS } from "@hackerfeed/entity-state/chat-providers";
+import type { PaperViewAction } from "@hackerfeed/entity-state/view-activity";
 import { Icon } from "@hackerfeed/ui/atoms/Icon";
 import { PaperCard } from "@hackerfeed/ui/atoms/PaperCard";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";

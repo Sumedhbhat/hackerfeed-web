@@ -1,4 +1,4 @@
-import type { ReadingDay } from "@hackerfeed/entities/analytics";
+import type { ReadingDay } from "@hackerfeed/entity-state/analytics";
 import { describe, expect, it } from "vitest";
 import {
 	addDays,

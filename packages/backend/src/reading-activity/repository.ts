@@ -3,7 +3,7 @@ import "@tanstack/react-start/server-only";
 import {
 	createReadingDateFormatter,
 	type ReadingDay,
-} from "@hackerfeed/entities/analytics";
+} from "@hackerfeed/entity-state/analytics";
 import { and, inArray, sql } from "drizzle-orm";
 import { readerActivityEvents } from "../activity/events";
 import type { DatabaseContext } from "../database/client";
