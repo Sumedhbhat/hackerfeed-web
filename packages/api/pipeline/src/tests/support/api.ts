@@ -3,6 +3,7 @@ import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type { ApiContract } from "@hackerfeed/entity-state/contract";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
+import { BatchLinkPlugin } from "@orpc/client/plugins";
 import type { ContractRouterClient } from "@orpc/contract";
 import { createHttpApi } from "../../http";
 
@@ -32,14 +33,32 @@ export function createTestApi(
 
 	return {
 		request,
-		/** An API client signed in as this WorkOS user. */
-		as(workosUserId: string): ContractRouterClient<ApiContract> {
+		/**
+		 * An API client signed in as this WorkOS user. With `batch`, calls made
+		 * in the same tick share one request, as they do in the web app, and
+		 * every request the client sends is pushed to `batch.requests`.
+		 */
+		as(
+			workosUserId: string,
+			{ batch }: { batch?: { requests: Request[] } } = {},
+		): ContractRouterClient<ApiContract> {
 			const token = workos.accessToken(workosUserId);
 			return createORPCClient(
 				new RPCLink({
 					url: `${API_ORIGIN}/api/rpc`,
 					headers: async () => ({ Authorization: `Bearer ${await token}` }),
-					fetch: (request) => handle(request),
+					fetch: (request) => {
+						batch?.requests.push(request);
+						return handle(request);
+					},
+					plugins: batch
+						? [
+								new BatchLinkPlugin({
+									url: `${API_ORIGIN}/api/rpc/__batch__`,
+									groups: [{ condition: () => true, context: {} }],
+								}),
+							]
+						: [],
 				}),
 			);
 		},

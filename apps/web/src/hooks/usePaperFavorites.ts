@@ -7,7 +7,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { createApiClient } from "#/lib/rpc/client";
+import { getApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
 const PAGE_LIMIT = 50;
@@ -124,7 +124,7 @@ export function usePaperFavorites(): UsePaperFavoritesReturn {
 		queryKey,
 		enabled: !isAuthLoading && !authTransitioning && Boolean(auth.userId),
 		queryFn: async ({ signal }) => {
-			const client = createApiClient();
+			const client = getApiClient();
 			const cursors = new Set<string>();
 			const items: SavedPaper[] = [];
 			let cursor: string | undefined;
@@ -151,7 +151,7 @@ export function usePaperFavorites(): UsePaperFavoritesReturn {
 		// The feed shows this failure next to its Refresh button.
 		meta: { notifyOnError: false },
 		mutationFn: async ({ paper, remove }: MutationVariables) => {
-			const client = createApiClient();
+			const client = getApiClient();
 			if (remove) {
 				await client.paperFavorites.remove({ arxivId: paper.arxivId });
 			} else {
@@ -189,7 +189,7 @@ export function usePaperFavorites(): UsePaperFavoritesReturn {
 		meta: { notifyOnError: false },
 		mutationFn: async ({ epoch }: { epoch: number }) => {
 			if (epoch !== auth.epoch) return;
-			await createApiClient().paperFavorites.clear();
+			await getApiClient().paperFavorites.clear();
 		},
 		onMutate: async () => {
 			await queryClient.cancelQueries({ queryKey, exact: true });

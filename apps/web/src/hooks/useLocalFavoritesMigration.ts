@@ -7,7 +7,7 @@ import {
 	markLocalFavoritesMigrationCompleted,
 } from "#/lib/favorites/local-migration";
 import { getFavorites } from "#/lib/favorites-store";
-import { createApiClient } from "#/lib/rpc/client";
+import { getApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
 export function getMigratableLocalFavorites(): HackerNewsStoryRecord[] {
@@ -39,7 +39,7 @@ export function useLocalFavoritesMigration(): void {
 				const stories = getMigratableLocalFavorites();
 
 				if (stories.length > 0) {
-					await createApiClient().favorites.importLocal({
+					await getApiClient().favorites.importLocal({
 						stories,
 					});
 				}

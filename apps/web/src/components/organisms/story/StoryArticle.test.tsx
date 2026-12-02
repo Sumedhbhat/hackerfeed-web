@@ -15,7 +15,7 @@ vi.mock("#/hooks/useAuthSession", () => ({
 }));
 
 vi.mock("#/lib/rpc/client", () => ({
-	createApiClient: vi.fn(() => ({
+	getApiClient: vi.fn(() => ({
 		views: { story: viewStory },
 	})),
 }));

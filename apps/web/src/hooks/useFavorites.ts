@@ -8,7 +8,7 @@ import {
 	favoritesStore,
 	toggleFavorite,
 } from "#/lib/favorites-store";
-import { createApiClient } from "#/lib/rpc/client";
+import { getApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
 export type UseFavoritesReturn = {
@@ -33,7 +33,7 @@ const backendFavoritesStore = new Store<BackendFavoritesState>({
 let loadingUserId: string | null = null;
 
 async function loadLastViewed(hnStoryId: number) {
-	const [view] = await createApiClient().views.storiesLastViewed({
+	const [view] = await getApiClient().views.storiesLastViewed({
 		hnStoryIds: [hnStoryId],
 	});
 	if (view) markFavoriteViewed(hnStoryId, view.lastViewedAt);
@@ -86,7 +86,7 @@ export function useFavorites(): UseFavoritesReturn {
 
 		async function loadBackendFavorites() {
 			try {
-				const stories = await createApiClient().favorites.list();
+				const stories = await getApiClient().favorites.list();
 
 				if (isCurrent) {
 					backendFavoritesStore.setState(() => ({
@@ -138,7 +138,7 @@ export function useFavorites(): UseFavoritesReturn {
 
 		async function persistFavoriteChange() {
 			try {
-				const client = createApiClient();
+				const client = getApiClient();
 
 				if (wasFavorited) {
 					await client.favorites.remove({ hnStoryId: story.id });
@@ -182,7 +182,7 @@ export function useFavorites(): UseFavoritesReturn {
 
 		async function persistClearFavorites() {
 			try {
-				await createApiClient().favorites.clear();
+				await getApiClient().favorites.clear();
 			} catch (error) {
 				backendFavoritesStore.setState(() => ({
 					items: previousBackendFavorites,

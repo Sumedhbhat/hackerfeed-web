@@ -30,14 +30,14 @@ describe("fixture demo", () => {
 		const fetch = vi
 			.spyOn(globalThis, "fetch")
 			.mockRejectedValue(new Error("No backend"));
-		const { createApiClient } = await import("./client");
-		const first = createApiClient();
+		const { getApiClient } = await import("./client");
+		const first = getApiClient();
 		const seed = favoriteStoriesOutputSchema.parse(
 			await first.favorites.list(),
 		);
 		expect(seed).toHaveLength(3);
 		await first.favorites.remove({ hnStoryId: seed[0].id });
-		const second = createApiClient();
+		const second = getApiClient();
 		expect(await second.favorites.list()).toHaveLength(2);
 		await second.favorites.add(seed[0]);
 		await second.favorites.add(seed[0]);

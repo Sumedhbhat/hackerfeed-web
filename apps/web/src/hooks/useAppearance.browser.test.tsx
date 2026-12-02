@@ -29,7 +29,7 @@ const apiMock = vi.hoisted(() => ({ me: vi.fn(), update: vi.fn() }));
 
 vi.mock("#/hooks/useAuthSession", () => ({ useAuthSession: () => authMock }));
 vi.mock("#/lib/rpc/client", () => ({
-	createApiClient: () => ({
+	getApiClient: () => ({
 		account: { me: apiMock.me },
 		preferences: { update: apiMock.update },
 	}),

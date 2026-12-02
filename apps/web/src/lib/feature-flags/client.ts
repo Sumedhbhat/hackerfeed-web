@@ -1,18 +1,11 @@
-import {
-	type FeatureFlags,
-	fetchFeatureFlags as fetchSessionFeatureFlags,
-} from "@hackerfeed/api-client/feature-flags";
-import { env } from "#/env";
-import { getApiHeaders } from "#/lib/auth/authkit";
+import type { FeatureFlags } from "@hackerfeed/entity-state/feature-flags";
+import { getApiClient } from "#/lib/rpc/client";
 
 export type {
 	FeatureFlagName,
 	FeatureFlags,
-} from "@hackerfeed/api-client/feature-flags";
+} from "@hackerfeed/entity-state/feature-flags";
 
-export async function fetchFeatureFlags(): Promise<Partial<FeatureFlags>> {
-	if (import.meta.env.VITE_DEMO_DATA === "true") return {};
-	return fetchSessionFeatureFlags(env.VITE_API_URL, {
-		getHeaders: getApiHeaders,
-	});
+export function fetchFeatureFlags(): Promise<Partial<FeatureFlags>> {
+	return getApiClient().featureFlags.get();
 }
