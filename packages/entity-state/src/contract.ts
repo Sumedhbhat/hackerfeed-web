@@ -5,6 +5,7 @@ import {
 	preferencesContract,
 } from "./appearance/contract";
 import { favoritesContract } from "./favorites/contract";
+import { featureFlagsContract } from "./feature-flags/contract";
 import { paperFavoritesContract } from "./paper-favorites/contract";
 import { papersContract } from "./papers/contract";
 import { viewsContract } from "./view-activity/contract";
@@ -19,6 +20,7 @@ export const contract = {
 	papers: papersContract,
 	paperFavorites: paperFavoritesContract,
 	views: viewsContract,
+	featureFlags: featureFlagsContract,
 };
 
 export type ApiContract = typeof contract;

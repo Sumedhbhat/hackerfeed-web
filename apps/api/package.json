@@ -9,7 +9,8 @@
 	},
 	"dependencies": {
 		"@hackerfeed/api-database": "workspace:*",
-		"@hackerfeed/backend": "workspace:*",
+		"@hackerfeed/api-features": "workspace:*",
+		"@hackerfeed/api-pipeline": "workspace:*",
 		"@hackerfeed/runtime": "workspace:*",
 		"@sentry/cloudflare": "11.8.0"
 	},

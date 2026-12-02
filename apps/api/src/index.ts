@@ -2,8 +2,8 @@ import {
 	createDatabaseContext,
 	type D1DatabaseBinding,
 } from "@hackerfeed/api-database/client";
-import { createBackend } from "@hackerfeed/backend";
-import { runHuggingFaceDailyPapersIngestion } from "@hackerfeed/backend/huggingface-papers/ingestion";
+import { runHuggingFaceDailyPapersIngestion } from "@hackerfeed/api-features/ingestion";
+import { createHttpApi } from "@hackerfeed/api-pipeline/http";
 import {
 	linkClientTrace,
 	withoutIncomingTrace,
@@ -34,7 +34,7 @@ function getSentrySampleRate(value: string | undefined, fallback: number) {
 async function handleApiFetch(request: Request, env: WorkerEnv) {
 	linkClientTrace(request);
 
-	const backend = createBackend({
+	const api = createHttpApi({
 		workos: {
 			apiHostname: env.WORKOS_API_HOSTNAME,
 			clientId: env.WORKOS_CLIENT_ID,
@@ -43,7 +43,7 @@ async function handleApiFetch(request: Request, env: WorkerEnv) {
 	});
 	const handle = onlyFromOrigin(env.ALLOWED_ORIGIN, async (request) => {
 		try {
-			return await backend(request);
+			return await api(request);
 		} catch (error) {
 			// Still inside Sentry's request span, so the issue, logs and spans share
 			// the trace ID the browser reports.

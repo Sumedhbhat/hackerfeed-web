@@ -1,0 +1,22 @@
+{
+	"name": "@hackerfeed/api-features",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./errors": "./src/errors.ts",
+		"./ingestion": "./src/papers/ingestion.ts",
+		"./router": "./src/router.ts",
+		"./testing": "./src/testing/index.ts"
+	},
+	"dependencies": {
+		"@hackerfeed/api-auth": "workspace:*",
+		"@hackerfeed/api-database": "workspace:*",
+		"@hackerfeed/entity-state": "workspace:*",
+		"@hackerfeed/runtime": "workspace:*",
+		"drizzle-orm": "^0.45.3",
+		"zod": "^4.6.5"
+	},
+	"devDependencies": {
+		"vitest": "^5.0.4"
+	}
+}

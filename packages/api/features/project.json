@@ -1,0 +1,11 @@
+{
+	"$schema": "../../../node_modules/nx/schemas/project-schema.json",
+	"name": "api-features",
+	"projectType": "library",
+	"sourceRoot": "packages/api/features/src",
+	"tags": ["scope:api", "type:feature"],
+	"targets": {
+		"typecheck": {},
+		"test": {}
+	}
+}

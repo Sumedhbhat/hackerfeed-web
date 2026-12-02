@@ -1,0 +1,11 @@
+{
+	"$schema": "../../../node_modules/nx/schemas/project-schema.json",
+	"name": "api-pipeline",
+	"projectType": "library",
+	"sourceRoot": "packages/api/pipeline/src",
+	"tags": ["scope:api", "type:pipeline"],
+	"targets": {
+		"typecheck": {},
+		"test": {}
+	}
+}

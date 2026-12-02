@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
-import { validateHuggingFaceDailyPapersResponse } from "../../../packages/backend/src/huggingface-papers/schema";
+import { validateHuggingFaceDailyPapersResponse } from "../../../packages/api/features/src/papers/schema";
 import type { DemoItem } from "../src/demo-data/hacker-news";
 
 const HN = "https://hacker-news.firebaseio.com/v0";

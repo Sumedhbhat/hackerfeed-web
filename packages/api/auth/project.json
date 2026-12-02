@@ -1,0 +1,11 @@
+{
+	"$schema": "../../../node_modules/nx/schemas/project-schema.json",
+	"name": "api-auth",
+	"projectType": "library",
+	"sourceRoot": "packages/api/auth/src",
+	"tags": ["scope:api", "type:auth"],
+	"targets": {
+		"typecheck": {},
+		"test": {}
+	}
+}
