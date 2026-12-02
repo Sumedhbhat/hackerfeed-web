@@ -3,7 +3,7 @@
 	"name": "entity-state",
 	"projectType": "library",
 	"sourceRoot": "packages/entity-state/src",
-	"tags": ["type:entity-state"],
+	"tags": ["scope:shared", "type:contract"],
 	"targets": {
 		"typecheck": {},
 		"test": {}
