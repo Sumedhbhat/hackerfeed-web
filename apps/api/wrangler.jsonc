@@ -26,7 +26,7 @@
 			"binding": "DB",
 			"database_name": "hackerfeed",
 			"database_id": "local-hackerfeed",
-			"migrations_dir": "../../packages/backend/migrations"
+			"migrations_dir": "../../packages/api/database/migrations"
 		}
 	]
 }

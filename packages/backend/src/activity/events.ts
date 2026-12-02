@@ -1,10 +1,10 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	type ActivityAction,
 	activityEvents,
 } from "@hackerfeed/entity-state/tables";
 import { eq, sql } from "drizzle-orm";
 import type { SQLiteColumn, SQLiteInsertValue } from "drizzle-orm/sqlite-core";
-import type { DatabaseContext } from "../database/client";
 
 type Subject =
 	| { storyId: SQLiteColumn; paperId?: never }

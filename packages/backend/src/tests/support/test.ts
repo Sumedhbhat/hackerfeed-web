@@ -1,5 +1,6 @@
+import { createDatabaseContext } from "@hackerfeed/api-database/client";
+import { startLocalD1 } from "@hackerfeed/api-database/testing";
 import { test as base, type TestContext } from "vitest";
-import { createDatabaseContext } from "../../database/client";
 import { createTestApi } from "./api";
 import {
 	createFakeHuggingFace,
@@ -7,7 +8,6 @@ import {
 	createSigningKey,
 	interceptExternalServices,
 } from "./external-services";
-import { startLocalD1 } from "./local-d1";
 import { seedWorld } from "./world";
 
 declare module "vitest" {

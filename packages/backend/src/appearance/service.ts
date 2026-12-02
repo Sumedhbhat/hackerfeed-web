@@ -1,3 +1,4 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	type Account,
 	BUILT_IN_PALETTES,
@@ -12,7 +13,6 @@ import {
 	type AuthenticatedWorkosUser,
 	resolveCurrentWorkosUser,
 } from "../auth/current-user";
-import type { DatabaseContext } from "../database/client";
 import { createUserServiceFromDatabase } from "../users/service";
 import {
 	type AppearanceRepository,

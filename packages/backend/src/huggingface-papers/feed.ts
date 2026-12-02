@@ -1,8 +1,8 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type {
 	PaperEdition,
 	PopularPaperKeyword,
 } from "@hackerfeed/entity-state/papers";
-import type { DatabaseContext } from "../database/client";
 import {
 	createHuggingFacePaperFeedRepository,
 	type HuggingFacePaperFeedRepository,

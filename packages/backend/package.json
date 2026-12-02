@@ -4,15 +4,11 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
-		"./database/client": "./src/database/client.ts",
-		"./database/migrations": "./src/database/migrations.ts",
 		"./huggingface-papers/ingestion": "./src/huggingface-papers/ingestion.ts",
 		"./rpc/router": "./src/rpc/router.ts"
 	},
-	"scripts": {
-		"db:generate": "drizzle-kit generate"
-	},
 	"dependencies": {
+		"@hackerfeed/api-database": "workspace:*",
 		"@hackerfeed/entity-state": "workspace:*",
 		"@hackerfeed/runtime": "workspace:*",
 		"@orpc/client": "1.16.2",
@@ -24,7 +20,6 @@
 	},
 	"devDependencies": {
 		"@orpc/contract": "1.16.2",
-		"drizzle-kit": "^0.31.11",
 		"vitest": "^5.0.4",
 		"wrangler": "^4.151.0"
 	}

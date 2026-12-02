@@ -1,3 +1,4 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import { hfPapers, stories } from "@hackerfeed/entity-state/tables";
 import type {
@@ -6,7 +7,6 @@ import type {
 } from "@hackerfeed/entity-state/view-activity";
 import { eq, inArray, sql } from "drizzle-orm";
 import { insertActivityEvent } from "../activity/events";
-import type { DatabaseContext } from "../database/client";
 import { mapHackerNewsStory } from "../stories/persistence";
 import { lastStoryViews, parseActivityTimestamp } from "./last-viewed";
 

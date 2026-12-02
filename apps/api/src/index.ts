@@ -1,8 +1,8 @@
-import { createBackend } from "@hackerfeed/backend";
 import {
 	createDatabaseContext,
 	type D1DatabaseBinding,
-} from "@hackerfeed/backend/database/client";
+} from "@hackerfeed/api-database/client";
+import { createBackend } from "@hackerfeed/backend";
 import { runHuggingFaceDailyPapersIngestion } from "@hackerfeed/backend/huggingface-papers/ingestion";
 import {
 	linkClientTrace,

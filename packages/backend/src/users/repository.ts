@@ -1,6 +1,6 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import { appUsers } from "@hackerfeed/entity-state/tables";
 import { eq } from "drizzle-orm";
-import type { DatabaseContext } from "../database/client";
 
 async function getAppUserByWorkosUserId(
 	database: DatabaseContext,

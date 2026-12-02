@@ -1,9 +1,9 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import {
 	type AuthenticatedWorkosUser,
 	resolveCurrentWorkosUser,
 } from "../auth/current-user";
-import type { DatabaseContext } from "../database/client";
 import { createUserServiceFromDatabase } from "../users/service";
 import { createFavoriteRepository } from "./repository";
 

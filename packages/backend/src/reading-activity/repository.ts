@@ -1,3 +1,4 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	createReadingDateFormatter,
 	type ReadingDay,
@@ -5,7 +6,6 @@ import {
 import { storyViewedActions } from "@hackerfeed/entity-state/tables";
 import { and, inArray, sql } from "drizzle-orm";
 import { readerActivityEvents } from "../activity/events";
-import type { DatabaseContext } from "../database/client";
 import { parseActivityTimestamp } from "../view-activity/last-viewed";
 
 const readingActions = [...storyViewedActions, "paper.read"] as const;

@@ -53,6 +53,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@hackerfeed/api-database": "workspace:*",
     "@hackerfeed/backend": "workspace:*",
     "@sentry/vite-plugin": "11.8.0",
     "@tailwindcss/typography": "^0.5.20",

@@ -1,10 +1,10 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type {
 	PaletteInput,
 	PreferencesUpdateInput,
 } from "@hackerfeed/entity-state/appearance";
 import { palettes, userPreferences } from "@hackerfeed/entity-state/tables";
 import { and, asc, count, eq, sql } from "drizzle-orm";
-import type { DatabaseContext } from "../database/client";
 
 export type PaletteRow = typeof palettes.$inferSelect;
 export type PreferencesRow = typeof userPreferences.$inferSelect;

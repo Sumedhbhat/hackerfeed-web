@@ -1,9 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
-import {
-	createDatabaseContext,
-	type D1DatabaseBinding,
-} from "../../database/client";
+import { createDatabaseContext, type D1DatabaseBinding } from "../client";
 
 /**
  * A real local D1 (workerd, through wrangler) with every migration in
@@ -12,11 +9,11 @@ import {
 export async function startLocalD1() {
 	const { createTestHarness } = await import("wrangler");
 	const server = createTestHarness({
-		root: fileURLToPath(new URL("../../..", import.meta.url)),
+		root: fileURLToPath(new URL("../..", import.meta.url)),
 		workers: [
 			{
 				config: {
-					name: "hackerfeed-backend-tests",
+					name: "hackerfeed-api-tests",
 					main: fileURLToPath(new URL("./d1-host.ts", import.meta.url)),
 					compatibility_date: "2025-09-02",
 					d1_databases: [

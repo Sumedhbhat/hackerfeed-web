@@ -3,7 +3,7 @@
  * import this; the demo uses it to create its in-memory database.
  */
 export const migrations: string[] = Object.entries(
-	import.meta.glob<string>("../../migrations/*.sql", {
+	import.meta.glob<string>("../migrations/*.sql", {
 		query: "?raw",
 		import: "default",
 		eager: true,

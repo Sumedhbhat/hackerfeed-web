@@ -1,10 +1,10 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	hfDailyPaperEntries,
 	hfIngestionRuns,
 	hfPapers,
 } from "@hackerfeed/entity-state/tables";
 import { and, desc, eq } from "drizzle-orm";
-import type { DatabaseContext } from "../database/client";
 import { loadPaperMetadata } from "./paper-metadata";
 
 export type PaperFeedRecord = {

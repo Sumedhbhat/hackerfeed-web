@@ -1,3 +1,4 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import { hfPapers, paperFavorites } from "@hackerfeed/entity-state/tables";
 import {
 	and,
@@ -13,7 +14,6 @@ import {
 	activityEventSelection,
 	insertActivityEventsFrom,
 } from "../activity/events";
-import type { DatabaseContext } from "../database/client";
 import { loadPaperMetadata } from "../huggingface-papers/paper-metadata";
 
 export type PaperFavoriteCursor = {

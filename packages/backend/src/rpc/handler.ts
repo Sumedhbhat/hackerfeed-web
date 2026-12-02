@@ -1,6 +1,6 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import { RPCHandler } from "@orpc/server/fetch";
 import type { AuthenticatedWorkosUser } from "../auth/current-user";
-import type { DatabaseContext } from "../database/client";
 import { createAppRouter } from "./router";
 
 const handler = new RPCHandler(createAppRouter());

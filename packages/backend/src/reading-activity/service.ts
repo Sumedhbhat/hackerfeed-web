@@ -1,9 +1,9 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type { ReadingDay } from "@hackerfeed/entity-state/analytics";
 import {
 	type AuthenticatedWorkosUser,
 	resolveCurrentWorkosUser,
 } from "../auth/current-user";
-import type { DatabaseContext } from "../database/client";
 import { createUserServiceFromDatabase } from "../users/service";
 import { createReadingActivityRepository } from "./repository";
 

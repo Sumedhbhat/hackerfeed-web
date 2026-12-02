@@ -1,5 +1,5 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import { logger } from "@hackerfeed/runtime/logger";
-import type { DatabaseContext } from "../database/client";
 import { fetchHuggingFaceDailyPapersEdition } from "./client";
 import { getPreviousIndiaEditionDate } from "./edition-date";
 import {

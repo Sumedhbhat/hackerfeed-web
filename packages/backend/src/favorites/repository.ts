@@ -1,3 +1,4 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import {
 	favorites as favoritesTable,
@@ -8,7 +9,6 @@ import {
 	activityEventSelection,
 	insertActivityEventsFrom,
 } from "../activity/events";
-import type { DatabaseContext } from "../database/client";
 import { mapHackerNewsStory } from "../stories/persistence";
 import {
 	lastStoryViews,

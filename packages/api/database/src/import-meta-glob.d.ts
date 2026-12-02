@@ -1,4 +1,4 @@
-// Vite's import.meta.glob, as migrations.ts uses it. The backend doesn't
+// Vite's import.meta.glob, as migrations.ts uses it. This library doesn't
 // depend on Vite; only the web app's demo build imports that module.
 interface ImportMeta {
 	glob<T>(

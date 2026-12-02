@@ -1,10 +1,10 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	hfAuthors,
 	hfPaperAuthors,
 	hfPaperKeywords,
 } from "@hackerfeed/entity-state/tables";
 import { and, eq, inArray } from "drizzle-orm";
-import type { DatabaseContext } from "../database/client";
 
 export async function loadPaperMetadata(
 	database: DatabaseContext,

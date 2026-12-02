@@ -1,3 +1,4 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type {
 	PaperFavoritesListInput,
 	PaperFavoritesListOutput,
@@ -7,7 +8,6 @@ import {
 	type AuthenticatedWorkosUser,
 	resolveCurrentWorkosUser,
 } from "../auth/current-user";
-import type { DatabaseContext } from "../database/client";
 import { projectPaperPresentation } from "../huggingface-papers/paper-presentation";
 import { createUserServiceFromDatabase } from "../users/service";
 import {

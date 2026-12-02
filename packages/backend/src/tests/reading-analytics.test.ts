@@ -1,3 +1,4 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	type ActivityAction,
 	activityEvents,
@@ -6,7 +7,6 @@ import {
 } from "@hackerfeed/entity-state/tables";
 import { sql } from "drizzle-orm";
 import { describe, expect } from "vitest";
-import type { DatabaseContext } from "../database/client";
 import { appUserIdOf, ingestEdition } from "./support/seed";
 import { INTEGRATION, test } from "./support/test";
 

@@ -1,5 +1,5 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type { AuthenticatedWorkosUser } from "../auth/current-user";
-import type { DatabaseContext } from "../database/client";
 import { createUserRepository, type UserRepository } from "./repository";
 
 export function createUserService(users: UserRepository) {

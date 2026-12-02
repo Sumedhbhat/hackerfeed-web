@@ -16,6 +16,7 @@
     "apps/api": {
       "name": "@hackerfeed/api",
       "dependencies": {
+        "@hackerfeed/api-database": "workspace:*",
         "@hackerfeed/backend": "workspace:*",
         "@hackerfeed/runtime": "workspace:*",
         "@sentry/cloudflare": "11.8.0",
@@ -73,6 +74,7 @@
         "zod": "^4.6.5",
       },
       "devDependencies": {
+        "@hackerfeed/api-database": "workspace:*",
         "@hackerfeed/backend": "workspace:*",
         "@sentry/vite-plugin": "11.8.0",
         "@tailwindcss/typography": "^0.5.20",
@@ -118,9 +120,21 @@
         "vitest": "^5.0.4",
       },
     },
+    "packages/api/database": {
+      "name": "@hackerfeed/api-database",
+      "dependencies": {
+        "@hackerfeed/entity-state": "workspace:*",
+        "drizzle-orm": "^0.45.3",
+      },
+      "devDependencies": {
+        "drizzle-kit": "^0.31.11",
+        "wrangler": "^4.151.0",
+      },
+    },
     "packages/backend": {
       "name": "@hackerfeed/backend",
       "dependencies": {
+        "@hackerfeed/api-database": "workspace:*",
         "@hackerfeed/entity-state": "workspace:*",
         "@hackerfeed/runtime": "workspace:*",
         "@orpc/client": "1.16.2",
@@ -132,7 +146,6 @@
       },
       "devDependencies": {
         "@orpc/contract": "1.16.2",
-        "drizzle-kit": "^0.31.11",
         "vitest": "^5.0.4",
         "wrangler": "^4.151.0",
       },
@@ -362,6 +375,8 @@
     "@hackerfeed/api": ["@hackerfeed/api@workspace:apps/api"],
 
     "@hackerfeed/api-client": ["@hackerfeed/api-client@workspace:packages/api-client"],
+
+    "@hackerfeed/api-database": ["@hackerfeed/api-database@workspace:packages/api/database"],
 
     "@hackerfeed/backend": ["@hackerfeed/backend@workspace:packages/backend"],
 

@@ -8,6 +8,7 @@
 		"db:migrate:local": "wrangler d1 migrations apply DB --local"
 	},
 	"dependencies": {
+		"@hackerfeed/api-database": "workspace:*",
 		"@hackerfeed/backend": "workspace:*",
 		"@hackerfeed/runtime": "workspace:*",
 		"@sentry/cloudflare": "11.8.0"

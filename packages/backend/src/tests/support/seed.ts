@@ -1,4 +1,4 @@
-import type { DatabaseContext } from "../../database/client";
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import { runHuggingFaceDailyPapersIngestion } from "../../huggingface-papers/ingestion";
 import { createUserRepository } from "../../users/repository";
 import type { DailyPapersEntry } from "./data";

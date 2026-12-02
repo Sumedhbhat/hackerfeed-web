@@ -1,8 +1,8 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	createRequestAuthenticator,
 	type WorkosConfig,
 } from "./auth/workos-access-token";
-import type { DatabaseContext } from "./database/client";
 import { evaluateFeatureFlags } from "./feature-flags/service";
 import { handleRpcRequest } from "./rpc/handler";
 

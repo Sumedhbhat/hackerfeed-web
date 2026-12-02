@@ -1,7 +1,7 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import { storyViewedActions } from "@hackerfeed/entity-state/tables";
 import { and, inArray, max, type SQL } from "drizzle-orm";
 import { readerActivityEvents } from "../activity/events";
-import type { DatabaseContext } from "../database/client";
 
 /** One row per story the reader has opened: `storyId` and the latest `lastViewedAt`. */
 export function lastStoryViews(

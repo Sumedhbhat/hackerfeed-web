@@ -1,3 +1,4 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	hfAuthors,
 	hfDailyPaperEntries,
@@ -9,7 +10,6 @@ import {
 } from "@hackerfeed/entity-state/tables";
 import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import type { DatabaseContext } from "../database/client";
 import type { HuggingFaceDailyPaper } from "./schema";
 
 export type IngestionCounts = {

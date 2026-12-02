@@ -1,8 +1,8 @@
+import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type { ApiContract } from "@hackerfeed/entity-state/contract";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import type { DatabaseContext } from "../../database/client";
 import { createBackend } from "../../index";
 import type { createFakeWorkos } from "./external-services";
 
