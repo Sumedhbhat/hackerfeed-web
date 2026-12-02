@@ -4,8 +4,8 @@ import {
 	type WorkosConfig,
 } from "@hackerfeed/api-auth";
 import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import { evaluateFeatureFlags } from "@hackerfeed/api-features/feature-flags";
 import { router } from "@hackerfeed/api-features/router";
-import { call } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { BatchHandlerPlugin } from "@orpc/server/plugins";
 import { procedureInterceptors, stampServerTraceId } from "./interceptors";
@@ -55,12 +55,8 @@ export function createHttpApi({ workos, database }: HttpApiConfig) {
 		}
 		// Kept for tabs opened before featureFlags.get; remove after the next release.
 		if (pathname === "/api/feature-flags" && request.method === "GET") {
-			const principal = await resolvePrincipal(database, workosUserId);
-			const flags = await call(router.featureFlags.get, undefined, {
-				context: { database, principal },
-			});
 			return Response.json(
-				{ flags },
+				{ flags: evaluateFeatureFlags(workosUserId) },
 				{ headers: { "Cache-Control": "no-store" } },
 			);
 		}
