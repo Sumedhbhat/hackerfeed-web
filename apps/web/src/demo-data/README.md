@@ -10,7 +10,7 @@ the content is public Hacker News and Hugging Face data.
   show more comments than the snapshot holds.
 - `snapshot/papers.json`: one day's 20 most upvoted Hugging Face daily papers,
   validated with production ingestion's own validator
-  (`packages/api/features/src/papers/schema.ts`), keeping what the app
+  (`packages/entity-state/src/papers/huggingface.ts`), keeping what the app
   shows: titles, summaries, AI summaries, author names, organizations and
   keywords.
 - `hacker-news.ts` serves the Hacker News snapshot in the API's response

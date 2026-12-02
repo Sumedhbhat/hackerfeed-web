@@ -1,4 +1,8 @@
 import {
+	normalizeKeyword,
+	validateHuggingFaceDailyPapersResponse,
+} from "@hackerfeed/entity-state/papers/huggingface";
+import {
 	hfDailyPaperEntries,
 	hfIngestionRuns,
 	hfPaperAuthors,
@@ -13,10 +17,6 @@ import { ingestEdition, nightlyRunFor } from "../testing/seed";
 import { fetchHuggingFaceDailyPapersEdition } from "./client";
 import { getPreviousIndiaEditionDate } from "./edition-date";
 import { runHuggingFaceDailyPapersIngestion } from "./ingestion";
-import {
-	normalizeKeyword,
-	validateHuggingFaceDailyPapersResponse,
-} from "./schema";
 import { createHuggingFacePaperFeedService } from "./service";
 
 const EDITION = "2026-06-20";

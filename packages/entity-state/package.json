@@ -12,6 +12,7 @@
 		"./hacker-news": "./src/hacker-news/models.ts",
 		"./paper-favorites": "./src/paper-favorites/models.ts",
 		"./papers": "./src/papers/models.ts",
+		"./papers/huggingface": "./src/papers/huggingface.ts",
 		"./tables": "./src/tables.ts",
 		"./view-activity": "./src/view-activity/models.ts"
 	},

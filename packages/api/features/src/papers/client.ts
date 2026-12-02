@@ -1,6 +1,8 @@
+import {
+	type HuggingFaceDailyPaper,
+	validateHuggingFaceDailyPapersResponse,
+} from "@hackerfeed/entity-state/papers/huggingface";
 import { http } from "@hackerfeed/runtime/http";
-import type { HuggingFaceDailyPaper } from "./schema";
-import { validateHuggingFaceDailyPapersResponse } from "./schema";
 
 const DAILY_PAPERS_URL = "https://huggingface.co/api/daily_papers";
 const RETRY_DELAYS_MS = [1_000, 3_000] as const;

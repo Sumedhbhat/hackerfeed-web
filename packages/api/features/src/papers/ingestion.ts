@@ -1,4 +1,5 @@
 import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import type { HuggingFaceDailyPaper } from "@hackerfeed/entity-state/papers/huggingface";
 import { logger } from "@hackerfeed/runtime/logger";
 import { fetchHuggingFaceDailyPapersEdition } from "./client";
 import { getPreviousIndiaEditionDate } from "./edition-date";
@@ -7,7 +8,6 @@ import {
 	type HuggingFaceIngestionRepository,
 	type IngestionCounts,
 } from "./ingestion-repository";
-import type { HuggingFaceDailyPaper } from "./schema";
 
 const LIMIT = 100;
 const SORT = "publishedAt";
