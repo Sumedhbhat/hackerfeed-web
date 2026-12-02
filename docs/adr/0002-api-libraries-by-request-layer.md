@@ -69,4 +69,5 @@ This replaces ADR 0001's "boundaries from existing tools" choice and the Biome r
 - Each table is written only by its owning folder in `features`, and other folders may read it in a join. `hacker-news/` is the only writer of `stories`.
 - Services take `appUserId`; nothing below the controller sees a token or a WorkOS user.
 - Calls the browser makes in the same tick share one request, and the API checks the token and looks up the reader once for all of them.
-- `featureFlags.get` is part of the contract. `GET /api/feature-flags` answers the same for one release, for tabs opened before it.
+- `featureFlags.get` is part of the contract. `GET /api/feature-flags` answers the same for one release, for tabs opened before it. When that route goes, so does the `./feature-flags` export from `features`, which only the route uses.
+- **Rolling back:** the old web bundle works with the new API, but the new bundle's batched calls fail against the old API. To undo this change, restore the web Worker first (`wrangler rollback --name hackerfeed-web`, or redeploy its previous version), and revert the API only after that succeeds. Reverting the merge alone deploys the old API before the old web Worker, so a failed web deploy would leave the new bundle talking to the old API.

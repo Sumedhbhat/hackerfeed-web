@@ -34,8 +34,7 @@ const notFound = () => Response.json({ error: "Not Found" }, { status: 404 });
 
 /**
  * The API's request handler. Every request needs a valid WorkOS access token;
- * without one it gets 401 before any route runs. The reader is looked up once
- * per request and shared by every call in a batch.
+ * without one it gets 401 before any route runs.
  */
 export function createHttpApi({ workos, database }: HttpApiConfig) {
 	const authenticate = createRequestAuthenticator(workos);
