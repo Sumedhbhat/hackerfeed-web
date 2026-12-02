@@ -38,7 +38,7 @@ HackerFeed is a Bun + Nx monorepo deployed as two Cloudflare Workers.
   - `pipeline` ③ turns that router into the HTTP API and the demo's in-memory API: batching, a Sentry span per procedure, and domain-error mapping.
   - `database` holds the Drizzle client and the migrations.
 - **`packages/`** also holds code both sides use: `entity-state` (every shared model, one folder per domain: schemas, the oRPC contract, Drizzle tables, feature-flag names) and `runtime` (logger and similar), and web-only code: `ui` (atoms and molecules) and `error-policy` (turns a failure into what the reader sees, logged once). Packages import each other only through their `package.json` `exports`, never by relative path.
-- **Boundaries**: every project has a `scope:` tag (`api`, `web`, `shared`) and a `type:` tag that ranks it: app, pipeline, feature, auth, database, util, contract. A project may depend only on ranks below its own, and web reaches the API only through the pipeline. `@nx/conformance` will enforce this once Nx is on 24.1 (ADR 0002). Fix a conflict by restructuring, never with an exception.
+- **Boundaries**: every Nx project has a `scope:` tag (`api`, `web`, `shared`, `infra`, `tooling`) and a `type:` tag that ranks it: app, pipeline, feature, auth, database, util, contract. A project may depend only on ranks below its own, and web reaches the API only through the pipeline. `@nx/conformance` will enforce this once Nx is on 24.1 (ADR 0002). Fix a conflict by restructuring, never with an exception.
 
 ### How the pieces fit
 

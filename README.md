@@ -375,7 +375,7 @@ code is in `packages/api/`; `apps/api` is its only host.
   or auth.
 
 Every project carries two Nx tags. `scope:` says which side it belongs to
-(`api`, `web` or `shared`); `type:` ranks it: `app`, then `pipeline`,
+(`api`, `web`, `shared`, `infra` or `tooling`); `type:` ranks it: `app`, then `pipeline`,
 `feature`, `auth`, `database`, `util` and `contract` (`ui` and `e2e` sit
 beside them). A project may depend only on ranks below its own, and web
 reaches the API only through the pipeline, for the demo. The rules are in

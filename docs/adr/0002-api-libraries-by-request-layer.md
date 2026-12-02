@@ -15,7 +15,7 @@ The API was one package, `backend`, next to `apps/api` (its Worker) and `api-cli
 
 `api-client` moved into `apps/web/src/lib/rpc/`: it runs in the browser, only web uses it, and it decides nothing. It carries the reader's token to the API, which checks it.
 
-Every project has a `scope:` tag (`api`, `web`, `shared`) and a `type:` tag that ranks it. A project may depend only on ranks below its own:
+Every Nx project has a `scope:` tag (`api`, `web`, `shared`, `infra`, `tooling`) and a `type:` tag that ranks it. A project may depend only on ranks below its own:
 
 | Rank | `type:` | May depend on |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Every project has a `scope:` tag (`api`, `web`, `shared`) and a `type:` tag that
 | 6 | `util` | util, contract |
 | 7 | `contract` | nothing |
 
-`ui` depends only on `ui`, and `e2e` only on apps. `scope:api` and `scope:web` may use `scope:shared`; web reaches the API only through `type:pipeline`, which only the demo build does. `@nx/conformance`'s `enforce-project-boundaries` rule checks this: it reads the project graph, needs no ESLint and no Nx Cloud, and is free from Nx 24.1.0 (released 2026-11-27). The 14-day rule allows that upgrade from 2026-12-11, so until then the tags are declared and the graph satisfies them, but CI doesn't check them yet. The upgrade adds this to `nx.json`:
+`ui` depends only on `ui`, and `e2e` only on apps. `scope:api` and `scope:web` may use `scope:shared`; web reaches the API only through `type:pipeline`, which only the demo build does. `scope:infra` (the Terraform roots and module, the state Worker, `tools/infra-ci`) and `scope:tooling` (`tools/workspace`) depend only on their own scope. `@nx/conformance`'s `enforce-project-boundaries` rule checks this: it reads the project graph, needs no ESLint and no Nx Cloud, and is free from Nx 24.1.0 (released 2026-11-27). The 14-day rule allows that upgrade from 2026-12-11, so until then the tags are declared and the graph satisfies them, but CI doesn't check them yet. The upgrade adds this to `nx.json`:
 
 ```json
 "conformance": {
@@ -38,6 +38,8 @@ Every project has a `scope:` tag (`api`, `web`, `shared`) and a `type:` tag that
         { "sourceTag": "scope:api", "onlyDependOnProjectsWithTags": ["scope:api", "scope:shared"] },
         { "sourceTag": "scope:web", "onlyDependOnProjectsWithTags": ["scope:web", "scope:shared", "type:pipeline"] },
         { "sourceTag": "scope:shared", "onlyDependOnProjectsWithTags": ["scope:shared"] },
+        { "sourceTag": "scope:infra", "onlyDependOnProjectsWithTags": ["scope:infra"] },
+        { "sourceTag": "scope:tooling", "onlyDependOnProjectsWithTags": ["scope:tooling"] },
         { "sourceTag": "type:app", "notDependOnProjectsWithTags": ["type:app"] },
         { "sourceTag": "type:pipeline", "onlyDependOnProjectsWithTags": ["type:feature", "type:auth", "type:database", "type:util", "type:contract"] },
         { "sourceTag": "type:feature", "onlyDependOnProjectsWithTags": ["type:auth", "type:database", "type:util", "type:contract"] },

@@ -1,6 +1,7 @@
 {
 	"$schema": "../../node_modules/nx/schemas/project-schema.json",
 	"name": "infra-prod",
+	"tags": ["scope:infra", "type:app"],
 	"projectType": "application",
 	"sourceRoot": "infra/cloudflare-prod",
 	"implicitDependencies": [
