@@ -13,9 +13,10 @@ afterEach(() => {
 function clientAnswering(respond: (request: Request) => Response) {
 	const fetchMock = vi.fn(async (request: Request) => respond(request));
 	vi.stubGlobal("fetch", fetchMock);
+	let refreshes = 0;
 	const client: ApiClient = createORPCClient(
 		createHttpLink("https://api.test", async () => ({
-			Authorization: "Bearer token",
+			Authorization: `Bearer token-${++refreshes}`,
 		})),
 	);
 	return { client, fetchMock };
@@ -80,7 +81,8 @@ describe("calls made together", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		const [request] = fetchMock.mock.calls[0] ?? [];
 		expect(new URL(request?.url ?? "").pathname).toBe("/api/rpc/__batch__");
-		expect(request?.headers.get("Authorization")).toBe("Bearer token");
+		expect(request?.headers.get("Authorization")).toBe("Bearer token-1");
+		expect(await request?.text()).not.toMatch(/authorization/i);
 		expect(palettes).toEqual({ status: "fulfilled", value: [] });
 		expect(deleted.status).toBe("rejected");
 		const error = deleted.status === "rejected" ? deleted.reason : undefined;

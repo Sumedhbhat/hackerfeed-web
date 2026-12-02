@@ -12,8 +12,8 @@ import * as Sentry from "@sentry/core";
 type ProcedureInterceptor = NonNullable<
 	RPCHandlerOptions<ApiContext>["clientInterceptors"]
 >[number];
-type RequestInterceptor = NonNullable<
-	RPCHandlerOptions<ApiContext>["interceptors"]
+type RootInterceptor = NonNullable<
+	RPCHandlerOptions<ApiContext>["rootInterceptors"]
 >[number];
 
 const traceProcedure: ProcedureInterceptor = ({ path, next }) =>
@@ -45,14 +45,13 @@ const mapDomainErrors: ProcedureInterceptor = async ({ next }) => {
 	}
 };
 
-/** Around every procedure call, outermost first. */
 export const procedureInterceptors = [traceProcedure, mapDomainErrors];
 
 /**
- * Puts the Worker's trace ID on each call's own response, so a call answered
- * inside a batch carries it like a call sent on its own.
+ * A root interceptor, so it also wraps the error responses oRPC encodes, and
+ * BatchHandlerPlugin runs it once per call in a batch.
  */
-export const stampServerTraceId: RequestInterceptor = async ({ next }) => {
+export const stampServerTraceId: RootInterceptor = async ({ next }) => {
 	const result = await next();
 	const traceId = getTraceId();
 	if (!result.matched || !traceId) return result;

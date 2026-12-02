@@ -17,7 +17,7 @@ export type HttpApiConfig = {
 
 const handler = new RPCHandler(router, {
 	plugins: [new BatchHandlerPlugin()],
-	interceptors: [stampServerTraceId],
+	rootInterceptors: [stampServerTraceId],
 	clientInterceptors: procedureInterceptors,
 });
 

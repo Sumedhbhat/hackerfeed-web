@@ -46,8 +46,8 @@ function batchRejection(response: Response) {
 }
 
 /**
- * The API at `apiUrl`. Calls made in the same tick go out as one request;
- * each call still gets its own result, error and server trace ID.
+ * Credentials are set once per HTTP request, not per call, so a batch never
+ * carries two tokens: the API authenticates only the outer request.
  */
 export function createHttpLink(
 	apiUrl: string,
@@ -56,9 +56,11 @@ export function createHttpLink(
 	const url = new URL("/api/rpc", apiUrl).href;
 	return new RPCLink<CallContext>({
 		url,
-		headers: () => getHeaders(),
 		fetch: async (request, init) => {
-			const response = await fetch(request, init);
+			const headers = new Headers(request.headers);
+			for (const [name, value] of Object.entries(await getHeaders()))
+				headers.set(name, value);
+			const response = await fetch(new Request(request, { headers }), init);
 			if (request.headers.has(BATCH_HEADER) && !response.ok)
 				throw batchRejection(response);
 			return response;
