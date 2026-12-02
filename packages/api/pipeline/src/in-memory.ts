@@ -10,10 +10,6 @@ export {
 } from "@hackerfeed/api-database/client";
 export { migrations } from "@hackerfeed/api-database/migrations";
 
-/**
- * The same API without HTTP, signed in as `workosUserId`: the demo build runs
- * it in the browser over an in-memory SQLite.
- */
 export async function createInMemoryApi(
 	database: DatabaseContext,
 	workosUserId: string,

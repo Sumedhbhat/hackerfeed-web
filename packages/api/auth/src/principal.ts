@@ -6,7 +6,6 @@ export const DEFAULT_ROLE = "base-user";
 
 export type Role = typeof DEFAULT_ROLE;
 
-/** Who is calling, worked out once per request from the verified WorkOS user id. */
 export type Principal = {
 	appUserId: string;
 	workosUserId: string;

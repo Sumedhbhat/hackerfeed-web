@@ -8,5 +8,4 @@ export type ApiContext = {
 	principal: Principal;
 };
 
-/** Where every controller starts: the contract, with a signed-in principal in its context. */
 export const authed = implement(contract).$context<ApiContext>();

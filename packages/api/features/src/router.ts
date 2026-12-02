@@ -11,7 +11,6 @@ import { paperFavoritesController } from "./paper-favorites/controller";
 import { papersController } from "./papers/controller";
 import { viewsController } from "./view-activity/controller";
 
-/** Every procedure in the contract, each served by its domain's controller. */
 export const router = authed.router({
 	analytics: analyticsController,
 	account: accountController,
