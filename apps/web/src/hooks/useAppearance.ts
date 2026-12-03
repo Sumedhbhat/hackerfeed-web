@@ -27,7 +27,7 @@ import {
 	readLegacyMode,
 	showAppearance,
 } from "#/lib/appearance/appearance";
-import { createApiClient } from "#/lib/rpc/client";
+import { getApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
 const accountQueryKey = (userId: string | undefined) =>
@@ -38,7 +38,7 @@ export function useAccount() {
 	const { user } = useAuthSession();
 	return useQuery({
 		queryKey: accountQueryKey(user?.id),
-		queryFn: () => createApiClient().account.me(),
+		queryFn: () => getApiClient().account.me(),
 		enabled: Boolean(user),
 		retry: 1,
 	});
@@ -61,7 +61,7 @@ function useSavePreferences() {
 		// One save at a time, in the order they were made, so the last choice wins.
 		scope: { id: "preferences" },
 		mutationFn: ({ changes }: SaveVariables) =>
-			createApiClient().preferences.update(changes),
+			getApiClient().preferences.update(changes),
 		// An account fetch already on its way would bring back the old choice.
 		onMutate: () => queryClient.cancelQueries({ queryKey }),
 		onSuccess: (account) => queryClient.setQueryData(queryKey, account),
@@ -167,18 +167,18 @@ export function usePalettes() {
 
 	const { data } = useQuery({
 		queryKey,
-		queryFn: () => createApiClient().palettes.list(),
+		queryFn: () => getApiClient().palettes.list(),
 		enabled: Boolean(user),
 	});
 	const save = useMutation({
 		mutationFn: ({ id, ...palette }: PaletteInput & { id?: string }) =>
 			id
-				? createApiClient().palettes.update({ id, ...palette })
-				: createApiClient().palettes.create(palette),
+				? getApiClient().palettes.update({ id, ...palette })
+				: getApiClient().palettes.create(palette),
 		onSuccess: refresh,
 	});
 	const remove = useMutation({
-		mutationFn: (id: string) => createApiClient().palettes.delete({ id }),
+		mutationFn: (id: string) => getApiClient().palettes.delete({ id }),
 		meta: { errorAction: "remove" },
 		// Deleting the palette in use puts the account back on the default.
 		onSuccess: () =>

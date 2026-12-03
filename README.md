@@ -10,7 +10,7 @@ It runs as two Cloudflare Workers: the web app (`apps/web`) and its API
 - TanStack Start, TanStack Router, TanStack Query, React 19
 - Cloudflare Workers: the web app via `@cloudflare/vite-plugin`, the API via Wrangler
 - Cloudflare D1 with Drizzle ORM migrations
-- oRPC for the browser-to-backend boundary, contract-first
+- oRPC for the browser-to-API boundary, contract-first
 - WorkOS AuthKit for authentication
 - Sentry for browser and Worker observability
 - Biome and Vitest for quality checks
@@ -40,9 +40,11 @@ checks.
 | `api` | `apps/api` | The API Worker: origin check, CORS, the D1 binding, the papers cron, Wrangler config |
 | `ui` | `packages/ui` | Atoms, molecules and the design tokens stylesheet |
 | `runtime` | `packages/runtime` | Logger, trace headers and client-trace linking, Sentry data policy, HTTP client |
-| `backend` | `packages/backend` | Services, repositories, migrations and the oRPC router that implements the contract |
+| `api-pipeline` | `packages/api/pipeline` | ③ The HTTP API and the demo's in-memory API: batching, a Sentry span per procedure, domain-error mapping |
+| `api-features` | `packages/api/features` | ② Every domain as a folder (controller, service, repository) and the router that implements the contract |
+| `api-auth` | `packages/api/auth` | ① WorkOS token check, the reader's principal and role, the `authed` builder controllers start from |
+| `api-database` | `packages/api/database` | The Drizzle client for D1 and the demo's SQLite, and the migrations |
 | `entity-state` | `packages/entity-state` | Every model the web app and the API share, one folder per domain: Zod schemas and types (`models.ts`), the API contract (`contract.ts`), Drizzle tables (`tables.ts`), feature-flag names |
-| `api-client` | `packages/api-client` | Browser transports for the API and feature flags |
 | `error-policy` | `packages/error-policy` | Turns any failure into a named kind, a message a reader can read and one log entry |
 | `state-backend` | `apps/state-backend` | The Terraform state Worker |
 | `infra-prod` | `infra/cloudflare-prod` | Terraform root for the `prod` state |
@@ -57,7 +59,7 @@ example `@hackerfeed/ui/atoms/Button`. Inside `apps/web`, `#/*` still maps to
 import only the npm and workspace packages its own `package.json` declares (see
 [Project boundaries](#project-boundaries)).
 
-Run one project's targets with Nx, for example `bunx nx test backend` or
+Run one project's targets with Nx, for example `bunx nx test api-pipeline` or
 `bunx nx run-many -t typecheck,test -p ui,web`. `bunx nx graph` draws the
 project graph.
 
@@ -103,8 +105,8 @@ needed with `bun run --cwd apps/web-e2e playwright install-deps chromium`.
 
 The web app validates its environment in `apps/web/src/env.ts`; its Worker
 settings live in `apps/web/wrangler.jsonc`. The API reads its bindings and
-variables from `apps/api/wrangler.jsonc` and passes what the backend needs to
-`createBackend` in `apps/api/src/index.ts`; packages never read env
+variables from `apps/api/wrangler.jsonc` and passes what the API needs to
+`createHttpApi` in `apps/api/src/index.ts`; packages never read env
 themselves. `VITE_API_URL` tells the web app where the API is
 (`apps/web/.env.development` and `.env.production` set it), and the API's
 `ALLOWED_ORIGIN` names the only origin it answers. `bun run dev` sets that to
@@ -148,7 +150,7 @@ bun run cf:typegen
 Persistent data uses Cloudflare D1 through the `DB` binding in
 `apps/api/wrangler.jsonc`; the web Worker has no database. Tables are defined in
 `packages/entity-state/src/<domain>/tables.ts`, SQL migrations live in
-`packages/backend/migrations/`, and Wrangler applies them.
+`packages/api/database/migrations/`, and Wrangler applies them.
 
 ```bash
 # After changing the Drizzle schema
@@ -219,7 +221,7 @@ runs on: today, the D1 database and CI's Cloudflare tokens. Both use the
 `infra/modules/ci-token` module. They create resources and nothing else.
 Wrangler deploys the Workers and their settings from `apps/api/wrangler.jsonc`
 and `apps/web/wrangler.jsonc`, API first, and CI applies
-`packages/backend/migrations/` in its own step.
+`packages/api/database/migrations/` in its own step.
 
 Terraform owns the production database `hackerfeed` in the `prod` state. The
 import block adopts the existing database on the first apply. Its UUID appears
@@ -339,52 +341,63 @@ Planning docs for this feature live in `docs/paper/`:
 
 ## Project boundaries
 
-The frontend and the backend are separate Workers at separate URLs. The
-backend's code is in `packages/backend`; `apps/api` is its only host.
+The frontend and the API are separate Workers at separate URLs. The API's
+code is in `packages/api/`; `apps/api` is its only host.
 
 - `apps/api` is the API Worker. It answers only requests whose `Origin` is
   `ALLOWED_ORIGIN` (the web app): any other origin, or none, gets `403`. Its
   CORS headers name that one origin, allow `authorization`, `content-type` and
   `x-client-trace`, expose `x-sentry-trace-id`, and let browsers cache the
-  preflight for a day. Every other request goes to `createBackend`, which
-  verifies the WorkOS access token in `Authorization: Bearer` before any
-  route runs: without a valid one, the answer is `401`. The origin check stops
+  preflight for a day (`x-orpc-batch` is allowed too, for batched calls).
+  Every other request goes to `createHttpApi`, which verifies the WorkOS
+  access token in `Authorization: Bearer` before any route runs: without a
+  valid one, the answer is `401`. The origin check stops
   other websites from calling the API from a visitor's browser; scripts can
   send any `Origin`, so the token is what protects the data.
 - `apps/web` is the frontend Worker. It has no API routes, no database and no
-  backend code: TanStack Start's import protection (`apps/web/vite.config.ts`)
-  fails both its client and server builds on any backend import. The demo
-  build is the one exception: it runs the backend's router in the browser over
+  API code: TanStack Start's import protection (`apps/web/vite.config.ts`)
+  fails both its client and server builds on any import from `packages/api/`.
+  The demo build is the one exception: it runs the API in the browser over
   an in-memory SQLite (`apps/web/src/lib/rpc/demo.ts`), and deploys fail if
   that build reaches production. Its responses carry a `Content-Security-Policy` whose
   `connect-src` lists only the web app, the API, WorkOS, Hacker News and
   Sentry (`apps/web/src/server/content-security-policy.ts`).
-- The browser reaches backend behavior only over HTTP, through the clients in
-  `packages/api-client`, at `VITE_API_URL`. The API's shape is the oRPC
-  contract in `packages/entity-state`: the backend implements it
-  (`implement(contract)`), and `api-client` takes its types from it, so the
-  web side never imports the backend. A Biome rule stops `api-client`
-  importing `backend`.
+- The browser reaches the API only over HTTP, through one client
+  (`apps/web/src/lib/rpc/`) at `VITE_API_URL`. Calls made in the same tick
+  share one request to `/api/rpc/__batch__`. The API's shape is the oRPC
+  contract in `packages/entity-state`: `packages/api/features` implements it
+  (`implement(contract)`), and the client takes its types from it, so the
+  web side never imports API code.
 - Every model used on both sides lives in `packages/entity-state`: schemas,
   the contract, the Drizzle tables and the feature-flag names. Code only one
   side uses stays on that side.
 - `packages/ui` is presentational: no app code, workspace packages, API clients
   or auth.
 
-Which package may import which is the `dependencies` in each `package.json`:
-installs are isolated, so importing an undeclared npm or workspace package fails
-`tsc`. `tsc` also rejects subpaths missing from a package's `exports`. Review
-still has to catch what no tool checks: relative imports into another project,
-the root's devDependencies (`nx`, `wrangler`, `vitest`...) resolving from any
-package, a Terraform `module` source without a matching `implicitDependencies`
-entry, and dependency cycles. Nx's ESLint boundary rule isn't used:
+Every project carries two Nx tags. `scope:` says which side it belongs to
+(`api`, `web`, `shared`, `infra` or `tooling`); `type:` ranks it: `app`, then `pipeline`,
+`feature`, `auth`, `database`, `util` and `contract` (`ui` and `e2e` sit
+beside them). A project may depend only on ranks below its own, and web
+reaches the API only through the pipeline, for the demo. The rules are in
+ADR 0002; `@nx/conformance` checks them once Nx is on 24.1.
+
+Which package may import which is also the `dependencies` in each
+`package.json`: installs are isolated, so importing an undeclared npm or
+workspace package fails `tsc`. `tsc` also rejects subpaths missing from a
+package's `exports`. Review still has to catch relative imports into another
+project, the root's devDependencies (`nx`, `wrangler`, `vitest`...) resolving
+from any package, a Terraform `module` source without a matching
+`implicitDependencies` entry, and imports between domain folders inside
+`packages/api/features`. Nx's ESLint boundary rule isn't used:
 typescript-eslint needs the TypeScript JS API, and TypeScript 7 doesn't ship
 one.
 
-The oRPC contract is the application boundary. Handlers adapt each procedure
-to backend services; one middleware turns domain errors into API errors
-(`DOMAIN_ERRORS` in `packages/backend/src/rpc/router.ts`); durable domain behavior belongs in services, and
-database details belong in repositories.
+The oRPC contract is the application boundary. Each domain's controller
+adapts its procedures to the domain's service; the pipeline turns domain
+errors into API errors by base class (`NotFoundError` → `NOT_FOUND`,
+`InvalidInputError` → `BAD_REQUEST`); durable domain behavior belongs in
+services, and database details belong in repositories. Each table is written
+only by its owning folder; other folders may read it in a join.
 
 Story freshness is refresh-on-favorite for this rollout. Stale-on-read story
 refresh is intentionally deferred.

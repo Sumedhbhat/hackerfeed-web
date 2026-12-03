@@ -4,7 +4,8 @@
   "type": "module",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "packages/api/*"
   ],
   "scripts": {
     "postinstall": "sh scripts/install-git-hooks.sh",
@@ -16,7 +17,7 @@
     "preview:private": "bun run --cwd apps/web preview:private",
     "demo-data:compare": "bun run --cwd apps/web demo-data:compare",
     "cf:typegen": "bun run --filter '@hackerfeed/web' --filter '@hackerfeed/api' cf:typegen",
-    "db:generate": "bun run --cwd packages/backend db:generate",
+    "db:generate": "bun run --cwd packages/api/database db:generate",
     "db:migrate:local": "bun run --cwd apps/api db:migrate:local",
     "security:audit": "bun audit --audit-level=high",
     "test": "nx run-many -t test",

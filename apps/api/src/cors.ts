@@ -33,7 +33,7 @@ export function onlyFromOrigin(
 				headers: {
 					"Access-Control-Allow-Origin": allowedOrigin,
 					"Access-Control-Allow-Methods": "GET, POST",
-					"Access-Control-Allow-Headers": `authorization, content-type, ${CLIENT_TRACE_HEADER}`,
+					"Access-Control-Allow-Headers": `authorization, content-type, x-orpc-batch, ${CLIENT_TRACE_HEADER}`,
 					"Access-Control-Max-Age": String(PREFLIGHT_MAX_AGE_SECONDS),
 					Vary: "Origin",
 				},

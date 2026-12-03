@@ -16,7 +16,9 @@
     "apps/api": {
       "name": "@hackerfeed/api",
       "dependencies": {
-        "@hackerfeed/backend": "workspace:*",
+        "@hackerfeed/api-database": "workspace:*",
+        "@hackerfeed/api-features": "workspace:*",
+        "@hackerfeed/api-pipeline": "workspace:*",
         "@hackerfeed/runtime": "workspace:*",
         "@sentry/cloudflare": "11.8.0",
       },
@@ -39,13 +41,12 @@
       "dependencies": {
         "@base-ui/react": "^1.9.0",
         "@cloudflare/vite-plugin": "^1.64.0",
-        "@hackerfeed/api-client": "workspace:*",
         "@hackerfeed/entity-state": "workspace:*",
         "@hackerfeed/error-policy": "workspace:*",
         "@hackerfeed/runtime": "workspace:*",
         "@hackerfeed/ui": "workspace:*",
         "@orpc/client": "1.16.2",
-        "@orpc/server": "1.16.2",
+        "@orpc/contract": "1.16.2",
         "@sentry/cloudflare": "11.8.0",
         "@sentry/core": "11.8.0",
         "@sentry/react": "11.8.0",
@@ -73,7 +74,7 @@
         "zod": "^4.6.5",
       },
       "devDependencies": {
-        "@hackerfeed/backend": "workspace:*",
+        "@hackerfeed/api-pipeline": "workspace:*",
         "@sentry/vite-plugin": "11.8.0",
         "@tailwindcss/typography": "^0.5.20",
         "@tanstack/devtools-event-client": "latest",
@@ -102,39 +103,62 @@
         "@playwright/test": "1.64.1",
       },
     },
-    "packages/api-client": {
-      "name": "@hackerfeed/api-client",
+    "packages/api/auth": {
+      "name": "@hackerfeed/api-auth",
       "dependencies": {
+        "@hackerfeed/api-database": "workspace:*",
         "@hackerfeed/entity-state": "workspace:*",
-        "@hackerfeed/error-policy": "workspace:*",
         "@hackerfeed/runtime": "workspace:*",
-        "@orpc/client": "1.16.2",
-        "@orpc/contract": "1.16.2",
-        "@sentry/core": "11.8.0",
-        "zod": "^4.6.5",
+        "@orpc/server": "1.16.2",
+        "drizzle-orm": "^0.45.3",
+        "jose": "^6.2.12",
       },
       "devDependencies": {
-        "happy-dom": "^21.0.4",
         "vitest": "^5.0.4",
       },
     },
-    "packages/backend": {
-      "name": "@hackerfeed/backend",
+    "packages/api/database": {
+      "name": "@hackerfeed/api-database",
       "dependencies": {
         "@hackerfeed/entity-state": "workspace:*",
-        "@hackerfeed/runtime": "workspace:*",
-        "@orpc/client": "1.16.2",
-        "@orpc/server": "1.16.2",
-        "@sentry/core": "11.8.0",
         "drizzle-orm": "^0.45.3",
-        "jose": "^6.2.12",
+      },
+      "devDependencies": {
+        "drizzle-kit": "^0.31.11",
+        "wrangler": "^4.151.0",
+      },
+    },
+    "packages/api/features": {
+      "name": "@hackerfeed/api-features",
+      "dependencies": {
+        "@hackerfeed/api-auth": "workspace:*",
+        "@hackerfeed/api-database": "workspace:*",
+        "@hackerfeed/entity-state": "workspace:*",
+        "@hackerfeed/runtime": "workspace:*",
+        "drizzle-orm": "^0.45.3",
         "zod": "^4.6.5",
       },
       "devDependencies": {
-        "@orpc/contract": "1.16.2",
-        "drizzle-kit": "^0.31.11",
         "vitest": "^5.0.4",
-        "wrangler": "^4.151.0",
+      },
+    },
+    "packages/api/pipeline": {
+      "name": "@hackerfeed/api-pipeline",
+      "dependencies": {
+        "@hackerfeed/api-auth": "workspace:*",
+        "@hackerfeed/api-database": "workspace:*",
+        "@hackerfeed/api-features": "workspace:*",
+        "@hackerfeed/runtime": "workspace:*",
+        "@orpc/server": "1.16.2",
+        "@sentry/core": "11.8.0",
+      },
+      "devDependencies": {
+        "@hackerfeed/entity-state": "workspace:*",
+        "@orpc/client": "1.16.2",
+        "@orpc/contract": "1.16.2",
+        "drizzle-orm": "^0.45.3",
+        "jose": "^6.2.12",
+        "vitest": "^5.0.4",
       },
     },
     "packages/entity-state": {
@@ -361,9 +385,13 @@
 
     "@hackerfeed/api": ["@hackerfeed/api@workspace:apps/api"],
 
-    "@hackerfeed/api-client": ["@hackerfeed/api-client@workspace:packages/api-client"],
+    "@hackerfeed/api-auth": ["@hackerfeed/api-auth@workspace:packages/api/auth"],
 
-    "@hackerfeed/backend": ["@hackerfeed/backend@workspace:packages/backend"],
+    "@hackerfeed/api-database": ["@hackerfeed/api-database@workspace:packages/api/database"],
+
+    "@hackerfeed/api-features": ["@hackerfeed/api-features@workspace:packages/api/features"],
+
+    "@hackerfeed/api-pipeline": ["@hackerfeed/api-pipeline@workspace:packages/api/pipeline"],
 
     "@hackerfeed/entity-state": ["@hackerfeed/entity-state@workspace:packages/entity-state"],
 

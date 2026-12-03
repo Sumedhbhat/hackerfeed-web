@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; boundaries superseded by ADR 0002
 ---
 
 # Nx and Bun workspaces, one Worker, boundaries from existing tools

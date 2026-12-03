@@ -1,6 +1,7 @@
 {
 	"$schema": "../../node_modules/nx/schemas/project-schema.json",
 	"name": "workspace",
+	"tags": ["scope:tooling", "type:util"],
 	"projectType": "library",
 	"sourceRoot": "tools/workspace/src",
 	"targets": {

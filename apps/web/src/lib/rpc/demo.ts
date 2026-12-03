@@ -1,14 +1,10 @@
-import { createAppRouter } from "@hackerfeed/backend/rpc/router";
-import { createRouterClient } from "@orpc/server";
+import { createInMemoryApi } from "@hackerfeed/api-pipeline/in-memory";
 import { demoUser } from "#/demo-data/database/app-users";
 import { createDemoDatabase } from "./demo-database";
 
-/** The API's own router over the in-memory database, signed in as the demo reader. */
+/** The API itself over the in-memory database, signed in as the demo reader. */
 export async function createDemoApi() {
-	const database = await createDemoDatabase();
-	return createRouterClient(createAppRouter(), {
-		context: { database, user: { workosUserId: demoUser.workosUserId } },
-	});
+	return createInMemoryApi(await createDemoDatabase(), demoUser.workosUserId);
 }
 
 let browserApi: ReturnType<typeof createDemoApi> | undefined;

@@ -34,7 +34,7 @@ vi.mock("#/hooks/useAuthSession", () => ({
 }));
 
 vi.mock("#/lib/rpc/client", () => ({
-	createApiClient: vi.fn(() => ({
+	getApiClient: vi.fn(() => ({
 		favorites: {
 			add: apiMock.add,
 			clear: apiMock.clear,

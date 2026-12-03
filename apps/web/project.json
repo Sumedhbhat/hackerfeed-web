@@ -3,7 +3,7 @@
 	"name": "web",
 	"projectType": "application",
 	"sourceRoot": "apps/web/src",
-	"tags": ["scope:web"],
+	"tags": ["scope:web", "type:app"],
 	"targets": {
 		"typecheck": {},
 		"test": {},

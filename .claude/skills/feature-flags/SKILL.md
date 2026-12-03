@@ -1,6 +1,6 @@
 ---
 name: feature-flags
-description: Add, enable, disable, target or remove a HackerFeed feature flag. Use when a feature should be hidden, rolled out to specific users, turned on or off for everyone, or when a flag is no longer needed. Flags live in code (names in packages/entity-state/src/feature-flags/models.ts, rules in packages/backend/src/feature-flags/config.ts); there is no flag service.
+description: Add, enable, disable, target or remove a HackerFeed feature flag. Use when a feature should be hidden, rolled out to specific users, turned on or off for everyone, or when a flag is no longer needed. Flags live in code (names in packages/entity-state/src/feature-flags/models.ts, rules in packages/api/features/src/feature-flags/config.ts); there is no flag service.
 ---
 
 # Feature flags
@@ -14,10 +14,10 @@ third-party flag service, so don't add one.
 | Piece | File | Role |
 | --- | --- | --- |
 | Names | `packages/entity-state/src/feature-flags/models.ts` | `featureFlagNames`, the one list both sides type-check against. |
-| Config | `packages/backend/src/feature-flags/config.ts` | Every flag: `description`, `enabled`, optional `enabledForUserIds`. The API sends the browser only booleans, but the config isn't secret: the repo is public, and the demo build bundles whatever the oRPC router imports. |
-| Evaluator | `packages/backend/src/feature-flags/service.ts` | `evaluateFeatureFlags(user)` returns all flags for a session. `isFeatureEnabled(name, user)` checks one flag inside server code. |
-| API | `createBackend` in `packages/backend/src/index.ts`, served by `apps/api` | `GET /api/feature-flags` returns `{ flags: { [name]: boolean } }` for the bearer token's user. Like every API route, it answers `401` without a valid token. `no-store`. |
-| Client fetch | `packages/api-client/src/feature-flags.ts`, configured in `apps/web/src/lib/feature-flags/client.ts` | `fetchFeatureFlags()` sends the AuthKit bearer token. The flag names and types come from `@hackerfeed/entity-state/feature-flags`. |
+| Config | `packages/api/features/src/feature-flags/config.ts` | Every flag: `description`, `enabled`, optional `enabledForUserIds`. The API sends the browser only booleans, but the config isn't secret: the repo is public, and the demo build bundles whatever the oRPC router imports. |
+| Evaluator | `packages/api/features/src/feature-flags/service.ts` | `evaluateFeatureFlags(workosUserId)` returns all flags for a reader. `isFeatureEnabled(name, workosUserId)` checks one flag inside API code. |
+| API | `featureFlags.get` in the contract, served by `packages/api/features/src/feature-flags/controller.ts` | Returns `{ [name]: boolean }` for the signed-in reader. Like every procedure, it answers `401` without a valid token. `GET /api/feature-flags` returns the same flags as `{ flags }` for tabs opened before this procedure existed; remove it after the next release. |
+| Client fetch | `apps/web/src/lib/feature-flags/client.ts` | `fetchFeatureFlags()` calls `featureFlags.get` through the app's API client, which sends the AuthKit bearer token. The flag names and types come from `@hackerfeed/entity-state/feature-flags`. |
 | Hooks | `apps/web/src/hooks/useFeatureFlags.ts` | `useFeatureFlag(name)` returns a boolean. The query runs only once someone is signed in and is keyed by user id, so signing in again refetches. |
 | Gate | `SessionGate` in `apps/web/src/routes/__root.tsx` | Holds every non-public page until both the auth state and that session's flags are known. |
 
@@ -42,9 +42,10 @@ flag off.
    ```
    The client and the server both type-check against that name.
 2. **Enforce it on the server** for every endpoint the feature uses. Hiding UI
-   only hides it; anyone can still call the API. In the oRPC handler, check
-   `isFeatureEnabled("newThing", context.user)` and, when it's off, throw
-   `new ORPCError("NOT_FOUND")`. The browser sees `NOT_FOUND`.
+   only hides it; anyone can still call the API. In the domain's
+   `controller.ts`, check
+   `isFeatureEnabled("newThing", context.principal.workosUserId)` and, when
+   it's off, throw `new ORPCError("NOT_FOUND")`. The browser sees `NOT_FOUND`.
 3. Hide the UI with `const on = useFeatureFlag("newThing")`. Call the hook at
    the top of the component, before any early return. For a whole route, render
    `<Navigate to="/" replace />` when the flag is off.
@@ -61,7 +62,7 @@ flag off.
      }));
      ```
      Any test that renders a component calling `useFeatureFlag` without this
-     mock will try to fetch `/api/feature-flags` (ECONNREFUSED noise, or
+     mock will try to call `featureFlags.get` (ECONNREFUSED noise, or
      "No QueryClient set").
 5. Run `bun run check && bun run test`.
 
@@ -92,6 +93,6 @@ Once a feature is permanently on (or deleted):
 - Flags are not secrets and not permissions. Never gate access to someone
   else's data with a flag; use auth checks for that.
 - Keep the config declarative, with no network calls or database reads, so
-  `/api/feature-flags` stays fast and app start isn't slowed down.
+  `featureFlags.get` stays fast and app start isn't slowed down.
 - `Header`/`Footer` render outside `SessionGate`, so flags may still be
   loading there. `useFeatureFlag` returns `false` until they arrive.

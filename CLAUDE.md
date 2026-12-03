@@ -30,23 +30,29 @@ Every feature should serve this goal.
 
 HackerFeed is a Bun + Nx monorepo deployed as two Cloudflare Workers.
 
-- **`apps/web`** is the frontend: TanStack Start (SSR React) with TanStack Router, Query and Store. It never holds backend code or API routes; it gets the API's types from the contract in `@hackerfeed/entity-state`. The demo build is the one exception: it runs the backend's router in the browser over an in-memory SQLite.
-- **`apps/api`** is the API. It hosts `packages/backend` and is the only Worker that talks to the database (Cloudflare D1, through Drizzle).
-- **`packages/`** holds shared code: `ui` (atoms and molecules), `entity-state` (every model the frontend and backend share, one folder per domain: schemas, the oRPC API contract, Drizzle tables, feature-flag names), `runtime` (logger and similar), `backend` (implements the contract), `api-client` and `error-policy` (turns a failure into what the reader sees, logged once). `api-client` may not import `backend` at all. Packages import each other only through their `package.json` `exports`, never by relative path.
+- **`apps/web`** is the frontend: TanStack Start (SSR React) with TanStack Router, Query and Store. It never holds API code or routes; it gets the API's types from the contract in `@hackerfeed/entity-state`, and its client (`apps/web/src/lib/rpc/`) only carries requests there. The demo build is the one exception: it runs the API in the browser over an in-memory SQLite, through `@hackerfeed/api-pipeline/in-memory`.
+- **`apps/api`** is the API Worker (Sentry, CORS, the papers cron). It is the only Worker that talks to the database (Cloudflare D1, through Drizzle).
+- **`packages/api/`** holds the libraries only the API uses, one per request layer:
+  - `auth` ① verifies the WorkOS token and resolves the reader once per request into a principal (`appUserId`, `workosUserId`, `role`). WorkOS only proves identity; every reader has the `base-user` role until roles are stored in D1. It provides `authed`, the builder every controller starts from.
+  - `features` ② holds every domain as a folder named after its `entity-state` folder, each with `controller.ts` (the only file that knows oRPC), `service.ts` (takes `appUserId`) and `repository.ts`, plus `router.ts`, which lists the controllers.
+  - `pipeline` ③ turns that router into the HTTP API and the demo's in-memory API: batching, a Sentry span per procedure, and domain-error mapping.
+  - `database` holds the Drizzle client and the migrations.
+- **`packages/`** also holds code both sides use: `entity-state` (every shared model, one folder per domain: schemas, the oRPC contract, Drizzle tables, feature-flag names) and `runtime` (logger and similar), and web-only code: `ui` (atoms and molecules) and `error-policy` (turns a failure into what the reader sees, logged once). Packages import each other only through their `package.json` `exports`, never by relative path.
+- **Boundaries**: every Nx project has a `scope:` tag (`api`, `web`, `shared`, `infra`, `tooling`) and a `type:` tag that ranks it: app, pipeline, feature, auth, database, util, contract. A project may depend only on ranks below its own, and web reaches the API only through the pipeline. `@nx/conformance` will enforce this once Nx is on 24.1 (ADR 0002). Fix a conflict by restructuring, never with an exception.
 
 ### How the pieces fit
 
 - **Hacker News data** comes straight from the public HN API in the browser (`apps/web/src/lib/hacker-news/`). The app fetches the story ID list first, then fetches each story as needed.
 - **Auth** uses WorkOS. The browser sends a bearer token, and the API checks it before any route runs. A user's ID always comes from the verified session, never from request input.
-- **Per-user data** lives in D1: preferences, palettes and reading activity. Every query is scoped to the signed-in user, and each table is read and written only through its owning module in `packages/backend`.
-- **Errors**: services throw domain errors; one table in `packages/backend/src/rpc/router.ts` maps them to oRPC's common codes (`NOT_FOUND`, `BAD_REQUEST`…). The browser reads errors only through `@hackerfeed/error-policy`, never by status.
-- **Feature flags** are code: names in `packages/entity-state/src/feature-flags/models.ts`, rules in `packages/backend/src/feature-flags/config.ts`. Use the `feature-flags` skill to change them.
+- **Per-user data** lives in D1: preferences, palettes and reading activity. Every query is scoped to the signed-in user, and each table is written only by its owning folder in `packages/api/features` (another folder may read it in a join, never write it).
+- **Errors**: services throw domain errors that extend `NotFoundError` or `InvalidInputError` (`packages/api/features/src/errors.ts`); the pipeline maps them to oRPC's `NOT_FOUND` and `BAD_REQUEST`. The browser reads errors only through `@hackerfeed/error-policy`, never by status.
+- **Feature flags** are code: names in `packages/entity-state/src/feature-flags/models.ts`, rules in `packages/api/features/src/feature-flags/config.ts`; the browser reads them through `featureFlags.get`. Use the `feature-flags` skill to change them.
 - **Logging** goes through `logger` from `@hackerfeed/runtime/logger` (to Sentry and the console), never `console.*`.
 - **UI** follows atomic design. Tailwind classes go only in `packages/ui` atoms and molecules. Organisms and pages in `apps/web/src/components/` compose them without styling of their own.
 
 ### Deploys and recovery
 
-- Database changes go in migrations under `packages/backend/migrations`, run as their own CI step.
+- Database changes go in migrations under `packages/api/database/migrations`, run as their own CI step.
 - Terraform in `infra/` manages Cloudflare resources only and runs only in CI. It doesn't deploy code or run migrations; Wrangler deploys the Workers.
 
 ## Commands

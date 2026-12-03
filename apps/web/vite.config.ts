@@ -9,11 +9,11 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const demo = process.env.VITE_DEMO_DATA === "true";
-// The backend runs in apps/api; the web app may import only its types. The
-// demo build is the one exception: it runs the backend's routes in the browser
-// against an in-memory database. Deploys fail if that build reaches production.
-const backendCode = /(^|\/)packages\/backend\//;
-const deniedFiles = demo ? [] : [backendCode];
+// The API runs in apps/api; the web app takes only its contract from
+// entity-state. The demo build is the one exception: it runs the API in the
+// browser against an in-memory database. Deploys fail if that build reaches production.
+const apiCode = /(^|\/)packages\/api\//;
+const deniedFiles = demo ? [] : [apiCode];
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 
 const config = defineConfig({

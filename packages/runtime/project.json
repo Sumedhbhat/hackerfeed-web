@@ -3,6 +3,7 @@
 	"name": "runtime",
 	"projectType": "library",
 	"sourceRoot": "packages/runtime/src",
+	"tags": ["scope:shared", "type:util"],
 	"targets": {
 		"typecheck": {},
 		"test": {}

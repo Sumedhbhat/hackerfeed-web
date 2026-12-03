@@ -4,7 +4,7 @@ import type {
 	StoryViewAction,
 } from "@hackerfeed/entity-state/view-activity";
 import { useQueryClient } from "@tanstack/react-query";
-import { createApiClient } from "#/lib/rpc/client";
+import { getApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 import { markFavoriteViewed } from "./useFavorites";
 import { READING_DAYS_KEY } from "./useReadingDays";
@@ -22,7 +22,7 @@ export function useViewActivity() {
 	return {
 		recordStoryView(story: HackerNewsStoryRecord, action: StoryViewAction) {
 			if (!user) return;
-			void createApiClient()
+			void getApiClient()
 				.views.story({ action, story })
 				.then(async () => {
 					if (action !== "chat_opened") {
@@ -40,7 +40,7 @@ export function useViewActivity() {
 
 		recordPaperView(arxivId: string, action: PaperViewAction) {
 			if (!user) return;
-			void createApiClient()
+			void getApiClient()
 				.views.paper({ action, arxivId })
 				.then(() => {
 					if (action === "read") return refreshReadingDays();

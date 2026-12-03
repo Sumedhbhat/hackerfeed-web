@@ -28,7 +28,7 @@ vi.mock("#/hooks/useAuthSession", () => ({
 }));
 
 vi.mock("#/lib/rpc/client", () => ({
-	createApiClient: () => ({
+	getApiClient: () => ({
 		papers: {
 			edition: apiMock.latestEdition,
 		},

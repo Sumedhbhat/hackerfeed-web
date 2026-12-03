@@ -1,6 +1,7 @@
 {
 	"$schema": "../../node_modules/nx/schemas/project-schema.json",
 	"name": "infra-ci",
+	"tags": ["scope:infra", "type:util"],
 	"projectType": "library",
 	"sourceRoot": "tools/infra-ci",
 	"targets": {

@@ -1,8 +1,8 @@
 import {
 	createRemoteDatabaseContext,
 	type DatabaseContext,
-} from "@hackerfeed/backend/database/client";
-import { migrations } from "@hackerfeed/backend/database/migrations";
+	migrations,
+} from "@hackerfeed/api-pipeline/in-memory";
 import type { Database } from "sql.js";
 import initSqlJs from "sql.js/dist/sql-wasm-inline.js";
 import { fixtureTables } from "#/demo-data/database";

@@ -1,6 +1,7 @@
 {
 	"$schema": "../../node_modules/nx/schemas/project-schema.json",
 	"name": "state-backend",
+	"tags": ["scope:infra", "type:app"],
 	"projectType": "application",
 	"sourceRoot": "apps/state-backend/src",
 	"targets": {

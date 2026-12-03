@@ -46,11 +46,16 @@ Read the code when the evidence points into it. The key pieces:
   while serving and logs `"Unhandled server request error"` with `method` and
   `pathname`, then returns a 500 carrying the trace ID.
 - Browser and Worker traces are separate. The Worker strips incoming trace
-  headers and starts its own trace per request (`packages/backend/src/tracing/`). The
+  headers and starts its own trace per request (`withoutIncomingTrace` in
+  `apps/api/src/index.ts`, from `packages/runtime/src/client-trace.ts`). The
   browser sends its trace as `x-client-trace`; the Worker stores it as a span
   link and a `client.trace_id` attribute on the root span, and returns its own
   trace ID in `x-sentry-trace-id`. Given a browser trace ID, find the server
   trace with `client.trace_id:<id>`; given a server trace, follow its link.
+- Each oRPC procedure is its own `rpc.server` span named after its path
+  (`favorites.list`), from `packages/api/pipeline/src/interceptors.ts`. Calls
+  the browser batched into one `/api/rpc/__batch__` request share that
+  request's trace, so one server trace can hold several procedures.
 - Error screens and error toasts show the server trace ID when the failing
   request reached the Worker, and the browser trace ID otherwise.
 - Traces are sampled at 10%, separately in the browser and the Worker; errors

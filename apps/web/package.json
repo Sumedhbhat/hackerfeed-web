@@ -19,13 +19,12 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@cloudflare/vite-plugin": "^1.64.0",
-    "@hackerfeed/api-client": "workspace:*",
     "@hackerfeed/entity-state": "workspace:*",
     "@hackerfeed/error-policy": "workspace:*",
     "@hackerfeed/runtime": "workspace:*",
     "@hackerfeed/ui": "workspace:*",
     "@orpc/client": "1.16.2",
-    "@orpc/server": "1.16.2",
+    "@orpc/contract": "1.16.2",
     "@sentry/cloudflare": "11.8.0",
     "@sentry/core": "11.8.0",
     "@sentry/react": "11.8.0",
@@ -53,7 +52,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@hackerfeed/backend": "workspace:*",
+    "@hackerfeed/api-pipeline": "workspace:*",
     "@sentry/vite-plugin": "11.8.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tanstack/devtools-event-client": "latest",

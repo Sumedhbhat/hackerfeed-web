@@ -1,0 +1,10 @@
+{
+	"$schema": "../../../node_modules/nx/schemas/project-schema.json",
+	"name": "api-database",
+	"projectType": "library",
+	"sourceRoot": "packages/api/database/src",
+	"tags": ["scope:api", "type:database"],
+	"targets": {
+		"typecheck": {}
+	}
+}

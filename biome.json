@@ -166,26 +166,6 @@
 			}
 		},
 		{
-			"includes": ["**/packages/api-client/src/**"],
-			"linter": {
-				"rules": {
-					"style": {
-						"noRestrictedImports": {
-							"level": "error",
-							"options": {
-								"patterns": [
-									{
-										"group": ["@hackerfeed/backend", "@hackerfeed/backend/**"],
-										"message": "api-client may not import the backend: take the API's types from the contract in @hackerfeed/entity-state."
-									}
-								]
-							}
-						}
-					}
-				}
-			}
-		},
-		{
 			"includes": ["**/apps/web/**", "**/apps/api/**", "**/apps/web-e2e/**"],
 			"linter": {
 				"rules": {
