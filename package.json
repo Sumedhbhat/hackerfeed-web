@@ -5,7 +5,7 @@
   "scripts": {
     "postinstall": "sh scripts/install-git-hooks.sh && playwright install chromium",
     "dev": "nx run-many -t dev -p web,api --outputStyle=stream",
-    "dev:demo": "cd apps/web && VITE_DEMO_DATA=true vite dev --port 3000 --strictPort",
+    "dev:demo": "cd apps/web && VITE_DEMO_DATA=true vite dev --port 3000",
     "build": "nx run-many -t build -p web,api",
     "build:demo": "nx run web:build-demo",
     "preview": "cd apps/web && vite preview",

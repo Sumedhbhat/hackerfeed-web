@@ -1,8 +1,12 @@
 ---
-status: accepted; boundaries superseded by ADR 0002
+status: historical; API boundaries superseded by ADR 0002
 ---
 
 # Nx and Bun workspaces, one Worker, boundaries from existing tools
+
+> This record describes the original migration. HackerFeed now has one root
+> manifest and uses TypeScript aliases for internal imports. Bun no longer
+> isolates dependencies per library. See the [current workspace setup](../../README.md#workspace).
 
 HackerFeed stays one deployed Worker, but its code is split into Bun workspace packages (`ui`, `contracts`, `hacker-news`, `runtime`, `backend`, `api-client`) and infrastructure projects, with Nx as the project graph and task runner. We wanted boundaries a tool can enforce, checks selected by dependency instead of by path filter, and room for a second app to reuse `ui` and `contracts`. Nx fit that better than moon (smaller ecosystem), Turborepo (experimental boundary rules) or Bazel (rule and toolchain cost). Separate repositories would have added publishing and version coordination with no owner or access reason to justify them.
 

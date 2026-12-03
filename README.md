@@ -57,7 +57,8 @@ Projects import each other through the public aliases in `tsconfig.base.json`,
 for example `@hackerfeed/ui/atoms/Button`. The `#/*` alias points to
 `apps/web/src/*`. Add or update external dependencies in the root `package.json`.
 List internal project dependencies in the consuming project's `project.json`
-so Nx can track affected projects.
+so Nx can track affected projects. The workspace test checks those declarations
+against source imports and checks the allowed scopes.
 
 Run one project's targets with Nx, for example `bunx nx test api-pipeline` or
 `bunx nx run-many -t typecheck,test -p ui,web`. `bunx nx graph` draws the
