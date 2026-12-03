@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import {
 	BUILT_IN_PALETTES,
 	DEFAULT_PALETTE,
@@ -18,7 +18,7 @@ import {
 import { PALETTE_ROLES } from "./derive-palette";
 
 const stylesheet = readFileSync(
-	createRequire(import.meta.url).resolve("@hackerfeed/ui/styles.css"),
+	resolve(import.meta.dirname, "../../../../../packages/ui/src/styles.css"),
 	"utf8",
 );
 const root = document.documentElement;

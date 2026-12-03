@@ -1,10 +1,4 @@
-import {
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
@@ -16,13 +10,15 @@ it("reports UI unreachable from the app and unused exports in live modules", asy
 	const ui = "packages/ui/src";
 	const files = {
 		"apps/web/tsconfig.json": JSON.stringify({
-			compilerOptions: { paths: { "#/*": ["./src/*"] } },
+			extends: "../../tsconfig.base.json",
 		}),
-		"packages/ui/package.json": JSON.stringify({
-			name: "@hackerfeed/ui",
-			exports: {
-				"./atoms/Fields": "./src/atoms/Fields.tsx",
-				"./atoms/OrphanAtom": "./src/atoms/OrphanAtom.tsx",
+		"tsconfig.base.json": JSON.stringify({
+			compilerOptions: {
+				paths: {
+					"#/*": [`./${web}/*`],
+					"@hackerfeed/ui/atoms/Fields": [`./${ui}/atoms/Fields.tsx`],
+					"@hackerfeed/ui/atoms/OrphanAtom": [`./${ui}/atoms/OrphanAtom.tsx`],
+				},
 			},
 		}),
 		[`${web}/client-entry.tsx`]: "export {};",
@@ -68,10 +64,6 @@ it("reports UI unreachable from the app and unused exports in live modules", asy
 			mkdirSync(dirname(file), { recursive: true });
 			writeFileSync(file, source);
 		}
-		const scope = join(repo, "apps/web/node_modules/@hackerfeed");
-		mkdirSync(scope, { recursive: true });
-		symlinkSync(join(repo, "packages/ui"), join(scope, "ui"), "junction");
-
 		expect(await findUnusedUi(repo)).toEqual([
 			`${web}/components/Orphan.tsx`,
 			`${ui}/atoms/Fields.tsx (Dead)`,

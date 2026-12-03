@@ -4,6 +4,7 @@
 	"projectType": "library",
 	"sourceRoot": "packages/api/database/src",
 	"tags": ["scope:api", "type:database"],
+	"implicitDependencies": ["entity-state"],
 	"targets": {
 		"typecheck": {}
 	}

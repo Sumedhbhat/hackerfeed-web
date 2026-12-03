@@ -4,7 +4,17 @@
 	"projectType": "application",
 	"sourceRoot": "apps/web/src",
 	"tags": ["scope:web", "type:app"],
+	"implicitDependencies": ["api-pipeline", "entity-state", "error-policy", "runtime", "ui"],
 	"targets": {
+		"dev": {
+			"command": "vite dev --port 3000 --strictPort",
+			"options": { "cwd": "{projectRoot}" },
+			"continuous": true
+		},
+		"cf-typegen": {
+			"command": "wrangler types",
+			"options": { "cwd": "{projectRoot}" }
+		},
 		"typecheck": {},
 		"test": {},
 		"build": {

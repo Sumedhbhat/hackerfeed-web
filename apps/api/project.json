@@ -4,7 +4,17 @@
 	"projectType": "application",
 	"sourceRoot": "apps/api/src",
 	"tags": ["scope:api", "type:app"],
+	"implicitDependencies": ["api-database", "api-features", "api-pipeline", "runtime"],
 	"targets": {
+		"dev": {
+			"command": "wrangler dev --port 8787 --var ALLOWED_ORIGIN:http://localhost:3000",
+			"options": { "cwd": "{projectRoot}" },
+			"continuous": true
+		},
+		"cf-typegen": {
+			"command": "wrangler types",
+			"options": { "cwd": "{projectRoot}" }
+		},
 		"typecheck": {},
 		"test": {},
 		"build": {

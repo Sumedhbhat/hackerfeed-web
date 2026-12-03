@@ -6,5 +6,5 @@ export default defineConfig({
 		prefix: "timestamp",
 	},
 	out: "./migrations",
-	schema: require.resolve("@hackerfeed/entity-state/tables"),
+	schema: "../../entity-state/src/tables.ts",
 });

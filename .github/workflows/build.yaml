@@ -43,7 +43,6 @@ jobs:
           terraform_wrapper: false
 
       - name: Install Chromium system dependencies
-        working-directory: apps/web-e2e
         run: bun run playwright install-deps chromium
 
       - name: Run Build checks

@@ -5,7 +5,6 @@
 		"workspacePolicy": [
 			"{workspaceRoot}/package.json",
 			"{workspaceRoot}/bun.lock",
-			"{workspaceRoot}/bunfig.toml",
 			"{workspaceRoot}/nx.json",
 			"{workspaceRoot}/tsconfig.base.json",
 			"{workspaceRoot}/biome.json",

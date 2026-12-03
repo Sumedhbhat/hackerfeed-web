@@ -4,6 +4,7 @@
 	"projectType": "library",
 	"sourceRoot": "packages/api/auth/src",
 	"tags": ["scope:api", "type:auth"],
+	"implicitDependencies": ["api-database", "entity-state", "runtime"],
 	"targets": {
 		"typecheck": {},
 		"test": {}
