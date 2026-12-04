@@ -12,9 +12,10 @@ export async function createSigningKey(kid = "test-key"): Promise<SigningKey> {
 	};
 }
 
-/** WorkOS AuthKit: publishes the JWKS that signs readers' access tokens. */
+/** WorkOS AuthKit: the issuer and JWKS behind readers' access tokens. */
 export function createFakeWorkos(key: SigningKey) {
 	const clientId = "client_test";
+	const issuer = `https://api.workos.com/user_management/${clientId}`;
 
 	return {
 		clientId,
@@ -25,14 +26,22 @@ export function createFakeWorkos(key: SigningKey) {
 			{
 				expiresAt = "1h",
 				signedWith = key,
-			}: { expiresAt?: string | number; signedWith?: SigningKey } = {},
+				issuedBy = issuer,
+				issuedTo = clientId,
+			}: {
+				expiresAt?: string | number | null;
+				signedWith?: SigningKey;
+				issuedBy?: string;
+				issuedTo?: string;
+			} = {},
 		) {
-			return new SignJWT({})
+			const jwt = new SignJWT({ client_id: issuedTo })
 				.setProtectedHeader({ alg: "RS256", kid: signedWith.jwk.kid })
+				.setIssuer(issuedBy)
 				.setSubject(workosUserId)
-				.setIssuedAt()
-				.setExpirationTime(expiresAt)
-				.sign(signedWith.privateKey);
+				.setIssuedAt();
+			if (expiresAt !== null) jwt.setExpirationTime(expiresAt);
+			return jwt.sign(signedWith.privateKey);
 		},
 		handle(request: Request): Response | undefined {
 			const url = new URL(request.url);

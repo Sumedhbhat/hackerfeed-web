@@ -19,6 +19,7 @@ type WorkerEnv = {
 	ALLOWED_ORIGIN: string;
 	WORKOS_CLIENT_ID: string;
 	WORKOS_API_HOSTNAME?: string;
+	WORKOS_ISSUER?: string;
 	SENTRY_DSN?: string;
 	SENTRY_ENVIRONMENT?: string;
 	SENTRY_TRACES_SAMPLE_RATE?: string;
@@ -38,6 +39,7 @@ async function handleApiFetch(request: Request, env: WorkerEnv) {
 		workos: {
 			apiHostname: env.WORKOS_API_HOSTNAME,
 			clientId: env.WORKOS_CLIENT_ID,
+			issuer: env.WORKOS_ISSUER,
 		},
 		database: createDatabaseContext(env.DB),
 	});

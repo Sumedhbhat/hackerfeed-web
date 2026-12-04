@@ -1,5 +1,6 @@
 import { createSigningKey } from "@hackerfeed/api-auth/testing";
 import { describe, expect } from "vitest";
+import { createHttpApi } from "../http";
 import { INTEGRATION, test } from "./support/test";
 
 const PATHS = ["/api/rpc/account/me", "/api/feature-flags", "/x"];
@@ -37,11 +38,50 @@ describe("signed-out requests", () => {
 	);
 
 	test(
+		"with a token that never expires get 401",
+		INTEGRATION,
+		async ({ api, workos }) => {
+			const token = await workos.accessToken("user_reader", {
+				expiresAt: null,
+			});
+
+			for (const path of PATHS)
+				expect((await api.request(path, { token })).status).toBe(401);
+		},
+	);
+
+	test(
 		"with a token WorkOS didn't sign get 401",
 		INTEGRATION,
 		async ({ api, workos }) => {
 			const token = await workos.accessToken("user_reader", {
 				signedWith: await createSigningKey(),
+			});
+
+			for (const path of PATHS)
+				expect((await api.request(path, { token })).status).toBe(401);
+		},
+	);
+
+	test(
+		"with a token from another issuer get 401",
+		INTEGRATION,
+		async ({ api, workos }) => {
+			const token = await workos.accessToken("user_reader", {
+				issuedBy: "https://api.workos.com/user_management/client_other",
+			});
+
+			for (const path of PATHS)
+				expect((await api.request(path, { token })).status).toBe(401);
+		},
+	);
+
+	test(
+		"with a token issued to another application get 401",
+		INTEGRATION,
+		async ({ api, workos }) => {
+			const token = await workos.accessToken("user_reader", {
+				issuedTo: "client_other",
 			});
 
 			for (const path of PATHS)
@@ -62,6 +102,34 @@ describe("signed-out requests", () => {
 });
 
 describe("signed-in requests", () => {
+	test(
+		"are routed when the environment's issuer names a different client",
+		INTEGRATION,
+		async ({ database, workos }) => {
+			const issuer =
+				"https://api.workos.com/user_management/client_environment";
+			const handle = createHttpApi({
+				workos: {
+					apiHostname: workos.apiHostname,
+					clientId: workos.clientId,
+					issuer,
+				},
+				database,
+			});
+			const token = await workos.accessToken("user_reader", {
+				issuedBy: issuer,
+			});
+
+			const response = await handle(
+				new Request("https://api.hackerfeed.test/api/feature-flags", {
+					headers: { Authorization: `Bearer ${token}` },
+				}),
+			);
+
+			expect(response.status).toBe(200);
+		},
+	);
+
 	test(
 		"with a valid WorkOS token are routed",
 		INTEGRATION,
