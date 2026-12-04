@@ -4,7 +4,12 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const DEFAULT_WORKOS_API_HOSTNAME = "api.workos.com";
 
-export type WorkosConfig = { apiHostname?: string; clientId: string };
+export type WorkosConfig = {
+	apiHostname?: string;
+	clientId: string;
+	/** The environment's `iss`; defaults to `<origin>/user_management/<clientId>`. */
+	issuer?: string;
+};
 
 type TokenVerifier = { issuer: string; jwks: JWTVerifyGetKey };
 
@@ -30,6 +35,7 @@ export function getBearerToken(request: Request): string | null {
 function getTokenVerifier({
 	apiHostname,
 	clientId,
+	issuer,
 }: WorkosConfig): TokenVerifier {
 	const hostname = apiHostname?.trim() || DEFAULT_WORKOS_API_HOSTNAME;
 	const origin = new URL(
@@ -44,7 +50,9 @@ function getTokenVerifier({
 	}
 
 	return {
-		issuer: `${origin}/user_management/${encodeURIComponent(clientId)}`,
+		issuer:
+			issuer?.trim() ||
+			`${origin}/user_management/${encodeURIComponent(clientId)}`,
 		jwks,
 	};
 }
