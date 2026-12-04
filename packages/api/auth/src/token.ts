@@ -1,11 +1,14 @@
 import { logger, setLogUser } from "@hackerfeed/runtime/logger";
-import type { CryptoKey, JWK, JWTVerifyGetKey, KeyObject } from "jose";
+import type { JWTVerifyGetKey } from "jose";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
-type JwtVerifyKey = JWTVerifyGetKey | CryptoKey | KeyObject | JWK | Uint8Array;
-
 const DEFAULT_WORKOS_API_HOSTNAME = "api.workos.com";
-const remoteJwksByUrl = new Map<string, JWTVerifyGetKey>();
+
+export type WorkosConfig = { apiHostname?: string; clientId: string };
+
+type TokenVerifier = { issuer: string; jwks: JWTVerifyGetKey };
+
+const jwksByUrl = new Map<string, JWTVerifyGetKey>();
 
 export function getBearerToken(request: Request): string | null {
 	const authorization = request.headers.get("Authorization");
@@ -23,44 +26,49 @@ export function getBearerToken(request: Request): string | null {
 	return token;
 }
 
-function getWorkosAuthOrigin(apiHostname: string | undefined): string {
+/** WorkOS's issuer and signing keys for this client, at the URLs WorkOS documents. */
+function getTokenVerifier({
+	apiHostname,
+	clientId,
+}: WorkosConfig): TokenVerifier {
 	const hostname = apiHostname?.trim() || DEFAULT_WORKOS_API_HOSTNAME;
-	const url = new URL(
+	const origin = new URL(
 		/^https?:\/\//i.test(hostname) ? hostname : `https://${hostname}`,
-	);
-
-	return url.origin;
-}
-
-export type WorkosConfig = { apiHostname?: string; clientId: string };
-
-/** The signing keys WorkOS publishes for this app's client id. */
-function getJwks({ apiHostname, clientId }: WorkosConfig): JWTVerifyGetKey {
-	const origin = getWorkosAuthOrigin(apiHostname);
-	const jwksUrl = `${origin}/sso/jwks/${clientId}`;
-	let jwks = remoteJwksByUrl.get(jwksUrl);
+	).origin;
+	const jwksUrl = `${origin}/sso/jwks/${encodeURIComponent(clientId)}`;
+	let jwks = jwksByUrl.get(jwksUrl);
 
 	if (!jwks) {
 		jwks = createRemoteJWKSet(new URL(jwksUrl));
-		remoteJwksByUrl.set(jwksUrl, jwks);
+		jwksByUrl.set(jwksUrl, jwks);
 	}
 
-	return jwks;
+	return {
+		issuer: `${origin}/user_management/${encodeURIComponent(clientId)}`,
+		jwks,
+	};
 }
 
 /**
- * Verifies an AuthKit access token the same way the WorkOS SDK does: the
- * signature must match the client's JWKS and the token must be unexpired.
+ * Verifies an AuthKit access token as WorkOS documents: signed by the
+ * client's JWKS, carrying an unexpired `exp`, from the client's issuer, and
+ * issued to this application (`client_id`, since AuthKit sets no `aud`).
  */
-export async function verifyWorkosAccessToken(
+async function verifyWorkosAccessToken(
 	token: string,
-	key: JwtVerifyKey,
+	{ issuer, jwks }: TokenVerifier,
+	clientId: string,
 ): Promise<string | null> {
 	try {
-		const { payload } =
-			typeof key === "function"
-				? await jwtVerify(token, key)
-				: await jwtVerify(token, key);
+		const { payload } = await jwtVerify(token, jwks, {
+			issuer,
+			requiredClaims: ["exp"],
+		});
+
+		if (payload.client_id !== clientId) {
+			logger.warn("Rejected WorkOS access token", { code: "client_id" });
+			return null;
+		}
 
 		if (typeof payload.sub !== "string" || payload.sub.trim() === "") {
 			return null;
@@ -69,7 +77,7 @@ export async function verifyWorkosAccessToken(
 		return payload.sub;
 	} catch (error) {
 		// Expired tokens are routine (AuthKit refreshes them); anything else
-		// points at a key, client id or clock problem worth seeing in Sentry.
+		// points at a key, issuer, client id or clock problem worth seeing in Sentry.
 		const code =
 			error instanceof Error && "code" in error
 				? String(error.code)
@@ -86,14 +94,18 @@ export function createRequestAuthenticator(workos: WorkosConfig) {
 	return async function authenticate(request: Request): Promise<string | null> {
 		const token = getBearerToken(request);
 		if (!token) return null;
-		let jwks: JWTVerifyGetKey;
+		let verifier: TokenVerifier;
 		try {
-			jwks = getJwks(workos);
+			verifier = getTokenVerifier(workos);
 		} catch (error) {
 			logger.warn("Rejected WorkOS access token", { code: "config", error });
 			return null;
 		}
-		const workosUserId = await verifyWorkosAccessToken(token, jwks);
+		const workosUserId = await verifyWorkosAccessToken(
+			token,
+			verifier,
+			workos.clientId,
+		);
 		if (workosUserId) setLogUser(workosUserId);
 		return workosUserId;
 	};

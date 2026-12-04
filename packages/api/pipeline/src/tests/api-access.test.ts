@@ -37,11 +37,50 @@ describe("signed-out requests", () => {
 	);
 
 	test(
+		"with a token that never expires get 401",
+		INTEGRATION,
+		async ({ api, workos }) => {
+			const token = await workos.accessToken("user_reader", {
+				expiresAt: null,
+			});
+
+			for (const path of PATHS)
+				expect((await api.request(path, { token })).status).toBe(401);
+		},
+	);
+
+	test(
 		"with a token WorkOS didn't sign get 401",
 		INTEGRATION,
 		async ({ api, workos }) => {
 			const token = await workos.accessToken("user_reader", {
 				signedWith: await createSigningKey(),
+			});
+
+			for (const path of PATHS)
+				expect((await api.request(path, { token })).status).toBe(401);
+		},
+	);
+
+	test(
+		"with a token from another issuer get 401",
+		INTEGRATION,
+		async ({ api, workos }) => {
+			const token = await workos.accessToken("user_reader", {
+				issuedBy: "https://api.workos.com/user_management/client_other",
+			});
+
+			for (const path of PATHS)
+				expect((await api.request(path, { token })).status).toBe(401);
+		},
+	);
+
+	test(
+		"with a token issued to another application get 401",
+		INTEGRATION,
+		async ({ api, workos }) => {
+			const token = await workos.accessToken("user_reader", {
+				issuedTo: "client_other",
 			});
 
 			for (const path of PATHS)
