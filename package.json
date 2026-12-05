@@ -29,7 +29,7 @@
     "lint:ui": "node apps/web/scripts/lint-ui.ts",
     "lint": "bun run lint:ui && biome lint",
     "check": "bun run lint:ui && biome check",
-    "check:push": "bash scripts/check-dependency-overrides.sh && bash scripts/check-build.sh",
+    "check:push": "bash scripts/check-build.sh",
     "dev:api": "bun run --cwd apps/api dev"
   },
   "devDependencies": {

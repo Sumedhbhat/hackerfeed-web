@@ -93,13 +93,21 @@ configurations take precedence. Git runs the hook from the worktree where you
 push, so push from the checkout you want to check.
 
 The hook checks the frozen lockfile, then runs `bun run check:push` and blocks
-the push if a check fails. The command runs the same Build checks and
-dependency override ledger validation as CI. It needs Bun, Node.js 24,
-actionlint, ShellCheck, Terraform (CI uses 1.13.4), Python 3, OpenSSL, jq, and
-Mike Farah's yq v4 on `PATH`. `bun install` downloads the Chromium build the
+the push if a check fails. The command runs the same Build checks as CI. It
+needs Bun, Node.js 24, actionlint, ShellCheck, Terraform (CI uses 1.13.4),
+Python 3 and OpenSSL on `PATH`. `bun install` downloads the Chromium build the
 pinned Playwright drives, if it is missing. To use another Chromium, install
 with `--ignore-scripts` and set `PLAYWRIGHT_CHROMIUM_PATH` to it. On Linux, install the browser's system libraries if
 needed with `bun run --cwd apps/web-e2e playwright install-deps chromium`.
+
+### Dependency overrides
+
+The `overrides` in `package.json` pin transitive dependencies to versions that
+fix security advisories their parents still allow. Dependabot never removes
+them, and nothing in this repository removes them automatically. Removal will
+be one central job across repositories, which isn't built yet. Until then,
+check each override by hand whenever you work on dependencies, and remove it
+once upstream resolves a fixed version without it.
 
 ## Environment
 
