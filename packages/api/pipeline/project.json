@@ -4,6 +4,7 @@
 	"projectType": "library",
 	"sourceRoot": "packages/api/pipeline/src",
 	"tags": ["scope:api", "type:pipeline"],
+	"implicitDependencies": ["api-auth", "api-database", "api-features", "entity-state", "runtime"],
 	"targets": {
 		"typecheck": {},
 		"test": {}

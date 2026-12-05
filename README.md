@@ -14,7 +14,7 @@ It runs as two Cloudflare Workers: the web app (`apps/web`) and its API
 - WorkOS AuthKit for authentication
 - Sentry for browser and Worker observability
 - Biome and Vitest for quality checks
-- Nx and Bun workspaces for project boundaries and dependency-aware checks
+- Nx for project boundaries and dependency-aware checks
 
 ## Getting Started
 
@@ -29,7 +29,7 @@ The dev server listens on port 3000.
 
 ## Workspace
 
-The repository is an Nx workspace of Bun workspace packages. HackerFeed
+The repository has one root `package.json` and separate Nx projects. HackerFeed
 deploys two Workers, `hackerfeed-web` (`apps/web`) and `hackerfeed-api`
 (`apps/api`); the packages give each part a public interface and its own
 checks.
@@ -53,19 +53,21 @@ checks.
 | `infra-ci` | `tools/infra-ci` | The OIDC state wrapper, cancellation and recovery tooling |
 | `workspace` | `tools/workspace` | Tests for the Biome layer rules |
 
-Packages import each other only through their `package.json` `exports`, for
-example `@hackerfeed/ui/atoms/Button`. Inside `apps/web`, `#/*` still maps to
-`apps/web/src/*`. Installs are isolated (`bunfig.toml`), so a package can
-import only the npm and workspace packages its own `package.json` declares (see
-[Project boundaries](#project-boundaries)).
+Projects import each other through the public aliases in `tsconfig.base.json`,
+for example `@hackerfeed/ui/atoms/Button`. The `#/*` alias points to
+`apps/web/src/*`. Add or update external dependencies in the root `package.json`.
+List internal project dependencies in the consuming project's `project.json`
+so Nx can track affected projects. The workspace test checks those declarations
+against source imports and checks the allowed scopes.
 
 Run one project's targets with Nx, for example `bunx nx test api-pipeline` or
 `bunx nx run-many -t typecheck,test -p ui,web`. `bunx nx graph` draws the
 project graph.
 
 To add a shared library, copy a small one such as `packages/error-policy`,
-rename it in `package.json` and `project.json`, and run `bun install`. Nx finds
-its `typecheck` and `test` targets, so CI checks it without workflow changes.
+give it its own name and tags in `project.json`, and list entry points in
+`tsconfig.base.json` if other projects import them. Nx finds its `typecheck` and
+`test` targets, so CI checks it without workflow changes.
 
 ## Scripts
 
@@ -99,7 +101,7 @@ actionlint, ShellCheck, Terraform (CI uses 1.13.4), Python 3, OpenSSL, jq, and
 Mike Farah's yq v4 on `PATH`. `bun install` downloads the Chromium build the
 pinned Playwright drives, if it is missing. To use another Chromium, install
 with `--ignore-scripts` and set `PLAYWRIGHT_CHROMIUM_PATH` to it. On Linux, install the browser's system libraries if
-needed with `bun run --cwd apps/web-e2e playwright install-deps chromium`.
+needed with `bun run playwright install-deps chromium`.
 
 ## Environment
 
@@ -381,12 +383,10 @@ beside them). A project may depend only on ranks below its own, and web
 reaches the API only through the pipeline, for the demo. The rules are in
 ADR 0002; `@nx/conformance` checks them once Nx is on 24.1.
 
-Which package may import which is also the `dependencies` in each
-`package.json`: installs are isolated, so importing an undeclared npm or
-workspace package fails `tsc`. `tsc` also rejects subpaths missing from a
-package's `exports`. Review still has to catch relative imports into another
-project, the root's devDependencies (`nx`, `wrangler`, `vitest`...) resolving
-from any package, a Terraform `module` source without a matching
+TypeScript resolves only the named internal entry points listed in
+`tsconfig.base.json`. External dependencies are installed at the root and are
+available across projects. Review still has to catch relative imports into
+another project, a Terraform `module` source without a matching
 `implicitDependencies` entry, and imports between domain folders inside
 `packages/api/features`. Nx's ESLint boundary rule isn't used:
 typescript-eslint needs the TypeScript JS API, and TypeScript 7 doesn't ship

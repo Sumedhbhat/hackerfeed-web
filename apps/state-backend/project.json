@@ -5,6 +5,10 @@
 	"projectType": "application",
 	"sourceRoot": "apps/state-backend/src",
 	"targets": {
+		"cf-typegen": {
+			"command": "wrangler types",
+			"options": { "cwd": "{projectRoot}" }
+		},
 		"typecheck": {},
 		"test": {
 			"command": "bun test apps/state-backend/tests",

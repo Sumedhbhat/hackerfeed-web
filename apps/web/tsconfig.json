@@ -3,9 +3,6 @@
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["dist"],
   "compilerOptions": {
-    "paths": {
-      "#/*": ["./src/*"]
-    },
     "types": ["vite/client"]
   }
 }

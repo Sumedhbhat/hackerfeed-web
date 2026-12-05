@@ -73,6 +73,10 @@
 					"options": {
 						"patterns": [
 							{
+								"group": ["#/**"],
+								"message": "The #/ alias belongs to apps/web. Share code through a library's public alias."
+							},
+							{
 								"group": ["@base-ui/**"],
 								"message": "Base UI is wrapped by the atoms in @hackerfeed/ui/atoms (Tabs, Menu, Toggle...). Use or extend an atom instead of importing Base UI here."
 							}
@@ -166,7 +170,7 @@
 			}
 		},
 		{
-			"includes": ["**/apps/web/**", "**/apps/api/**", "**/apps/web-e2e/**"],
+			"includes": ["**/apps/web/**"],
 			"linter": {
 				"rules": {
 					"style": {

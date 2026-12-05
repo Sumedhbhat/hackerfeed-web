@@ -1,3 +1,4 @@
+import { relative, resolve } from "node:path";
 import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({
@@ -5,6 +6,7 @@ export default defineConfig({
 	migrations: {
 		prefix: "timestamp",
 	},
-	out: "./migrations",
-	schema: require.resolve("@hackerfeed/entity-state/tables"),
+	// Drizzle Kit expects the output path relative to the invocation directory.
+	out: relative(process.cwd(), resolve(__dirname, "migrations")),
+	schema: resolve(__dirname, "../../entity-state/src/tables.ts"),
 });

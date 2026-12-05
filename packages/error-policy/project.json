@@ -4,6 +4,7 @@
 	"projectType": "library",
 	"sourceRoot": "packages/error-policy/src",
 	"tags": ["scope:web", "type:util"],
+	"implicitDependencies": ["runtime"],
 	"targets": {
 		"typecheck": {},
 		"test": {}
