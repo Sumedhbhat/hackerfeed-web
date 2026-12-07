@@ -11,10 +11,10 @@
 		"./trace-headers": "./src/trace-headers.ts"
 	},
 	"dependencies": {
-		"@sentry/core": "11.8.0",
+		"@sentry/core": "11.16.0",
 		"ky": "^2.1.0"
 	},
 	"devDependencies": {
-		"vitest": "^5.0.4"
+		"vitest": "^5.1.1"
 	}
 }

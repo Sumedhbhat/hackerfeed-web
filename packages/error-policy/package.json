@@ -8,9 +8,9 @@
 	},
 	"dependencies": {
 		"@hackerfeed/runtime": "workspace:*",
-		"@orpc/client": "1.16.2"
+		"@orpc/client": "1.16.5"
 	},
 	"devDependencies": {
-		"vitest": "^5.0.4"
+		"vitest": "^5.1.1"
 	}
 }

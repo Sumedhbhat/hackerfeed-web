@@ -10,11 +10,11 @@
 		"@hackerfeed/api-database": "workspace:*",
 		"@hackerfeed/entity-state": "workspace:*",
 		"@hackerfeed/runtime": "workspace:*",
-		"@orpc/server": "1.16.2",
+		"@orpc/server": "1.16.5",
 		"drizzle-orm": "^0.45.3",
-		"jose": "^6.2.12"
+		"jose": "^6.2.18"
 	},
 	"devDependencies": {
-		"vitest": "^5.0.4"
+		"vitest": "^5.1.1"
 	}
 }
