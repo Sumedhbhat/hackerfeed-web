@@ -16,6 +16,6 @@
 	},
 	"devDependencies": {
 		"drizzle-kit": "^0.31.11",
-		"wrangler": "^4.151.0"
+		"wrangler": "^4.168.0"
 	}
 }
