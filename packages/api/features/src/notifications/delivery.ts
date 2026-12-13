@@ -23,8 +23,14 @@ const INSTANT_WINDOW_MS = 2 * DAY_MS;
  */
 const SETTLE_MS = 2 * MINUTE_MS;
 const RETENTION_MS = 90 * DAY_MS;
+/** Later than this, the job was down and a digest is a catch-up. */
+const CATCH_UP_AFTER_MS = 60 * MINUTE_MS;
 /** Keeps one run inside the free plan's 50 D1 queries and 50 subrequests; the rest wait for the next run. */
 export const DIGESTS_PER_RUN = 15;
+/**
+ * Pushes are a best-effort nudge: browsers past this cap in a run get no push
+ * for that notification (it is still in their inbox) and are not retried.
+ */
 export const PUSHES_PER_RUN = 40;
 
 export type DeliveryOptions = {
@@ -45,7 +51,13 @@ async function deliverDigest(
 ): Promise<boolean> {
 	const dueAt = settings.nextDigestAt;
 	if (!dueAt) return false;
-	const localDate = localDateAt(new Date(dueAt), settings.timeZone);
+	// A catch-up counts as the day it is sent, so that day's own digest
+	// doesn't follow an hour later. A few minutes late, it is still its own day's.
+	const catchUp = now.getTime() - Date.parse(dueAt) > CATCH_UP_AFTER_MS;
+	const localDate = localDateAt(
+		catchUp ? now : new Date(dueAt),
+		settings.timeZone,
+	);
 	const windowEnd = new Date(now.getTime() - SETTLE_MS).toISOString();
 	const papers = settings.digestCursor
 		? await repository.papersStoredBetween(settings.digestCursor, windowEnd)
@@ -84,6 +96,7 @@ async function sendPushes(
 	);
 	const results = await Promise.allSettled(endpoints.map(push));
 	let sent = 0;
+	const gone: string[] = [];
 	for (const [index, result] of results.entries()) {
 		const endpoint = endpoints[index];
 		if (!endpoint) continue;
@@ -92,11 +105,12 @@ async function sendPushes(
 		} else if (result.value === "sent") {
 			sent++;
 		} else if (result.value === "gone") {
-			await repository.forgetPushEndpoint(endpoint);
+			gone.push(endpoint);
 		} else {
 			logger.warn("Web push service refused a notification");
 		}
 	}
+	await repository.forgetPushEndpoints(gone);
 	return sent;
 }
 
@@ -139,10 +153,14 @@ export async function runNotificationDelivery(
 		new Date(now.getTime() - RETENTION_MS).toISOString(),
 	);
 
-	const pushes =
-		push && notified.size > 0
-			? await sendPushes(repository, push, [...notified])
-			: 0;
+	let pushes = 0;
+	if (push && notified.size > 0) {
+		try {
+			pushes = await sendPushes(repository, push, [...notified]);
+		} catch (error) {
+			logger.error("Web push delivery failed", { error });
+		}
+	}
 	return { instant: new Set(instant).size, digests, pushes };
 }
 

@@ -12,7 +12,8 @@ import { dailyPapersEntry } from "../testing/data";
 import { createVapidKeys, pushEndpoint } from "../testing/external-services";
 import { appUserIdOf, ingestEdition } from "../testing/seed";
 import { runNotificationDelivery } from "./delivery";
-import { createNotificationService } from "./service";
+import { createNotificationRepository } from "./repository";
+import { applySettings, createNotificationService } from "./service";
 import { createWebPushSender } from "./web-push";
 
 /** Ingested by the nightly job at 2026-06-21T00:00Z (05:30 in India). */
@@ -267,6 +268,105 @@ describe("daily digests", () => {
 			expect((await scheduleOf(database, reader))?.nextDigestAt).toBe(
 				"2026-06-24T02:30:00.000Z",
 			);
+		},
+	);
+
+	test(
+		"take the place of that day's digest when a catch-up goes out first",
+		INTEGRATION,
+		async ({ database, huggingFace }) => {
+			const reader = await appUserIdOf(database, "user_reader");
+			await settingsAt(database, "2026-06-20T12:00:00Z").updateSettings(
+				reader,
+				INDIA_DIGEST,
+			);
+			await ingestEdition({ database, huggingFace }, EDITION);
+			await ingestEdition({ database, huggingFace }, NEXT_EDITION, [
+				dailyPapersEntry({ arxivId: "2606.00003" }),
+			]);
+
+			// The 21st's digest was missed; the job is back at 06:30 on the 22nd in India.
+			await deliverAt(database, "2026-06-22T01:00:00Z");
+			await deliverAt(database, "2026-06-22T02:30:00Z");
+
+			expect(await inboxOf(database, reader)).toHaveLength(1);
+			expect(await scheduleOf(database, reader)).toMatchObject({
+				lastDigestDate: "2026-06-22",
+				nextDigestAt: "2026-06-23T02:30:00.000Z",
+			});
+		},
+	);
+
+	test(
+		"a few minutes late, past midnight, still count as their own day",
+		INTEGRATION,
+		async ({ database, huggingFace }) => {
+			const reader = await appUserIdOf(database, "user_reader");
+			await settingsAt(database, "2026-06-20T12:00:00Z").updateSettings(
+				reader,
+				{ mode: "digest", digestTime: "23:58", timeZone: "UTC" },
+			);
+			await ingestEdition({ database, huggingFace }, "2026-06-19");
+
+			await deliverAt(database, "2026-06-21T00:02:00Z");
+
+			expect(await inboxOf(database, reader)).toHaveLength(1);
+			expect(await scheduleOf(database, reader)).toMatchObject({
+				lastDigestDate: "2026-06-20",
+				nextDigestAt: "2026-06-21T23:58:00.000Z",
+			});
+		},
+	);
+
+	test(
+		"stay due when the reader saves the same settings again",
+		INTEGRATION,
+		async ({ database, huggingFace }) => {
+			const reader = await appUserIdOf(database, "user_reader");
+			await settingsAt(database, "2026-06-20T12:00:00Z").updateSettings(
+				reader,
+				INDIA_DIGEST,
+			);
+			await ingestEdition({ database, huggingFace }, EDITION);
+
+			const resaved = await settingsAt(
+				database,
+				"2026-06-21T02:31:00Z",
+			).updateSettings(reader, INDIA_DIGEST);
+			await deliverAt(database, "2026-06-21T02:35:00Z");
+
+			expect(resaved.nextDigestAt).toBe("2026-06-21T02:30:00.000Z");
+			expect(await inboxOf(database, reader)).toHaveLength(1);
+		},
+	);
+
+	test(
+		"keep their progress when a settings save read the row before a digest went out",
+		INTEGRATION,
+		async ({ database, huggingFace }) => {
+			const reader = await appUserIdOf(database, "user_reader");
+			await settingsAt(database, "2026-06-20T12:00:00Z").updateSettings(
+				reader,
+				INDIA_DIGEST,
+			);
+			await ingestEdition({ database, huggingFace }, EDITION);
+			const repository = createNotificationRepository(database);
+			const stale = await repository.getSettings(reader);
+
+			await deliverAt(database, "2026-06-21T02:30:00Z");
+			const delivered = await scheduleOf(database, reader);
+			const saved = await repository.saveSettings(
+				applySettings(
+					reader,
+					stale,
+					{ ...INDIA_DIGEST, digestTime: "09:00" },
+					new Date("2026-06-21T02:31:00Z"),
+				),
+				stale,
+			);
+
+			expect(saved).toBe(false);
+			expect(await scheduleOf(database, reader)).toEqual(delivered);
 		},
 	);
 

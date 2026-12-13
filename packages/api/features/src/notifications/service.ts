@@ -16,6 +16,7 @@ import { nextDigestOccurrence } from "./schedule";
 const DAY_MS = 86_400_000;
 const LIST_LIMIT = 30;
 export const MAX_PUSH_SUBSCRIPTIONS_PER_USER = 10;
+const SAVE_ATTEMPTS = 3;
 
 const toSettings = (
 	row: NotificationSettingsRow | null,
@@ -37,6 +38,24 @@ const toNotification = (row: NotificationRow): Notification => ({
 
 const later = (a: string | null | undefined, b: string) => (a && a > b ? a : b);
 
+/** Recomputed only when the schedule changes, so saving the same settings keeps a digest that is due. */
+function nextDigestAt(
+	current: NotificationSettingsRow | null,
+	input: NotificationSettingsInput,
+	now: Date,
+): string | null {
+	if (input.mode !== "digest") return null;
+	const unchanged =
+		current?.mode === "digest" &&
+		current.digestTime === input.digestTime &&
+		current.timeZone === input.timeZone;
+	if (unchanged && current.nextDigestAt) return current.nextDigestAt;
+	return nextDigestOccurrence(now, {
+		...input,
+		lastDigestDate: current?.lastDigestDate ?? null,
+	}).at.toISOString();
+}
+
 /**
  * The settings to store when a reader saves. Turning digests on covers the
  * last day's papers, never older ones, and turning instant notifications on
@@ -49,7 +68,6 @@ export function applySettings(
 	now: Date,
 ): NotificationSettingsRow {
 	const nowIso = now.toISOString();
-	const lastDigestDate = current?.lastDigestDate ?? null;
 	const enteringDigest = input.mode === "digest" && current?.mode !== "digest";
 
 	return {
@@ -57,7 +75,7 @@ export function applySettings(
 		mode: input.mode,
 		digestTime: input.digestTime,
 		timeZone: input.timeZone,
-		lastDigestDate,
+		lastDigestDate: current?.lastDigestDate ?? null,
 		digestCursor: enteringDigest
 			? later(
 					current?.digestCursor,
@@ -68,13 +86,7 @@ export function applySettings(
 			input.mode === "instant" && current?.mode !== "instant"
 				? nowIso
 				: (current?.instantSince ?? null),
-		nextDigestAt:
-			input.mode === "digest"
-				? nextDigestOccurrence(now, {
-						...input,
-						lastDigestDate,
-					}).at.toISOString()
-				: null,
+		nextDigestAt: nextDigestAt(current, input, now),
 		updatedAt: nowIso,
 	};
 }
@@ -90,11 +102,14 @@ export function createNotificationService(
 			return toSettings(await repository.getSettings(appUserId));
 		},
 
+		/** Retries if a digest commits between reading and saving, so its progress is kept. */
 		async updateSettings(appUserId: string, input: NotificationSettingsInput) {
-			const current = await repository.getSettings(appUserId);
-			const row = applySettings(appUserId, current, input, now());
-			await repository.saveSettings(row);
-			return toSettings(row);
+			for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
+				const current = await repository.getSettings(appUserId);
+				const row = applySettings(appUserId, current, input, now());
+				if (await repository.saveSettings(row, current)) return toSettings(row);
+			}
+			throw new Error("Notification settings kept changing while saving");
 		},
 
 		async list(appUserId: string): Promise<NotificationList> {

@@ -57,16 +57,39 @@ export function createNotificationRepository(database: DatabaseContext) {
 			return row ?? null;
 		},
 
-		async saveSettings(row: NotificationSettingsRow) {
-			const { appUserId: _, ...changes } = row;
-			await database
-				.insert(notificationSettings)
-				.values(row)
-				.onConflictDoUpdate({
-					target: notificationSettings.appUserId,
-					set: changes,
-				})
-				.run();
+		/**
+		 * Writes the reader's change only if the row is still `expected` (or
+		 * still missing), so a digest that committed after `expected` was read
+		 * keeps its progress. Returns false when the caller should re-read and retry.
+		 */
+		async saveSettings(
+			row: NotificationSettingsRow,
+			expected: NotificationSettingsRow | null,
+		): Promise<boolean> {
+			if (!expected) {
+				const inserted = await database
+					.insert(notificationSettings)
+					.values(row)
+					.onConflictDoNothing()
+					.returning({ appUserId: notificationSettings.appUserId })
+					.all();
+				return inserted.length > 0;
+			}
+			const { appUserId, ...changes } = row;
+			const updated = await database
+				.update(notificationSettings)
+				.set(changes)
+				.where(
+					and(
+						eq(notificationSettings.appUserId, appUserId),
+						sql`${notificationSettings.nextDigestAt} IS ${expected.nextDigestAt}`,
+						sql`${notificationSettings.lastDigestDate} IS ${expected.lastDigestDate}`,
+						sql`${notificationSettings.digestCursor} IS ${expected.digestCursor}`,
+					),
+				)
+				.returning({ appUserId: notificationSettings.appUserId })
+				.all();
+			return updated.length > 0;
 		},
 
 		listNotifications(appUserId: string, limit: number) {
@@ -280,11 +303,12 @@ export function createNotificationRepository(database: DatabaseContext) {
 			return endpoints;
 		},
 
-		async forgetPushEndpoint(endpoint: string) {
-			await database
-				.delete(pushSubscriptions)
-				.where(eq(pushSubscriptions.endpoint, endpoint))
-				.run();
+		async forgetPushEndpoints(endpoints: string[]) {
+			for (const batch of chunks(endpoints, IDS_PER_QUERY))
+				await database
+					.delete(pushSubscriptions)
+					.where(inArray(pushSubscriptions.endpoint, batch))
+					.run();
 		},
 
 		async deleteNotificationsBefore(cutoff: string) {
