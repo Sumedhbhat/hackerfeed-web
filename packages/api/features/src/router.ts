@@ -7,6 +7,7 @@ import {
 } from "./appearance/controller";
 import { favoritesController } from "./favorites/controller";
 import { featureFlagsController } from "./feature-flags/controller";
+import { notificationsController } from "./notifications/controller";
 import { paperFavoritesController } from "./paper-favorites/controller";
 import { papersController } from "./papers/controller";
 import { viewsController } from "./view-activity/controller";
@@ -21,6 +22,7 @@ export const router = authed.router({
 	paperFavorites: paperFavoritesController,
 	views: viewsController,
 	featureFlags: featureFlagsController,
+	notifications: notificationsController,
 });
 
 export type Router = typeof router;

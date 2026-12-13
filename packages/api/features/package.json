@@ -6,6 +6,7 @@
 		"./errors": "./src/errors.ts",
 		"./feature-flags": "./src/feature-flags/service.ts",
 		"./ingestion": "./src/papers/ingestion.ts",
+		"./notifications": "./src/notifications/delivery.ts",
 		"./router": "./src/router.ts",
 		"./testing": "./src/testing/index.ts"
 	},
