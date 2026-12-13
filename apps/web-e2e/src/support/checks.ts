@@ -5,7 +5,9 @@ import { roles } from "./roles";
 export async function open(page: Page, path: string) {
 	await page.goto(path);
 	await page.waitForLoadState("networkidle");
-	await expect(roles(page).main()).toBeVisible();
+	const ui = roles(page);
+	await expect(ui.main()).toBeVisible();
+	await expect(ui.status({ name: /^Loading/ })).toHaveCount(0);
 }
 
 export async function axeViolations(page: Page) {
@@ -232,15 +234,4 @@ export function cardSectionGaps(card: Locator) {
 		);
 		return gaps;
 	});
-}
-
-/** Holds the story route's loader, which waits on Promise.allSettled for comments, so its loading state stays up. */
-export function holdStoryLoads(page: Page, ms = 5000) {
-	return page.evaluate((delay) => {
-		const settle = Promise.allSettled.bind(Promise);
-		Promise.allSettled = ((values: Iterable<unknown>) =>
-			new Promise((resolve) =>
-				setTimeout(() => resolve(settle(values)), delay),
-			)) as typeof Promise.allSettled;
-	}, ms);
 }

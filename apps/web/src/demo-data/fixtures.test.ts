@@ -148,12 +148,13 @@ describe("demo Hacker News items", () => {
 			await import("#/lib/hacker-news/queries");
 
 		expect(await fetchFeedStoryIds(HackerNewsFeedKey.Top)).toEqual(feeds.top);
-		for (const item of items) {
-			const fetched =
-				item.type === "story"
-					? await fetchStory(item.id)
-					: await fetchComment(item.id);
-			expect(fetched?.id, `item ${item.id}`).toBe(item.id);
+		const fetched = await Promise.all(
+			items.map((item) =>
+				item.type === "story" ? fetchStory(item.id) : fetchComment(item.id),
+			),
+		);
+		for (const [index, item] of items.entries()) {
+			expect(fetched[index]?.id, `item ${item.id}`).toBe(item.id);
 		}
 		vi.unstubAllEnvs();
 	});

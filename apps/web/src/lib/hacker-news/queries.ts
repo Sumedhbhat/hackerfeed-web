@@ -44,7 +44,7 @@ async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 	// Production builds drop this branch and the fixtures entirely.
 	if (import.meta.env.VITE_DEMO_DATA === "true") {
 		const { fetchDemoHackerNewsJson } = await import("./demo-api");
-		return fetchDemoHackerNewsJson(path) as T;
+		return (await fetchDemoHackerNewsJson(path)) as T;
 	}
 
 	const url = `${HACKER_NEWS_API_BASE_URL}${path}`;

@@ -1,5 +1,10 @@
-import { holdStoryLoads, open } from "./support/checks";
-import { articleStory, discussionStory, newestStory } from "./support/data";
+import { open } from "./support/checks";
+import {
+	articleStory,
+	bestStories,
+	discussionStory,
+	newestStory,
+} from "./support/data";
 import { expect, test } from "./support/fixtures";
 
 test("the feed has no site footer", async ({ page, ui }) => {
@@ -85,10 +90,13 @@ test("Back while a story is still loading keeps the feed's tab, stories, scroll 
 	await ui.button({ name: /^Load \d+ more/ }).click();
 	await expect(stories).not.toHaveCount(firstBatch);
 	const loaded = await stories.count();
+	// A story with comments still to fetch, so it opens with the skeleton.
+	const withComments = bestStories.findIndex(
+		(story, index) => index >= firstBatch && story.kids?.length,
+	);
 	const comments = ui
-		.within(stories.nth(firstBatch))
+		.within(stories.nth(withComments))
 		.link({ name: /^\d+ comments?: / });
-	await holdStoryLoads(page);
 	await comments.scrollIntoViewIfNeeded();
 	await comments.focus();
 	const scrolled = await page.evaluate(() => window.scrollY);

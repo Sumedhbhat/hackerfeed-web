@@ -35,6 +35,10 @@ export const discussionStory = [...items.values()].find(
 		(!item.url || /^(Ask|Show) HN:/.test(item.title ?? "")),
 );
 
+export const bestStories = hackerNews.feeds.best.map(
+	(id) => items.get(id) as Item,
+);
+
 export const showHnStories = topStories.filter((story) =>
 	/^Show HN:/.test(story.title ?? ""),
 );
