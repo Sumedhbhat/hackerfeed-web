@@ -18,7 +18,7 @@ test("a click anywhere on an article's card opens the article in a new tab", asy
 	ui,
 }) => {
 	await open(page, "/");
-	const card = ui.listitem().filter({ hasText: articleStory.title });
+	const card = ui.listitem().filter({ hasText: articleStory.title ?? "" });
 	const popup = context.waitForEvent("page");
 	await card.click({ position: { x: 8, y: 8 } });
 	expect((await popup).url()).toBe(articleStory.url);

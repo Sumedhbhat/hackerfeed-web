@@ -4,7 +4,7 @@ import type { HnThread } from "./hn-stories";
 
 export type Story = typeof stories.$inferSelect;
 
-/** The stored copy of a Hacker News story, as the app saves it on favorite. */
+/** The stored copy of a Hacker News story, as the API saves it on favorite (`toStoryValues`). */
 export const createFrom = (
 	{ story }: HnThread,
 	fields: Partial<Story> = {},
@@ -12,13 +12,13 @@ export const createFrom = (
 	id: `demo-story-${story.id}`,
 	hnStoryId: story.id,
 	title: story.title,
-	url: story.url ?? null,
-	text: story.text ?? null,
+	url: story.url,
+	text: story.text,
 	score: story.score,
-	hnPostedAt: new Date(story.time * 1000).toISOString(),
+	hnPostedAt: story.time ? new Date(story.time * 1000).toISOString() : null,
 	authorUsername: story.by,
 	commentCount: story.descendants,
-	commentIds: JSON.stringify(story.kids ?? []),
+	commentIds: JSON.stringify(story.kids),
 	...fields,
 });
 

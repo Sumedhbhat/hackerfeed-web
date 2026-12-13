@@ -3,7 +3,7 @@ import { getTableColumns, getTableName, is } from "drizzle-orm";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { describe, expect, it, vi } from "vitest";
 import { type FixtureRow, fixtureTables } from "./entities";
-import { type DemoItem, feeds, items } from "./hacker-news";
+import { feeds, items } from "./hacker-news";
 
 const tables: SQLiteTable[] = Object.values(schema).filter((value) =>
 	is(value, SQLiteTable),
@@ -110,7 +110,7 @@ describe("demo database rows", () => {
 
 describe("demo Hacker News items", () => {
 	const byId = new Map(items.map((item) => [item.id, item]));
-	const countDescendants = (item: DemoItem): number =>
+	const countDescendants = (item: (typeof items)[number]): number =>
 		(item.kids ?? []).reduce((total, kid) => {
 			const child = byId.get(kid);
 			return child ? total + 1 + countDescendants(child) : total;

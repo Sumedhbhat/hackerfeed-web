@@ -1,43 +1,40 @@
+import type {
+	HackerNewsCommentRecord,
+	HackerNewsStoryRecord,
+} from "@hackerfeed/entity-state/hacker-news";
 import { nextHnItemId, unixAt } from "../defaults";
 import * as comments from "./hn-comments";
 
-export type HnStory = {
-	id: number;
-	type: "story";
-	by: string;
-	time: number;
-	score: number;
-	title: string;
-	descendants: number;
-	kids?: number[];
-	url?: string;
-	text?: string;
+export type HnThread = {
+	story: HackerNewsStoryRecord;
+	comments: HackerNewsCommentRecord[];
 };
 
-export type HnThread = { story: HnStory; comments: comments.HnComment[] };
-
 type Kind = "story" | "showHn" | "askHn";
+type StoryTemplate = Omit<HackerNewsStoryRecord, "id" | "descendants" | "kids">;
 
-const story: Omit<HnStory, "id" | "descendants"> = {
+const link: StoryTemplate = {
 	type: "story",
 	by: "demo-author",
 	time: unixAt("08:00:00"),
 	score: 100,
 	title: "A story worth reading",
 	url: "https://example.com/story",
+	text: null,
 };
-const { url: _, ...discussion } = story;
 
-export const demoStories: Record<Kind, Omit<HnStory, "id" | "descendants">> = {
-	story,
+export const demoStories: Record<Kind, StoryTemplate> = {
+	story: link,
 	showHn: {
-		...discussion,
+		...link,
 		title: "Show HN: A thing I made",
+		url: null,
 		text: "I built this over a few weekends.",
 	},
 	askHn: {
-		...discussion,
+		...link,
 		title: "Ask HN: How do you do this?",
+		url: null,
 		text: "I'd like to hear what has worked for you.",
 	},
 };
@@ -49,7 +46,7 @@ const TITLE_PREFIX: Record<Kind, string> = {
 };
 
 export type StoryFields = Partial<
-	Pick<HnStory, "by" | "time" | "score" | "url" | "text">
+	Pick<HackerNewsStoryRecord, "by" | "time" | "score" | "url" | "text">
 > & {
 	kind?: Kind;
 	title?: string;
@@ -66,13 +63,13 @@ export function createFrom({
 	const threads = commentFields.map((fields) =>
 		comments.createFrom(id, fields),
 	);
-	const story: HnStory = {
+	const story: HackerNewsStoryRecord = {
 		...demoStories[kind],
 		...fields,
 		...(title && { title: `${TITLE_PREFIX[kind]}${title}` }),
 		id,
 		descendants: threads.flat().length,
-		...(threads.length > 0 && { kids: threads.map(([comment]) => comment.id) }),
+		kids: threads.map(([comment]) => comment.id),
 	};
 	return { story, comments: threads.flat() };
 }
