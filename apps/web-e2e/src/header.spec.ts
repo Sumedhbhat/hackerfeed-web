@@ -13,21 +13,20 @@ async function middle(locator: Locator) {
 for (const width of WIDTHS) {
 	test(`at ${width}px the header's buttons stay on the logo's row and the links on one row`, async ({
 		page,
+		ui,
 	}, testInfo) => {
 		test.skip(testInfo.project.name !== "phone", "Sets its own widths");
 		await page.setViewportSize({ width, height: 844 });
 		await open(page, "/");
-		const header = page.getByRole("banner");
-		const links = header
-			.getByRole("navigation", { name: "Main" })
-			.getByRole("link");
+		const header = ui.within(ui.banner());
+		const links = ui.within(header.navigation({ name: "Main" })).link();
 		await expect(links.filter({ hasText: /^Saved\s*\d+$/ })).toBeVisible();
 
-		const logo = await middle(header.getByRole("link", { name: "HackerFeed" }));
+		const logo = await middle(header.link({ name: "HackerFeed" }));
 		for (const control of [
-			header.getByRole("link", { name: /^Notifications/ }),
-			header.getByRole("button", { name: /^Theme:/ }),
-			header.getByRole("button", { name: /user menu$/ }),
+			header.link({ name: /^Notifications/ }),
+			header.button({ name: /^Theme:/ }),
+			header.button({ name: /user menu$/ }),
 		])
 			expect(Math.abs((await middle(control)) - logo)).toBeLessThanOrEqual(2);
 
