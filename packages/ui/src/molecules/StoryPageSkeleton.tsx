@@ -5,7 +5,11 @@ import { CommentSkeleton } from "./CommentSkeleton";
 export function StoryPageSkeleton() {
 	return (
 		<PageContainer>
-			<output aria-label="Loading story" aria-busy="true" className="block">
+			<output
+				aria-label="Loading story"
+				aria-busy="true"
+				className="block max-w-[72ch]"
+			>
 				<SkeletonGroup>
 					<div className="flex flex-col gap-4">
 						<Skeleton width="4rem" height="md" opacity={0.5} />
