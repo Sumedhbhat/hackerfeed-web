@@ -20,7 +20,7 @@ import {
 import { IconHeading } from "@hackerfeed/ui/molecules/IconHeading";
 import { InlineNotice } from "@hackerfeed/ui/molecules/InlineNotice";
 import { Bell, BellRing } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	useNotificationSettings,
 	usePushNotifications,
@@ -44,8 +44,19 @@ const MODE_HELP: Record<NotificationMode, string> = {
 const TIME_SAVE_DELAY_MS = 600;
 
 function DevicePush() {
-	const { state, busy, setEnabled } = usePushNotifications();
+	const { state, busy, setEnabled, recheck } = usePushNotifications();
 	if (state === "unsupported" || state === "checking") return null;
+	if (state === "error")
+		return (
+			<InlineNotice
+				message="Couldn't check notifications on this device."
+				action={
+					<Button variant="secondary" onClick={recheck}>
+						Try again
+					</Button>
+				}
+			/>
+		);
 	if (state === "blocked")
 		return (
 			<Text tone="soft" size="xs" relaxed>
@@ -85,16 +96,28 @@ export function NotificationSettings() {
 		});
 	}
 
+	// Saves follow the reader's edits only. A failed save puts the saved time
+	// back in the field, so a rollback can't start another save.
+	const latest = useRef({ settings, timeZone, save });
+	latest.current = { settings, timeZone, save };
 	useEffect(() => {
-		if (!settings || draftTime === null || draftTime === settings.digestTime)
-			return;
+		const { settings: saved } = latest.current;
+		if (!saved || draftTime === null || draftTime === saved.digestTime) return;
 		if (!digestTimeSchema.safeParse(draftTime).success) return;
-		const timer = setTimeout(
-			() => save({ mode: settings.mode, digestTime: draftTime, timeZone }),
-			TIME_SAVE_DELAY_MS,
-		);
+		const timer = setTimeout(() => {
+			const {
+				settings: current,
+				timeZone: zone,
+				save: commit,
+			} = latest.current;
+			if (!current) return;
+			commit(
+				{ mode: current.mode, digestTime: draftTime, timeZone: zone },
+				{ onError: () => setDraftTime(null) },
+			);
+		}, TIME_SAVE_DELAY_MS);
 		return () => clearTimeout(timer);
-	}, [draftTime, settings, timeZone, save]);
+	}, [draftTime]);
 
 	const mode = settings?.mode ?? "off";
 	const zoneMismatch =

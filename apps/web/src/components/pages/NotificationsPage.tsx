@@ -10,7 +10,7 @@ import { EmptyState } from "@hackerfeed/ui/molecules/EmptyState";
 import { NotificationRow } from "@hackerfeed/ui/molecules/NotificationRow";
 import { PageHeader } from "@hackerfeed/ui/molecules/PageHeader";
 import { CalendarClock, FileText, Settings } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNotificationInbox } from "#/hooks/useNotifications";
 import { formatEditionDate } from "#/lib/dates/edition";
 import { deviceTimeZone, formatInZone } from "#/lib/notifications/time";
@@ -66,8 +66,12 @@ export function NotificationsPage() {
 	const newest = data?.items[0]?.createdAt;
 	const hasUnread = (data?.unreadCount ?? 0) > 0;
 
+	// Once per newest notification: a failed write waits for a newer one or the next visit.
+	const markedThrough = useRef<string | null>(null);
 	useEffect(() => {
-		if (newest && hasUnread) markRead(newest);
+		if (!newest || !hasUnread || markedThrough.current === newest) return;
+		markedThrough.current = newest;
+		markRead(newest);
 	}, [newest, hasUnread, markRead]);
 
 	return (

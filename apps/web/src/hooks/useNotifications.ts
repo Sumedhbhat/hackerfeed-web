@@ -109,19 +109,21 @@ export function useNotificationSettings() {
 	};
 }
 
-/** Push notifications on this browser. */
+const checkPush = () => readPushState().catch(() => "error" as const);
+
+/** Push notifications on this browser. `error` means its state couldn't be read; `recheck` tries again. */
 export function usePushNotifications() {
 	const { user } = useAuthSession();
-	const [state, setState] = useState<PushState | "checking">("checking");
+	const [state, setState] = useState<PushState | "checking" | "error">(
+		"checking",
+	);
 
 	useEffect(() => {
 		if (!user) return;
 		let current = true;
-		readPushState()
-			.catch(() => "off" as const)
-			.then((next) => {
-				if (current) setState(next);
-			});
+		checkPush().then((next) => {
+			if (current) setState(next);
+		});
 		return () => {
 			current = false;
 		};
@@ -132,5 +134,13 @@ export function usePushNotifications() {
 		onSuccess: setState,
 	});
 
-	return { state, busy: change.isPending, setEnabled: change.mutate };
+	return {
+		state,
+		busy: change.isPending,
+		setEnabled: change.mutate,
+		recheck: () => {
+			setState("checking");
+			void checkPush().then(setState);
+		},
+	};
 }

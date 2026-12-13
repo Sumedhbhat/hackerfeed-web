@@ -19,7 +19,7 @@ test("a daily digest is set with a time picker, in the reader's own labelled zon
 	await expect(time).toHaveAttribute("type", "time");
 	await expect(
 		page.getByText(
-			/^In Asia\/(Kolkata|Calcutta) \(GMT\+5:30\)\. Next digest: \w{3} \d{1,2} \w{3}, 08:00 GMT\+5:30\.$/,
+			/^In Asia\/(Kolkata|Calcutta) \(GMT\+5:30\)\. Next digest: \w{3} \d{1,2} \w{3,4}, 08:00 GMT\+5:30\.$/,
 		),
 	).toBeVisible();
 

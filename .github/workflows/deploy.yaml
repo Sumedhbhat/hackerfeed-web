@@ -239,6 +239,21 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --config apps/api/wrangler.production.json --secrets-file ${{ runner.temp }}/api-secrets.json --var SENTRY_RELEASE:${{ github.sha }}
 
+      # The secrets file only adds or replaces keys, so unsetting the repository
+      # secrets needs this to turn push off on the Worker too.
+      - name: Remove push keys that are no longer set
+        run: |
+          if [ -n "$VAPID_PRIVATE_KEY" ]; then exit 0; fi
+          config=apps/api/wrangler.production.json
+          present=$(bunx wrangler secret list --config "$config" --format json)
+          for name in VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY; do
+            if jq -e --arg name "$name" 'any(.[]; .name == $name)' <<<"$present" >/dev/null; then
+              bunx wrangler secret delete "$name" --config "$config"
+            fi
+          done
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+
       - name: Deploy web Worker
         uses: cloudflare/wrangler-action@v4
         with:

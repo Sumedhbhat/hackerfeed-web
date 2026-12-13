@@ -1,3 +1,4 @@
+import { logger } from "@hackerfeed/runtime/logger";
 import { env } from "#/env";
 import { getApiClient } from "#/lib/rpc/client";
 
@@ -47,10 +48,35 @@ export async function readPushState(): Promise<PushState> {
 	const subscription = await existingSubscription();
 	if (!subscription || Notification.permission !== "granted") return "off";
 	if (!sameKey(subscription, key)) return enablePush();
-	await getApiClient().notifications.subscribePush({
-		endpoint: subscription.endpoint,
-	});
+	try {
+		await getApiClient().notifications.subscribePush({
+			endpoint: subscription.endpoint,
+		});
+	} catch (error) {
+		// The browser is still subscribed; the next visit registers it again.
+		logger.warn("Push re-registration failed", { error });
+	}
 	return "on";
+}
+
+const ACTIVATION_TIMEOUT_MS = 10_000;
+
+/** The active service worker, registering it again if that failed at startup. Gives up after 10 s. */
+async function activeRegistration(): Promise<ServiceWorkerRegistration> {
+	if (!(await navigator.serviceWorker.getRegistration()))
+		await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(
+			() => reject(new Error("The service worker did not start")),
+			ACTIVATION_TIMEOUT_MS,
+		);
+	});
+	try {
+		return await Promise.race([navigator.serviceWorker.ready, timeout]);
+	} finally {
+		clearTimeout(timer);
+	}
 }
 
 export async function enablePush(): Promise<PushState> {
@@ -58,7 +84,7 @@ export async function enablePush(): Promise<PushState> {
 	if (!key) return "unsupported";
 	if ((await Notification.requestPermission()) !== "granted") return "blocked";
 
-	const registration = await navigator.serviceWorker.ready;
+	const registration = await activeRegistration();
 	let subscription = await registration.pushManager.getSubscription();
 	if (subscription && !sameKey(subscription, key)) {
 		await subscription.unsubscribe();
