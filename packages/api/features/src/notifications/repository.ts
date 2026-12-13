@@ -20,9 +20,15 @@ import {
 	type SQL,
 	sql,
 } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 export type NotificationSettingsRow = typeof notificationSettings.$inferSelect;
 export type NotificationRow = typeof notifications.$inferSelect;
+
+/** A random v4 UUID, the same format `uuidPrimaryKey` gives rows inserted from code. */
+const UUID_V4 = sql.raw(
+	`lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`,
+);
 
 /** D1 binds at most 100 parameters per statement. */
 const IDS_PER_QUERY = 90;
@@ -182,7 +188,7 @@ export function createNotificationRepository(database: DatabaseContext) {
 		 */
 		async fanOutNewPapers(now: string, since: string): Promise<string[]> {
 			const rows = await insertNotifications(sql`
-				SELECT lower(hex(randomblob(16))), s."appUserId", 'new_papers', 'new_papers:' || r."editionDate", r."editionDate", r."upsertedDailyEntryCount", ${now}, NULL
+				SELECT ${UUID_V4}, s."appUserId", 'new_papers', 'new_papers:' || r."editionDate", r."editionDate", r."upsertedDailyEntryCount", ${now}, NULL
 				FROM "notification_settings" s
 				JOIN "hf_ingestion_runs" r
 					ON r."status" = 'success'
@@ -213,34 +219,50 @@ export function createNotificationRepository(database: DatabaseContext) {
 				.all();
 		},
 
-		/** Papers first stored in (after, through]. */
-		async papersStoredBetween(after: string, through: string) {
-			const [row] = await database
-				.select({
-					total: count(),
-					latestEdition: max(hfDailyPaperEntries.editionDate),
-				})
-				.from(hfDailyPaperEntries)
-				.where(
-					and(
-						gt(hfDailyPaperEntries.createdAt, after),
-						lte(hfDailyPaperEntries.createdAt, through),
-					),
-				)
-				.all();
-			return {
-				total: row?.total ?? 0,
-				latestEdition: row?.latestEdition ?? null,
-			};
+		/**
+		 * For each reader, the papers first stored after their cursor and up to
+		 * `through`: one grouped query, not one per reader.
+		 */
+		async digestContents(appUserIds: string[], through: string) {
+			const contents = new Map<
+				string,
+				{ total: number; latestEdition: string | null }
+			>();
+			for (const ids of chunks(appUserIds, IDS_PER_QUERY)) {
+				const rows = await database
+					.select({
+						appUserId: notificationSettings.appUserId,
+						total: count(hfDailyPaperEntries.id),
+						latestEdition: max(hfDailyPaperEntries.editionDate),
+					})
+					.from(notificationSettings)
+					.leftJoin(
+						hfDailyPaperEntries,
+						and(
+							gt(
+								hfDailyPaperEntries.createdAt,
+								notificationSettings.digestCursor,
+							),
+							lte(hfDailyPaperEntries.createdAt, through),
+						),
+					)
+					.where(inArray(notificationSettings.appUserId, ids))
+					.groupBy(notificationSettings.appUserId)
+					.all();
+				for (const { appUserId, total, latestEdition } of rows)
+					contents.set(appUserId, { total, latestEdition });
+			}
+			return contents;
 		},
 
 		/**
-		 * Sends one digest and schedules the next, atomically and only if the
-		 * reader's schedule is still the one that was due: a concurrent run, or
-		 * a settings change since, makes this a no-op. Returns whether a
-		 * notification was created.
+		 * The statements that finish one reader's digest, for `completeDigests`.
+		 * They only apply while the reader's schedule is still the one that was
+		 * due, so a concurrent run or a settings change since makes them no-ops.
+		 * The cursor and last digest day move on only if this run's notification
+		 * was inserted: a dedupe-key clash leaves the papers for the next digest.
 		 */
-		async completeDigest({
+		digestStatements({
 			appUserId,
 			dueAt,
 			nextDigestAt,
@@ -250,44 +272,77 @@ export function createNotificationRepository(database: DatabaseContext) {
 			dueAt: string;
 			nextDigestAt: string;
 			digest: {
+				id: string;
+				dedupeKey: string;
 				localDate: string;
 				editionDate: string;
 				paperCount: number;
 				windowEnd: string;
 				createdAt: string;
 			} | null;
-		}): Promise<boolean> {
+		}) {
 			const stillDue = and(
 				eq(notificationSettings.appUserId, appUserId),
 				eq(notificationSettings.mode, "digest"),
 				eq(notificationSettings.nextDigestAt, dueAt),
 			);
-			const reschedule = database
-				.update(notificationSettings)
-				.set(
-					digest
-						? {
-								nextDigestAt,
-								lastDigestDate: digest.localDate,
-								digestCursor: digest.windowEnd,
-							}
-						: { nextDigestAt },
-				)
-				.where(stillDue);
-			if (!digest) {
-				await reschedule.run();
-				return false;
-			}
+			if (!digest)
+				return [
+					database
+						.update(notificationSettings)
+						.set({ nextDigestAt })
+						.where(stillDue),
+				];
 
-			const [inserted] = await database.batch([
+			const inserted = sql`EXISTS (SELECT 1 FROM "notifications" WHERE "id" = ${digest.id})`;
+			return [
 				insertNotifications(sql`
-					SELECT ${crypto.randomUUID()}, "appUserId", 'daily_digest', ${`daily_digest:${digest.localDate}`}, ${digest.editionDate}, ${digest.paperCount}, ${digest.createdAt}, NULL
+					SELECT ${digest.id}, "appUserId", 'daily_digest', ${digest.dedupeKey}, ${digest.editionDate}, ${digest.paperCount}, ${digest.createdAt}, NULL
 					FROM "notification_settings"
 					WHERE "appUserId" = ${appUserId} AND "mode" = 'digest' AND "nextDigestAt" = ${dueAt}
-				`).returning({ id: notifications.id }),
-				reschedule,
-			]);
-			return inserted.length > 0;
+				`),
+				database
+					.update(notificationSettings)
+					.set({
+						nextDigestAt,
+						lastDigestDate: sql`CASE WHEN ${inserted} THEN ${digest.localDate} ELSE "lastDigestDate" END`,
+						digestCursor: sql`CASE WHEN ${inserted} THEN ${digest.windowEnd} ELSE "digestCursor" END`,
+					})
+					.where(stillDue),
+			];
+		},
+
+		/** Puts a due digest off until `until`, if the schedule is still the one that was due. */
+		postponeDigest(appUserId: string, dueAt: string, until: string) {
+			return database
+				.update(notificationSettings)
+				.set({ nextDigestAt: until })
+				.where(
+					and(
+						eq(notificationSettings.appUserId, appUserId),
+						eq(notificationSettings.nextDigestAt, dueAt),
+					),
+				);
+		},
+
+		/** Runs every reader's digest statements in one D1 batch (one transaction). */
+		async completeDigests(statements: BatchItem<"sqlite">[]) {
+			const [first, ...rest] = statements;
+			if (first) await database.batch([first, ...rest]);
+		},
+
+		/** Which of these notification ids exist, after `completeDigests`. */
+		async existingNotificationIds(ids: string[]): Promise<Set<string>> {
+			const found = new Set<string>();
+			for (const batch of chunks(ids, IDS_PER_QUERY)) {
+				const rows = await database
+					.select({ id: notifications.id })
+					.from(notifications)
+					.where(inArray(notifications.id, batch))
+					.all();
+				for (const row of rows) found.add(row.id);
+			}
+			return found;
 		},
 
 		async pushEndpointsFor(appUserIds: string[]): Promise<string[]> {

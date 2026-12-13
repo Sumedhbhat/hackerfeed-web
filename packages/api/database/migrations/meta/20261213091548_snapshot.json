@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2b04333c-7c0f-4c02-a91f-21691cf39b22",
+  "id": "92389f7a-2efd-4bdf-90ed-a2a2685dbbcf",
   "prevId": "ec9e7a75-1c04-4d35-b0c9-e98d812acb6c",
   "tables": {
     "activity_events": {
@@ -608,7 +608,7 @@
         },
         "notification_settings_digest_time_check": {
           "name": "notification_settings_digest_time_check",
-          "value": "\"notification_settings\".\"digestTime\" glob '[0-2][0-9]:[0-5][0-9]'"
+          "value": "(\"notification_settings\".\"digestTime\" glob '[01][0-9]:[0-5][0-9]' or \"notification_settings\".\"digestTime\" glob '2[0-3]:[0-5][0-9]')"
         }
       }
     },

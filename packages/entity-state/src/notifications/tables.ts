@@ -45,7 +45,7 @@ export const notificationSettings = sqliteTable(
 		),
 		check(
 			"notification_settings_digest_time_check",
-			sql`${table.digestTime} glob '[0-2][0-9]:[0-5][0-9]'`,
+			sql`(${table.digestTime} glob '[01][0-9]:[0-5][0-9]' or ${table.digestTime} glob '2[0-3]:[0-5][0-9]')`,
 		),
 	],
 );

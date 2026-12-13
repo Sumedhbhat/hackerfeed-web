@@ -1,5 +1,6 @@
 import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import { logger } from "@hackerfeed/runtime/logger";
+import type { BatchItem } from "drizzle-orm/batch";
 import {
 	createNotificationRepository,
 	type NotificationRepository,
@@ -25,8 +26,13 @@ const SETTLE_MS = 2 * MINUTE_MS;
 const RETENTION_MS = 90 * DAY_MS;
 /** Later than this, the job was down and a digest is a catch-up. */
 const CATCH_UP_AFTER_MS = 60 * MINUTE_MS;
-/** Keeps one run inside the free plan's 50 D1 queries and 50 subrequests; the rest wait for the next run. */
-export const DIGESTS_PER_RUN = 15;
+/**
+ * Due digests handled per run; the rest wait for the next run, oldest first.
+ * A run takes a constant number of D1 calls however many it handles.
+ */
+export const DIGESTS_PER_RUN = 100;
+/** How long a digest that couldn't be scheduled waits before it is tried again. */
+const RETRY_AFTER_MS = 60 * MINUTE_MS;
 /**
  * Pushes are a best-effort nudge: browsers past this cap in a run get no push
  * for that notification (it is still in their inbox) and are not retried.
@@ -36,6 +42,7 @@ export const PUSHES_PER_RUN = 40;
 export type DeliveryOptions = {
 	now?: Date;
 	push?: PushSender;
+	digestsPerRun?: number;
 };
 
 export type DeliveryResult = {
@@ -44,13 +51,16 @@ export type DeliveryResult = {
 	pushes: number;
 };
 
-async function deliverDigest(
+type DueDigest = NotificationSettingsRow & { nextDigestAt: string };
+
+/** The digest's notification id, if one is sent, and the statements that record it. */
+function planDigest(
 	repository: NotificationRepository,
-	settings: NotificationSettingsRow,
+	settings: DueDigest,
+	papers: { total: number; latestEdition: string | null } | undefined,
 	now: Date,
-): Promise<boolean> {
+) {
 	const dueAt = settings.nextDigestAt;
-	if (!dueAt) return false;
 	// A catch-up counts as the day it is sent, so that day's own digest
 	// doesn't follow an hour later. A few minutes late, it is still its own day's.
 	const catchUp = now.getTime() - Date.parse(dueAt) > CATCH_UP_AFTER_MS;
@@ -58,31 +68,87 @@ async function deliverDigest(
 		catchUp ? now : new Date(dueAt),
 		settings.timeZone,
 	);
-	const windowEnd = new Date(now.getTime() - SETTLE_MS).toISOString();
-	const papers = settings.digestCursor
-		? await repository.papersStoredBetween(settings.digestCursor, windowEnd)
-		: { total: 0, latestEdition: null };
+	const sending = Boolean(papers && papers.total > 0 && papers.latestEdition);
 	const next = nextDigestOccurrence(now, {
 		digestTime: settings.digestTime,
 		timeZone: settings.timeZone,
-		lastDigestDate: papers.total > 0 ? localDate : settings.lastDigestDate,
+		lastDigestDate: sending ? localDate : settings.lastDigestDate,
 	});
-
-	return repository.completeDigest({
+	const id = sending ? crypto.randomUUID() : null;
+	const statements = repository.digestStatements({
 		appUserId: settings.appUserId,
 		dueAt,
 		nextDigestAt: next.at.toISOString(),
 		digest:
-			papers.total > 0 && papers.latestEdition
+			id && papers?.latestEdition
 				? {
+						id,
+						dedupeKey: `daily_digest:${settings.timeZone}:${localDate}`,
 						localDate,
 						editionDate: papers.latestEdition,
 						paperCount: papers.total,
-						windowEnd,
+						windowEnd: windowEndAt(now),
 						createdAt: now.toISOString(),
 					}
 				: null,
 	});
+	return { id, statements };
+}
+
+const windowEndAt = (now: Date) =>
+	new Date(now.getTime() - SETTLE_MS).toISOString();
+
+/**
+ * Sends every due digest with a constant number of queries: one grouped count
+ * and one batch of writes. A reader whose digest can't be planned (say, a
+ * time zone the runtime no longer knows) is put off an hour, so it never
+ * holds the front of the queue. Returns the readers who got a digest.
+ */
+async function deliverDigests(
+	repository: NotificationRepository,
+	now: Date,
+	limit: number,
+): Promise<string[]> {
+	const due = (await repository.dueDigests(now.toISOString(), limit)).filter(
+		(row): row is DueDigest => row.nextDigestAt !== null,
+	);
+	if (due.length === 0) return [];
+	if (due.length === limit)
+		logger.warn("Daily digests are backed up; the rest wait for the next run", {
+			limit,
+		});
+
+	const contents = await repository.digestContents(
+		due.map((row) => row.appUserId),
+		windowEndAt(now),
+	);
+	const statements: BatchItem<"sqlite">[] = [];
+	const sent = new Map<string, string>();
+	for (const settings of due) {
+		try {
+			const plan = planDigest(
+				repository,
+				settings,
+				contents.get(settings.appUserId),
+				now,
+			);
+			statements.push(...plan.statements);
+			if (plan.id) sent.set(plan.id, settings.appUserId);
+		} catch (error) {
+			logger.error("Daily digest could not be scheduled", { error });
+			statements.push(
+				repository.postponeDigest(
+					settings.appUserId,
+					settings.nextDigestAt,
+					new Date(now.getTime() + RETRY_AFTER_MS).toISOString(),
+				),
+			);
+		}
+	}
+
+	await repository.completeDigests(statements);
+	const inserted = await repository.existingNotificationIds([...sent.keys()]);
+	return [...sent].filter(([id]) => inserted.has(id)).map(([, user]) => user);
 }
 
 async function sendPushes(
@@ -106,8 +172,6 @@ async function sendPushes(
 			sent++;
 		} else if (result.value === "gone") {
 			gone.push(endpoint);
-		} else {
-			logger.warn("Web push service refused a notification");
 		}
 	}
 	await repository.forgetPushEndpoints(gone);
@@ -126,7 +190,11 @@ async function sendPushes(
  */
 export async function runNotificationDelivery(
 	database: DatabaseContext,
-	{ now = new Date(), push }: DeliveryOptions = {},
+	{
+		now = new Date(),
+		push,
+		digestsPerRun = DIGESTS_PER_RUN,
+	}: DeliveryOptions = {},
 ): Promise<DeliveryResult> {
 	const repository = createNotificationRepository(database);
 	const nowIso = now.toISOString();
@@ -137,17 +205,8 @@ export async function runNotificationDelivery(
 	);
 	const notified = new Set(instant);
 
-	let digests = 0;
-	for (const settings of await repository.dueDigests(nowIso, DIGESTS_PER_RUN)) {
-		try {
-			if (await deliverDigest(repository, settings, now)) {
-				digests++;
-				notified.add(settings.appUserId);
-			}
-		} catch (error) {
-			logger.error("Daily digest delivery failed", { error });
-		}
-	}
+	const digested = await deliverDigests(repository, now, digestsPerRun);
+	for (const appUserId of digested) notified.add(appUserId);
 
 	await repository.deleteNotificationsBefore(
 		new Date(now.getTime() - RETENTION_MS).toISOString(),
@@ -161,7 +220,7 @@ export async function runNotificationDelivery(
 			logger.error("Web push delivery failed", { error });
 		}
 	}
-	return { instant: new Set(instant).size, digests, pushes };
+	return { instant: new Set(instant).size, digests: digested.length, pushes };
 }
 
 /** A push sender when all three VAPID values are set; otherwise in-app only. */

@@ -11,7 +11,7 @@ import {
 	type NotificationRow,
 	type NotificationSettingsRow,
 } from "./repository";
-import { nextDigestOccurrence } from "./schedule";
+import { localDateAt, nextDigestOccurrence } from "./schedule";
 
 const DAY_MS = 86_400_000;
 const LIST_LIMIT = 30;
@@ -42,6 +42,7 @@ const later = (a: string | null | undefined, b: string) => (a && a > b ? a : b);
 function nextDigestAt(
 	current: NotificationSettingsRow | null,
 	input: NotificationSettingsInput,
+	lastDigestDate: string | null,
 	now: Date,
 ): string | null {
 	if (input.mode !== "digest") return null;
@@ -52,8 +53,36 @@ function nextDigestAt(
 	if (unchanged && current.nextDigestAt) return current.nextDigestAt;
 	return nextDigestOccurrence(now, {
 		...input,
-		lastDigestDate: current?.lastDigestDate ?? null,
+		lastDigestDate,
 	}).at.toISOString();
+}
+
+/**
+ * The day of the last digest in the reader's new zone. It went out at about
+ * the cursor, so moving west doesn't skip a day and moving east doesn't
+ * send a second digest the same day.
+ */
+function lastDigestDateIn(
+	current: NotificationSettingsRow | null,
+	timeZone: string,
+): string | null {
+	if (!current?.lastDigestDate) return null;
+	if (current.timeZone === timeZone || !current.digestCursor)
+		return current.lastDigestDate;
+	return localDateAt(new Date(current.digestCursor), timeZone);
+}
+
+/** Where the next digest starts: papers since the last day, or since now if instant notifications already covered them. */
+function digestCursor(
+	current: NotificationSettingsRow | null,
+	input: NotificationSettingsInput,
+	now: Date,
+): string | null {
+	const cursor = current?.digestCursor ?? null;
+	if (input.mode !== "digest" || current?.mode === "digest") return cursor;
+	const from =
+		current?.mode === "instant" ? now : new Date(now.getTime() - DAY_MS);
+	return later(cursor, from.toISOString());
 }
 
 /**
@@ -68,25 +97,20 @@ export function applySettings(
 	now: Date,
 ): NotificationSettingsRow {
 	const nowIso = now.toISOString();
-	const enteringDigest = input.mode === "digest" && current?.mode !== "digest";
+	const lastDigestDate = lastDigestDateIn(current, input.timeZone);
 
 	return {
 		appUserId,
 		mode: input.mode,
 		digestTime: input.digestTime,
 		timeZone: input.timeZone,
-		lastDigestDate: current?.lastDigestDate ?? null,
-		digestCursor: enteringDigest
-			? later(
-					current?.digestCursor,
-					new Date(now.getTime() - DAY_MS).toISOString(),
-				)
-			: (current?.digestCursor ?? null),
+		lastDigestDate,
+		digestCursor: digestCursor(current, input, now),
 		instantSince:
 			input.mode === "instant" && current?.mode !== "instant"
 				? nowIso
 				: (current?.instantSince ?? null),
-		nextDigestAt: nextDigestAt(current, input, now),
+		nextDigestAt: nextDigestAt(current, input, lastDigestDate, now),
 		updatedAt: nowIso,
 	};
 }

@@ -10,7 +10,7 @@ CREATE TABLE `notification_settings` (
 	`updatedAt` text NOT NULL,
 	FOREIGN KEY (`appUserId`) REFERENCES `app_users`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "notification_settings_mode_check" CHECK("notification_settings"."mode" in ('off', 'instant', 'digest')),
-	CONSTRAINT "notification_settings_digest_time_check" CHECK("notification_settings"."digestTime" glob '[0-2][0-9]:[0-5][0-9]')
+	CONSTRAINT "notification_settings_digest_time_check" CHECK(("notification_settings"."digestTime" glob '[01][0-9]:[0-5][0-9]' or "notification_settings"."digestTime" glob '2[0-3]:[0-5][0-9]'))
 );
 --> statement-breakpoint
 CREATE INDEX `notification_settings_mode_next_digest_at_idx` ON `notification_settings` (`mode`,`nextDigestAt`);--> statement-breakpoint

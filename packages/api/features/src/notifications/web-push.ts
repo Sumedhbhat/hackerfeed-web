@@ -1,4 +1,5 @@
 import { isPushServiceEndpoint } from "@hackerfeed/entity-state/notifications";
+import { logger } from "@hackerfeed/runtime/logger";
 
 /**
  * The application server's VAPID key pair, as `npx web-push
@@ -12,7 +13,7 @@ export type VapidConfig = {
 	subject: string;
 };
 
-/** `gone`: the browser unsubscribed or the key changed; forget the endpoint. */
+/** `gone`: the browser unsubscribed (404 or 410); forget the endpoint. */
 export type PushResult = "sent" | "gone" | "failed";
 export type PushSender = (endpoint: string) => Promise<PushResult>;
 
@@ -110,8 +111,15 @@ export function createWebPushSender(
 			redirect: "manual",
 		});
 		if (response.ok) return "sent";
-		// 403: the subscription belongs to another (an old) VAPID key.
-		if ([403, 404, 410].includes(response.status)) return "gone";
+		// RFC 8030: only 404 and 410 mean the subscription is gone. A 403 can be
+		// our own bad VAPID key or token; forgetting on it would drop every
+		// browser after one misconfigured deploy. The browser re-subscribes
+		// itself when the key really changes.
+		if (response.status === 404 || response.status === 410) return "gone";
+		logger.warn("Web push service refused a push", {
+			status: response.status,
+			pushService: audience,
+		});
 		return "failed";
 	};
 }
