@@ -14,3 +14,11 @@ export const ingestedTimestamps = {
 	createdAt: INGESTED_AT,
 	updatedAt: INGESTED_AT,
 };
+
+/** `time` on the demo day, in Unix seconds like Hacker News items. */
+export const unixAt = (time: string) => Date.parse(isoAt(time)) / 1000;
+
+let lastHnItemId = 0;
+
+/** Hacker News stories and comments share one id sequence, as on the live site. */
+export const nextHnItemId = () => ++lastHnItemId;

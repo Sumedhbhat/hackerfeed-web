@@ -1,11 +1,12 @@
 import type { stories } from "@hackerfeed/entity-state/tables";
+import type { HnThread } from "../entities/hn-stories";
 import * as hackerNews from "../hacker-news";
 
 type Story = typeof stories.$inferSelect;
 
 /** The stored copy of a Hacker News story, as the app saves it on favorite. */
 export const storedStory = (
-	{ story }: hackerNews.Thread,
+	{ story }: HnThread,
 	fields: Partial<Story> = {},
 ): Story => ({
 	id: `demo-story-${story.id}`,
