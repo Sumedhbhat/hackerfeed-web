@@ -1,6 +1,6 @@
 import type { hfOrganizations } from "@hackerfeed/entity-state/tables";
 import { ingestedTimestamps } from "../defaults";
-import { snapshotPapers } from "../snapshot";
+import { dailyPapers } from "../entities/daily-papers";
 
 type Organization = typeof hfOrganizations.$inferSelect;
 
@@ -9,7 +9,7 @@ export const organizationId = (hfOrganizationId: string) =>
 
 export const organizationRows: Organization[] = [
 	...new Map(
-		snapshotPapers
+		dailyPapers
 			.map((paper) => paper.organization)
 			.filter((org) => org !== null)
 			.map((org): [string, Organization] => [

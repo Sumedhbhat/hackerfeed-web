@@ -1,13 +1,13 @@
 import type { hfPapers } from "@hackerfeed/entity-state/tables";
 import { ingestedTimestamps } from "../defaults";
-import { snapshotPapers } from "../snapshot";
+import { dailyPapers } from "../entities/daily-papers";
 import { organizationId } from "./organizations";
 
 type Paper = typeof hfPapers.$inferSelect;
 
 export const paperId = (arxivId: string) => `demo-paper-${arxivId}`;
 
-export const paperRows: Paper[] = snapshotPapers.map((paper) => ({
+export const paperRows: Paper[] = dailyPapers.map((paper) => ({
 	id: paperId(paper.arxivId),
 	arxivId: paper.arxivId,
 	organizationId: paper.organization

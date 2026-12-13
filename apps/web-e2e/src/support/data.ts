@@ -1,10 +1,8 @@
+import { dailyPapers } from "../../../web/src/demo-data/entities/daily-papers";
 import {
 	items as demoItems,
 	feeds,
 } from "../../../web/src/demo-data/hacker-news";
-import papers from "../../../web/src/demo-data/snapshot/papers.json" with {
-	type: "json",
-};
 
 type Item = {
 	id: number;
@@ -40,6 +38,6 @@ export const showHnStories = topStories.filter((story) =>
 	/^Show HN:/.test(story.title ?? ""),
 );
 
-export const firstPaper = papers.papers[0];
+export const firstPaper = dailyPapers[0];
 
 export const newestStory = items.get(feeds.new[0]) as Item;

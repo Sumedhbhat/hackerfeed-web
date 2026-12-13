@@ -1,6 +1,4 @@
-import papersSnapshot from "./snapshot/papers.json" with { type: "json" };
-
-export const DEMO_DATE: string = papersSnapshot.editionDate;
+export const DEMO_DATE = "2026-11-06";
 
 /** `time` ("HH:MM:SS") on the demo day, as the ISO string ingestion writes. */
 export const isoAt = (time: string) => `${DEMO_DATE}T${time}.000Z`;

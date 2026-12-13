@@ -1,12 +1,10 @@
 import type { hfAuthors } from "@hackerfeed/entity-state/tables";
 import { ingestedTimestamps } from "../defaults";
-import { snapshotPapers } from "../snapshot";
+import { dailyPapers } from "../entities/daily-papers";
 
 type Author = typeof hfAuthors.$inferSelect;
 
-const authorNames = [
-	...new Set(snapshotPapers.flatMap((paper) => paper.authors)),
-];
+const authorNames = [...new Set(dailyPapers.flatMap((paper) => paper.authors))];
 
 /** Names that slug alike ("Wei Wang", "Wei-Wang") get numbered IDs. */
 const authorIds = new Map<string, string>();
