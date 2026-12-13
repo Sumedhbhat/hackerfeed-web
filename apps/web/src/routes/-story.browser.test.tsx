@@ -1,0 +1,166 @@
+import type {
+	HackerNewsCommentRecord,
+	HackerNewsStoryRecord,
+} from "@hackerfeed/entity-state/hacker-news";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	createMemoryHistory,
+	createRootRouteWithContext,
+	createRoute,
+	createRouter,
+	Link,
+	Outlet,
+	RouterProvider,
+} from "@tanstack/react-router";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Route as StoryRoute } from "#/routes/story.$storyId";
+
+const title = "Show HN: A thing I built";
+
+const story: HackerNewsStoryRecord = {
+	by: "author",
+	descendants: 1,
+	id: 7,
+	kids: [70],
+	score: 10,
+	text: "What I built",
+	time: 1_700_000_000,
+	title,
+	type: "story",
+	url: null,
+};
+
+const comment: HackerNewsCommentRecord = {
+	by: "reader",
+	dead: false,
+	deleted: false,
+	id: 70,
+	kids: [],
+	parent: 7,
+	text: "Nice",
+	time: 1_700_000_100,
+	type: "comment",
+};
+
+const network = vi.hoisted(() => ({
+	story: Promise.resolve<unknown>(null),
+}));
+
+vi.mock("#/lib/hacker-news/queries", () => ({
+	storyQueryOptions: (id: number) => ({
+		queryKey: ["story", id],
+		queryFn: () => network.story,
+	}),
+	commentQueryOptions: (id: number) => ({
+		queryKey: ["comment", id],
+		queryFn: () => Promise.resolve(comment),
+	}),
+}));
+
+vi.mock("#/components/pages/StoryPage", () => ({
+	StoryPage: ({ storyId }: { storyId: number }) => (
+		<h1>Discussion for {storyId}</h1>
+	),
+}));
+
+function renderApp(queryClient: QueryClient) {
+	const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+		component: Outlet,
+	});
+	const feedRoute = createRoute({
+		getParentRoute: () => rootRoute,
+		path: "/",
+		component: () => (
+			<Link to="/story/$storyId" params={{ storyId: story.id }}>
+				{title}
+			</Link>
+		),
+	});
+	const storyRoute = createRoute({
+		...(StoryRoute.options as object),
+		getParentRoute: () => rootRoute,
+		path: "/story/$storyId",
+	} as Parameters<typeof createRoute>[0]);
+
+	const router = createRouter({
+		routeTree: rootRoute.addChildren([feedRoute, storyRoute]),
+		context: { queryClient },
+		history: createMemoryHistory({ initialEntries: ["/"] }),
+	});
+
+	return render(
+		<QueryClientProvider client={queryClient}>
+			<RouterProvider router={router} />
+		</QueryClientProvider>,
+	);
+}
+
+function deferred<T>() {
+	let resolve: (value: T) => void = () => undefined;
+	const promise = new Promise<T>((done) => {
+		resolve = done;
+	});
+	return { promise, resolve };
+}
+
+let queryClient: QueryClient;
+
+beforeEach(() => {
+	queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+});
+
+afterEach(() => {
+	cleanup();
+	queryClient.clear();
+});
+
+describe("opening a story", () => {
+	it("shows a loading indicator in place of the page until the story loads", async () => {
+		const slowStory = deferred<HackerNewsStoryRecord>();
+		network.story = slowStory.promise;
+		renderApp(queryClient);
+
+		fireEvent.click(await screen.findByRole("link", { name: title }));
+
+		const loading = await screen.findByRole("status", {
+			name: "Loading story",
+		});
+		expect(loading.getAttribute("aria-busy")).toBe("true");
+		expect(screen.queryByRole("link", { name: title })).toBeNull();
+
+		slowStory.resolve(story);
+
+		expect(
+			await screen.findByRole("heading", {
+				name: `Discussion for ${story.id}`,
+			}),
+		).toBeTruthy();
+		expect(screen.queryByRole("status", { name: "Loading story" })).toBeNull();
+	});
+
+	it("does not flash the loading indicator when the story is already loaded", async () => {
+		queryClient.setQueryData(["story", story.id], story);
+		queryClient.setQueryData(["comment", comment.id], comment);
+		renderApp(queryClient);
+		let flashed = false;
+		const observer = new MutationObserver(() => {
+			if (document.querySelector('[aria-label="Loading story"]')) {
+				flashed = true;
+			}
+		});
+		observer.observe(document.body, { childList: true, subtree: true });
+
+		fireEvent.click(await screen.findByRole("link", { name: title }));
+
+		expect(
+			await screen.findByRole("heading", {
+				name: `Discussion for ${story.id}`,
+			}),
+		).toBeTruthy();
+		observer.disconnect();
+		expect(flashed).toBe(false);
+	});
+});
