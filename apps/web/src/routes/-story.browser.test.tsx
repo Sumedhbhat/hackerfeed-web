@@ -14,7 +14,13 @@ import {
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RouteAnnouncer } from "#/components/organisms/layout/RouteAnnouncer";
 import { Route as StoryRoute } from "#/routes/story.$storyId";
@@ -122,6 +128,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.useRealTimers();
 	cleanup();
 	queryClient.clear();
 });
@@ -144,6 +151,20 @@ describe("opening a story", () => {
 			await ui.find.heading({ name: `Discussion for ${story.id}` }),
 		).toBeTruthy();
 		expect(ui.query.status({ name: "Loading story" })).toBeNull();
+	});
+
+	it("replaces the page with the loading indicator as soon as the link is followed", async () => {
+		network.story = deferred<HackerNewsStoryRecord>().promise;
+		renderApp(queryClient);
+		const link = await ui.find.link({ name: title });
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+
+		await act(async () => {
+			fireEvent.click(link);
+		});
+
+		expect(ui.query.status({ name: "Loading story" })).not.toBeNull();
+		expect(ui.query.link({ name: title })).toBeNull();
 	});
 
 	it("announces that the story is loading, then its title once it opens", async () => {
