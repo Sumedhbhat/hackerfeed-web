@@ -1,10 +1,11 @@
 import { PageContainer } from "../atoms/PageContainer";
 import { Skeleton, SkeletonGroup } from "../atoms/Skeleton";
+import { CommentSkeleton } from "./CommentSkeleton";
 
 export function StoryPageSkeleton() {
 	return (
 		<PageContainer>
-			<output aria-label="Loading story" className="block">
+			<output aria-label="Loading story" aria-busy="true" className="block">
 				<SkeletonGroup>
 					<div className="flex flex-col gap-4">
 						<Skeleton width="4rem" height="md" opacity={0.5} />
@@ -27,6 +28,14 @@ export function StoryPageSkeleton() {
 						</div>
 					</div>
 				</SkeletonGroup>
+				<div className="mt-8">
+					<SkeletonGroup>
+						<Skeleton width="8rem" height="lg" opacity={0.5} />
+					</SkeletonGroup>
+					<CommentSkeleton />
+					<CommentSkeleton />
+					<CommentSkeleton />
+				</div>
 			</output>
 		</PageContainer>
 	);

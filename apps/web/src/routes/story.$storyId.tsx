@@ -1,4 +1,5 @@
 import { logger } from "@hackerfeed/runtime/logger";
+import { StoryPageSkeleton } from "@hackerfeed/ui/molecules/StoryPageSkeleton";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { StoryErrorPage } from "#/components/pages/StoryErrorPage";
 import { StoryNotFoundPage } from "#/components/pages/StoryNotFoundPage";
@@ -49,6 +50,8 @@ export const Route = createFileRoute("/story/$storyId")({
 	},
 	head: ({ loaderData }) => titleHead(loaderData?.title),
 	component: StoryRoute,
+	pendingComponent: StoryPageSkeleton,
+	pendingMs: 150,
 	errorComponent: StoryErrorPage,
 	notFoundComponent: StoryNotFoundPage,
 });
