@@ -3,10 +3,11 @@ import { expect, test } from "./support/fixtures";
 
 test("the user menu opens analytics with the reader's streak", async ({
 	page,
+	ui,
 }) => {
 	await open(page, "/");
-	await page.getByRole("button", { name: "DR, user menu" }).click();
-	await page.getByRole("menuitem", { name: "Analytics" }).click();
+	await ui.button({ name: "DR, user menu" }).click();
+	await ui.menuitem({ name: "Analytics" }).click();
 
 	await expect(page).toHaveTitle("Analytics · HackerFeed");
 	await expect(page.getByText("Current streak")).toBeVisible();
@@ -17,16 +18,16 @@ test("the user menu opens analytics with the reader's streak", async ({
 	).toBeAttached();
 });
 
-test("the trend covers the range the reader picks", async ({ page }) => {
+test("the trend covers the range the reader picks", async ({ page, ui }) => {
 	await open(page, "/analytics");
-	const range = page.getByRole("toolbar", { name: "Time range" });
-	const summary = page.getByRole("status").filter({ hasText: /on \d+ days/ });
+	const range = ui.within(ui.toolbar({ name: "Time range" }));
+	const summary = ui.status().filter({ hasText: /on \d+ days/ });
 
 	await expect(summary).toContainText("in the last 30 days");
-	await range.getByRole("button", { name: "7 days" }).click();
+	await range.button({ name: "7 days" }).click();
 	await expect(summary).toContainText("on 7 days in the last 7 days");
-	await expect(page.getByRole("table").getByRole("row")).toHaveCount(8);
-	await range.getByRole("button", { name: "90 days" }).click();
+	await expect(ui.within(ui.table()).row()).toHaveCount(8);
+	await range.button({ name: "90 days" }).click();
 	await expect(summary).toContainText("in the last 90 days");
 });
 
@@ -35,6 +36,7 @@ test.describe("at local midnight", () => {
 
 	test("rolls over Today and refreshes it after a new read", async ({
 		page,
+		ui,
 	}) => {
 		await page.clock.install({ time: new Date("2026-11-22T04:59:15Z") });
 		await open(page, "/analytics");
@@ -48,32 +50,32 @@ test.describe("at local midnight", () => {
 			page.getByText("Read something today to keep it going."),
 		).toBeVisible();
 
-		await page.getByRole("link", { name: "Stories", exact: true }).click();
-		await page
-			.getByRole("link", { name: /^\d+ comments?: / })
+		await ui.link({ name: "Stories", exact: true }).click();
+		await ui
+			.link({ name: /^\d+ comments?: / })
 			.first()
 			.click();
-		await page.getByRole("button", { name: "DR, user menu" }).click();
-		await page.getByRole("menuitem", { name: "Analytics" }).click();
+		await ui.button({ name: "DR, user menu" }).click();
+		await ui.menuitem({ name: "Analytics" }).click();
 		await expect(page.getByText("1 read", { exact: true })).toBeVisible();
 	});
 });
 
 test("every day with reads in the calendar can be read from the keyboard", async ({
 	page,
+	ui,
 }) => {
 	await open(page, "/analytics");
-	const toggle = page.getByRole("button", { name: "Show days with reads" });
+	const toggle = ui.button({ name: "Show days with reads" });
 
 	await toggle.focus();
 	await page.keyboard.press("Enter");
 
-	await expect(
-		page.getByRole("button", { name: "Hide days with reads" }),
-	).toHaveAttribute("aria-expanded", "true");
-	const table = page.getByRole("table", { name: "Days with reads" });
-	await expect(table.getByRole("row").nth(1)).toContainText(
-		"6 stories, 4 papers",
+	await expect(ui.button({ name: "Hide days with reads" })).toHaveAttribute(
+		"aria-expanded",
+		"true",
 	);
-	expect(await table.getByRole("row").count()).toBeGreaterThan(30);
+	const table = ui.within(ui.table({ name: "Days with reads" }));
+	await expect(table.row().nth(1)).toContainText("6 stories, 4 papers");
+	expect(await table.row().count()).toBeGreaterThan(30);
 });

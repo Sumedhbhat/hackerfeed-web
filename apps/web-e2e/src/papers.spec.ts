@@ -5,9 +5,10 @@ import { expect, test } from "./support/fixtures";
 test("a click anywhere on a paper's card opens the paper", async ({
 	page,
 	context,
+	ui,
 }) => {
 	await open(page, "/papers");
-	const card = page.getByRole("listitem").filter({ hasText: firstPaper.title });
+	const card = ui.listitem().filter({ hasText: firstPaper.title });
 	const popup = context.waitForEvent("page");
 	await card.click({ position: { x: 8, y: 8 } });
 	expect((await popup).url()).toBe(
@@ -15,10 +16,10 @@ test("a click anywhere on a paper's card opens the paper", async ({
 	);
 });
 
-test("searching announces how many papers match", async ({ page }) => {
+test("searching announces how many papers match", async ({ page, ui }) => {
 	await open(page, "/papers");
-	const search = page.getByRole("searchbox", { name: "Search papers" });
-	const status = page.getByRole("status");
+	const search = ui.searchbox({ name: "Search papers" });
+	const status = ui.status();
 	await search.fill(firstPaper.title);
 	await expect(status.filter({ hasText: /^1 paper$/ })).toHaveCount(1);
 	await search.fill("zzzz-no-such-paper");
@@ -27,10 +28,10 @@ test("searching announces how many papers match", async ({ page }) => {
 	).toHaveCount(1);
 });
 
-test("Next day stays focusable on the latest edition", async ({ page }) => {
+test("Next day stays focusable on the latest edition", async ({ page, ui }) => {
 	await open(page, "/papers");
-	await page.getByRole("button", { name: "Previous day" }).click();
-	const next = page.getByRole("button", { name: "Next day" });
+	await ui.button({ name: "Previous day" }).click();
+	const next = ui.button({ name: "Next day" });
 	await expect(next).toBeEnabled();
 	await next.focus();
 	await page.keyboard.press("Enter");

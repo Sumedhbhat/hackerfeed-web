@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { roles } from "./roles";
 
 export async function open(page: Page, path: string) {
 	await page.goto(path);
 	await page.waitForLoadState("networkidle");
-	await expect(page.getByRole("main")).toBeVisible();
+	await expect(roles(page).main()).toBeVisible();
 }
 
 export async function axeViolations(page: Page) {
