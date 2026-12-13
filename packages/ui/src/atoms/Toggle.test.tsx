@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ui } from "../testing/roles";
 import { ToggleButton } from "./Toggle";
 
 afterEach(cleanup);
@@ -12,7 +13,7 @@ describe("ToggleButton", () => {
 				Save
 			</ToggleButton>,
 		);
-		const button = screen.getByRole("button", { name: "Save" });
+		const button = ui.button({ name: "Save" });
 		button.focus();
 		fireEvent.click(button);
 		expect(onPressedChange).toHaveBeenCalledWith(true);

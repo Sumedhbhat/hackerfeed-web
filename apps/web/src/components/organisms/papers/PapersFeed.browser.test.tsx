@@ -1,4 +1,5 @@
 import type { PaperEdition } from "@hackerfeed/entity-state/papers";
+import { ui } from "@hackerfeed/ui/testing/roles";
 import {
 	act,
 	cleanup,
@@ -117,7 +118,7 @@ describe("PapersFeed", () => {
 			/>,
 		);
 
-		const next = await screen.findByRole("button", { name: "Next day" });
+		const next = await ui.find.button({ name: "Next day" });
 		await waitFor(() =>
 			expect(next.getAttribute("aria-disabled")).not.toBe("true"),
 		);
@@ -135,7 +136,7 @@ describe("PapersFeed", () => {
 			/>,
 		);
 		// aria-disabled, not disabled, so focus isn't dropped to the page.
-		const latestNext = screen.getByRole("button", { name: "Next day" });
+		const latestNext = ui.button({ name: "Next day" });
 		expect(latestNext.getAttribute("aria-disabled")).toBe("true");
 		expect(document.activeElement).toBe(latestNext);
 		onFiltersChange.mockClear();
@@ -147,7 +148,7 @@ describe("PapersFeed", () => {
 		const { container } = render(
 			<PapersFeed edition={edition} filters={{}} onFiltersChange={vi.fn()} />,
 		);
-		await screen.findByRole("button", { name: "Next day" });
+		await ui.find.button({ name: "Next day" });
 		await expectNoAxeViolations(container);
 	});
 
@@ -159,14 +160,12 @@ describe("PapersFeed", () => {
 		expect(screen.getByText("The AI summary.")).toBeTruthy();
 		expect(screen.queryByText("The original abstract.")).toBeNull();
 		// Only the paper with an abstract has more to show.
-		expect(screen.getAllByRole("button", { name: /Show more/ })).toHaveLength(
-			1,
-		);
+		expect(ui.all.button({ name: /Show more/ })).toHaveLength(1);
 
-		fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
+		fireEvent.click(ui.button({ name: /Show more/ }));
 
 		expect(screen.getByText("The original abstract.")).toBeTruthy();
-		expect(screen.getByRole("button", { name: /Show less/ })).toBeTruthy();
+		expect(ui.button({ name: /Show less/ })).toBeTruthy();
 	});
 
 	it("filters papers by search text without rendering rank labels", () => {
@@ -178,12 +177,8 @@ describe("PapersFeed", () => {
 			/>,
 		);
 
-		expect(
-			screen.getByRole("heading", { name: "Robotics Paper" }),
-		).toBeTruthy();
-		expect(
-			screen.queryByRole("heading", { name: "Reasoning Paper" }),
-		).toBeNull();
+		expect(ui.heading({ name: "Robotics Paper" })).toBeTruthy();
+		expect(ui.query.heading({ name: "Reasoning Paper" })).toBeNull();
 		expect(screen.queryByText("01")).toBeNull();
 	});
 
@@ -192,13 +187,13 @@ describe("PapersFeed", () => {
 			<PapersFeed edition={edition} filters={{}} onFiltersChange={vi.fn()} />,
 		);
 
-		const titleLink = screen.getByRole("link", { name: "Reasoning Paper" });
+		const titleLink = ui.link({ name: "Reasoning Paper" });
 
 		expect(titleLink.getAttribute("href")).toBe(
 			"https://huggingface.co/papers/2606.00001",
 		);
 		expect(titleLink.getAttribute("target")).toBe("_blank");
-		expect(screen.queryByRole("link", { name: /^Paper$/ })).toBeNull();
+		expect(ui.query.link({ name: /^Paper$/ })).toBeNull();
 	});
 
 	it("records only signed-in paper-title clicks", () => {
@@ -206,7 +201,7 @@ describe("PapersFeed", () => {
 			<PapersFeed edition={edition} filters={{}} onFiltersChange={vi.fn()} />,
 		);
 
-		fireEvent.click(screen.getByRole("link", { name: "Reasoning Paper" }));
+		fireEvent.click(ui.link({ name: "Reasoning Paper" }));
 
 		expect(apiMock.viewPaper).toHaveBeenCalledWith({
 			action: "read",
@@ -220,7 +215,7 @@ describe("PapersFeed", () => {
 		);
 
 		fireEvent.click(
-			screen.getByRole("link", {
+			ui.link({
 				name: "Chat with AI: Reasoning Paper",
 			}),
 		);
@@ -237,7 +232,7 @@ describe("PapersFeed", () => {
 			<PapersFeed edition={edition} filters={{}} onFiltersChange={vi.fn()} />,
 		);
 
-		fireEvent.click(screen.getByRole("link", { name: "Reasoning Paper" }));
+		fireEvent.click(ui.link({ name: "Reasoning Paper" }));
 
 		expect(apiMock.viewPaper).not.toHaveBeenCalled();
 	});
@@ -247,7 +242,7 @@ describe("PapersFeed", () => {
 		render(
 			<PapersFeed edition={edition} filters={{}} onFiltersChange={vi.fn()} />,
 		);
-		const titleLink = screen.getByRole("link", { name: "Reasoning Paper" });
+		const titleLink = ui.link({ name: "Reasoning Paper" });
 
 		fireEvent.click(titleLink);
 
@@ -263,22 +258,22 @@ describe("PapersFeed", () => {
 			<PapersFeed edition={edition} filters={{}} onFiltersChange={vi.fn()} />,
 		);
 
-		const save = screen.getByRole("button", {
+		const save = ui.button({
 			name: "Save Reasoning Paper",
 		});
 		expect(save.getAttribute("aria-pressed")).toBe("false");
 		expect(save.textContent).toContain("Save");
 		fireEvent.click(save);
 
-		const remove = await screen.findByRole("button", {
+		const remove = await ui.find.button({
 			name: "Saved Reasoning Paper",
 			pressed: true,
 		});
 		expect(remove.getAttribute("aria-pressed")).toBe("true");
 		expect(apiMock.add).toHaveBeenCalledWith({ arxivId: "2606.00001" });
-		expect(screen.getByRole("link", { name: "Reasoning Paper" })).toBeTruthy();
+		expect(ui.link({ name: "Reasoning Paper" })).toBeTruthy();
 		expect(
-			screen.getByRole("link", {
+			ui.link({
 				name: "Chat with AI: Reasoning Paper",
 			}),
 		).toBeTruthy();
@@ -299,7 +294,7 @@ describe("PapersFeed", () => {
 			<PapersFeed edition={edition} filters={{}} onFiltersChange={vi.fn()} />,
 		);
 		fireEvent.click(
-			screen.getByRole("button", {
+			ui.button({
 				name: "Save Reasoning Paper",
 			}),
 		);
@@ -309,13 +304,13 @@ describe("PapersFeed", () => {
 				"Could not update favorite. Refresh saved favorites, then use the star to try again.",
 			),
 		).toBeTruthy();
-		const refresh = screen.getByRole("button", {
+		const refresh = ui.button({
 			name: "Refresh saved favorites",
 		});
 		expect(refresh.getAttribute("title")).toBe("Refresh saved favorites");
 		fireEvent.click(refresh);
 
-		await screen.findByRole("button", {
+		await ui.find.button({
 			name: "Save Reasoning Paper",
 		});
 		expect(apiMock.list).toHaveBeenCalledTimes(2);
@@ -327,7 +322,7 @@ describe("PapersFeed", () => {
 			<PapersFeed edition={edition} filters={{}} onFiltersChange={vi.fn()} />,
 		);
 
-		const discussLink = screen.getByRole("link", {
+		const discussLink = ui.link({
 			name: "Chat with AI: Reasoning Paper",
 		});
 		const chatUrl = new URL(discussLink.getAttribute("href") ?? "");
@@ -405,8 +400,8 @@ describe("PapersFeed result count announcement", () => {
 	afterEach(() => vi.useRealTimers());
 
 	const announced = () =>
-		screen
-			.getAllByRole("status")
+		ui.all
+			.status()
 			.map((status) => status.textContent)
 			.filter(Boolean);
 

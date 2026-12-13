@@ -1,6 +1,10 @@
 import { test as base, expect } from "@playwright/test";
+import { type RoleLocators, roles } from "./roles";
 
-export const test = base.extend<{ stubbedNetwork: undefined }>({
+export const test = base.extend<{
+	stubbedNetwork: undefined;
+	ui: RoleLocators;
+}>({
 	stubbedNetwork: [
 		async ({ context, baseURL }, use) => {
 			await context.route(
@@ -15,6 +19,9 @@ export const test = base.extend<{ stubbedNetwork: undefined }>({
 		},
 		{ auto: true },
 	],
+	ui: async ({ page }, use) => {
+		await use(roles(page));
+	},
 });
 
 export { expect };

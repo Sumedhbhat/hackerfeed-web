@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { ui } from "@hackerfeed/ui/testing/roles";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SiteHeader from "./SiteHeader";
 
@@ -37,13 +38,13 @@ describe("SiteHeader favorites count", () => {
 		state.storyCount = 2;
 		state.paperCount = 3;
 		render(<SiteHeader />);
-		expect(screen.getByRole("link", { name: "Saved 5" })).toBeTruthy();
+		expect(ui.link({ name: "Saved 5" })).toBeTruthy();
 	});
 
 	it("shows only guest story favorites when signed out", () => {
 		state.storyCount = 2;
 		state.paperCount = 9;
 		render(<SiteHeader />);
-		expect(screen.getByRole("link", { name: "Saved 2" })).toBeTruthy();
+		expect(ui.link({ name: "Saved 2" })).toBeTruthy();
 	});
 });

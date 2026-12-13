@@ -1,4 +1,5 @@
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
+import { ui } from "@hackerfeed/ui/testing/roles";
 import {
 	act,
 	cleanup,
@@ -127,9 +128,10 @@ describe("useFavorites backend source of truth", () => {
 		await waitFor(() => {
 			expect(screen.getByTestId("count").textContent).toBe("2");
 		});
-		expect(
-			screen.getAllByRole("listitem").map((item) => item.textContent),
-		).toEqual(["Saved newest", "Saved oldest"]);
+		expect(ui.all.listitem().map((item) => item.textContent)).toEqual([
+			"Saved newest",
+			"Saved oldest",
+		]);
 	});
 
 	it("does not use localStorage as source of truth after backend favorites load", async () => {
@@ -173,7 +175,7 @@ describe("useFavorites backend source of truth", () => {
 
 		render(<FavoritesProbe />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
-		fireEvent.click(screen.getByRole("button", { name: "save story" }));
+		fireEvent.click(ui.button({ name: "save story" }));
 
 		await waitFor(() => {
 			expect(
@@ -190,7 +192,7 @@ describe("useFavorites backend source of truth", () => {
 
 		render(<FavoritesProbe />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
-		fireEvent.click(screen.getByRole("button", { name: "save story" }));
+		fireEvent.click(ui.button({ name: "save story" }));
 
 		await waitFor(() =>
 			expect(reportErrorMock).toHaveBeenCalledWith(

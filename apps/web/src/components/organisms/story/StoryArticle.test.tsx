@@ -1,5 +1,6 @@
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { ui } from "@hackerfeed/ui/testing/roles";
+import { cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StoryArticle } from "#/components/organisms/story/StoryArticle";
 import { renderWithQueryClient } from "#/test/renderWithQueryClient";
@@ -50,8 +51,8 @@ describe("StoryArticle activity", () => {
 		authMock.user = { id: "workos-story-reader" };
 		renderWithQueryClient(<StoryArticle story={story} />);
 
-		fireEvent.click(screen.getByRole("link", { name: /read article/i }));
-		fireEvent.click(screen.getByRole("link", { name: /^chat with ai: /i }));
+		fireEvent.click(ui.link({ name: /read article/i }));
+		fireEvent.click(ui.link({ name: /^chat with ai: /i }));
 
 		expect(viewStory.mock.calls).toEqual([
 			[{ action: "read", story }],
@@ -62,7 +63,7 @@ describe("StoryArticle activity", () => {
 	it("does not record signed-out opens", () => {
 		renderWithQueryClient(<StoryArticle story={story} />);
 
-		fireEvent.click(screen.getByRole("link", { name: /read article/i }));
+		fireEvent.click(ui.link({ name: /read article/i }));
 
 		expect(viewStory).not.toHaveBeenCalled();
 	});

@@ -86,6 +86,26 @@ bun run check            # Run Biome lint and format checks plus the unused UI c
 bun run security:audit   # Audit dependencies at high severity and above
 ```
 
+### Finding elements by role in tests
+
+Tests find elements by ARIA role through `ui`, which has one method per role
+and calls `getByRole` underneath, with the same options:
+
+```ts
+import { ui } from "@hackerfeed/ui/testing/roles"; // Vitest + Testing Library
+
+ui.button({ name: /save/i });                 // getByRole("button", …)
+ui.query.link({ name: "Saved" });             // queryByRole
+await ui.find.dialog();                       // findByRole
+ui.all.link({ name: /code/i });               // getAllByRole (also queryAll, findAll)
+ui.within(dialog).button({ name: "Clear" });  // scoped to an element
+```
+
+Playwright specs get the same `ui` as a fixture from `./support/fixtures`
+(`async ({ page, ui }) => …`), returning locators; `ui.within(locator)` scopes
+it, and `roles(page)` from `./support/roles` serves helpers that only have a
+page.
+
 ### Pre-push checks
 
 `bun install` enables the tracked Git hook for this clone. Existing Git hook

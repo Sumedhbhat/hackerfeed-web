@@ -77,10 +77,13 @@ for (const [name, path, list] of [
 	["story cards", "/", "Top stories"],
 	["paper cards", "/papers", "Papers"],
 ] as const) {
-	test(`${name} space their sections evenly`, async ({ page }) => {
+	test(`${name} space their sections evenly`, async ({ page, ui }) => {
 		await open(page, path);
 		const gaps = await cardSectionGaps(
-			page.getByRole("list", { name: list }).getByRole("listitem").nth(1),
+			ui
+				.within(ui.list({ name: list }))
+				.listitem()
+				.nth(1),
 		);
 		expect(
 			Math.max(...gaps) - Math.min(...gaps),

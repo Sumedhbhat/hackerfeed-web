@@ -1,12 +1,7 @@
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import type { SavedPaper } from "@hackerfeed/entity-state/paper-favorites";
-import {
-	cleanup,
-	fireEvent,
-	screen,
-	waitFor,
-	within,
-} from "@testing-library/react";
+import { ui } from "@hackerfeed/ui/testing/roles";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FavoritesPage } from "#/components/pages/FavoritesPage";
@@ -184,9 +179,7 @@ describe("FavoritesPage backend source of truth", () => {
 
 		expect(screen.getByText("Database oldest saved")).toBeDefined();
 		expect(
-			screen
-				.getAllByRole("heading", { level: 2 })
-				.map((heading) => heading.textContent),
+			ui.all.heading({ level: 2 }).map((heading) => heading.textContent),
 		).toEqual(["Database newest saved", "Database oldest saved"]);
 	});
 
@@ -199,7 +192,7 @@ describe("FavoritesPage backend source of truth", () => {
 		]);
 		render(<FavoritesPage />);
 
-		const second = await screen.findByRole("button", {
+		const second = await ui.find.button({
 			name: "Saved Second",
 			pressed: true,
 		});
@@ -221,9 +214,9 @@ describe("FavoritesPage backend source of truth", () => {
 		render(<FavoritesPage />);
 
 		fireEvent.click(
-			await screen.findByRole("button", { name: "Saved Oops", pressed: true }),
+			await ui.find.button({ name: "Saved Oops", pressed: true }),
 		);
-		const undo = await screen.findByRole("button", {
+		const undo = await ui.find.button({
 			name: "Undo",
 		});
 		fireEvent.click(undo);
@@ -233,11 +226,9 @@ describe("FavoritesPage backend source of truth", () => {
 			expect.objectContaining({ id: 2, title: "Oops" }),
 		);
 		expect(
-			await screen.findByRole("button", { name: "Saved Oops", pressed: true }),
+			await ui.find.button({ name: "Saved Oops", pressed: true }),
 		).toBeTruthy();
-		await waitFor(() =>
-			expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull(),
-		);
+		await waitFor(() => expect(ui.query.button({ name: /^Undo/ })).toBeNull());
 	});
 
 	it("puts focus on a paper's Saved button once Undo brings it back", async () => {
@@ -256,18 +247,18 @@ describe("FavoritesPage backend source of truth", () => {
 		render(<FavoritesPage activeType="papers" />);
 
 		fireEvent.click(
-			await screen.findByRole("button", {
+			await ui.find.button({
 				name: "Saved Older Paper",
 				pressed: true,
 			}),
 		);
-		const undo = await screen.findByRole("button", { name: /^Undo/ });
+		const undo = await ui.find.button({ name: /^Undo/ });
 		undo.focus();
 		fireEvent.click(undo);
 
 		await waitFor(() =>
 			expect(document.activeElement).toBe(
-				screen.getByRole("button", { name: "Saved Older Paper" }),
+				ui.button({ name: "Saved Older Paper" }),
 			),
 		);
 	});
@@ -279,7 +270,7 @@ describe("FavoritesPage backend source of truth", () => {
 			makeStory({ id: 2, title: "Second" }),
 		]);
 		const { container } = render(<FavoritesPage />);
-		await screen.findByRole("button", { name: "Saved First", pressed: true });
+		await ui.find.button({ name: "Saved First", pressed: true });
 		await expectNoAxeViolations(container);
 	});
 
@@ -321,18 +312,16 @@ describe("FavoritesPage paper collection", () => {
 		await screen.findByText("Older Paper");
 
 		for (const search of ["older", "hopper", "robotics"]) {
-			fireEvent.change(
-				screen.getByRole("searchbox", { name: "Search saved papers" }),
-				{ target: { value: search } },
-			);
+			fireEvent.change(ui.searchbox({ name: "Search saved papers" }), {
+				target: { value: search },
+			});
 			expect(screen.getByText("Older Paper")).toBeTruthy();
 			expect(screen.queryByText("Saved Reasoning Paper")).toBeNull();
 		}
 
-		fireEvent.change(
-			screen.getByRole("searchbox", { name: "Search saved papers" }),
-			{ target: { value: "nothing like this" } },
-		);
+		fireEvent.change(ui.searchbox({ name: "Search saved papers" }), {
+			target: { value: "nothing like this" },
+		});
 		expect(screen.getByText(/No saved papers match/)).toBeTruthy();
 		expect(
 			await screen.findByText(
@@ -359,26 +348,24 @@ describe("FavoritesPage paper collection", () => {
 		render(<FavoritesPage activeType="papers" />);
 
 		await screen.findByText("Saved Reasoning Paper");
-		const headings = screen.getAllByRole("heading", { level: 2 });
+		const headings = ui.all.heading({ level: 2 });
 		expect(headings.map((heading) => heading.textContent)).toEqual([
 			"Saved Reasoning Paper",
 			"Older Paper",
 		]);
 		expect(
-			screen
-				.getByRole("link", { name: "Saved Reasoning Paper" })
-				.getAttribute("href"),
+			ui.link({ name: "Saved Reasoning Paper" }).getAttribute("href"),
 		).toBe("https://huggingface.co/papers/2607.00001");
 		expect(
-			screen.getByRole("link", {
+			ui.link({
 				name: /chat with ai: saved reasoning paper/i,
 			}),
 		).toBeTruthy();
-		expect(screen.getAllByRole("link", { name: /project/i })).toHaveLength(2);
-		expect(screen.getAllByRole("link", { name: /code/i })).toHaveLength(2);
+		expect(ui.all.link({ name: /project/i })).toHaveLength(2);
+		expect(ui.all.link({ name: /code/i })).toHaveLength(2);
 
 		fireEvent.click(
-			screen.getByRole("button", {
+			ui.button({
 				name: "Saved Saved Reasoning Paper",
 				pressed: true,
 			}),
@@ -405,20 +392,18 @@ describe("FavoritesPage paper collection", () => {
 		});
 		render(<FavoritesPage activeType="papers" />);
 
-		fireEvent.click(
-			await screen.findByRole("button", { name: "Clear papers" }),
-		);
-		const dialog = await screen.findByRole("alertdialog", {
+		fireEvent.click(await ui.find.button({ name: "Clear papers" }));
+		const dialog = await ui.find.alertdialog({
 			name: "Clear all saved papers?",
 		});
 		expect(apiMock.paperClear).not.toHaveBeenCalled();
-		fireEvent.click(within(dialog).getByRole("button", { name: "Clear" }));
+		fireEvent.click(ui.within(dialog).button({ name: "Clear" }));
 		await waitFor(() => expect(apiMock.paperClear).toHaveBeenCalledTimes(1));
 		expect(apiMock.clear).not.toHaveBeenCalled();
 		expect(await screen.findByText("No saved papers yet")).toBeTruthy();
 		// Clear is confirmed in a dialog, so its toast has no Undo.
 		expect(await screen.findByText("Removed 2 from Saved")).toBeTruthy();
-		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+		expect(ui.query.button({ name: "Undo" })).toBeNull();
 	});
 
 	it("shows an initial paper load failure and recovers on refresh", async () => {
@@ -428,17 +413,15 @@ describe("FavoritesPage paper collection", () => {
 			.mockResolvedValueOnce({ items: [savedPaper()], nextCursor: null });
 		render(<FavoritesPage activeType="papers" />);
 
-		expect((await screen.findByRole("alert")).textContent).toContain(
+		expect((await ui.find.alert()).textContent).toContain(
 			"Could not load saved favorites.",
 		);
 		expect(screen.queryByText(/no saved papers yet/i)).toBeNull();
-		fireEvent.click(
-			screen.getByRole("button", { name: "Refresh saved favorites" }),
-		);
+		fireEvent.click(ui.button({ name: "Refresh saved favorites" }));
 
 		expect(await screen.findByText("Saved Reasoning Paper")).toBeTruthy();
 		expect(apiMock.paperList).toHaveBeenCalledTimes(2);
-		expect(screen.queryByRole("alert")).toBeNull();
+		expect(ui.query.alert()).toBeNull();
 	});
 
 	it("shows saved papers loading, not an empty Saved page, while they load", async () => {
@@ -463,7 +446,7 @@ describe("FavoritesPage paper collection", () => {
 		apiMock.paperList.mockRejectedValue(new Error("load failed"));
 		render(<FavoritesPage />);
 
-		expect((await screen.findByRole("alert")).textContent).toContain(
+		expect((await ui.find.alert()).textContent).toContain(
 			"Could not load saved favorites.",
 		);
 		expect(screen.queryByText("No saved stories yet")).toBeNull();
@@ -477,12 +460,12 @@ describe("FavoritesPage paper collection", () => {
 		});
 		render(<RoutedFavorites />);
 
-		const papers = await screen.findByRole("tab", { name: "Papers 1" });
+		const papers = await ui.find.tab({ name: "Papers 1" });
 		await waitFor(() =>
 			expect(papers.getAttribute("aria-selected")).toBe("true"),
 		);
 
-		const stories = screen.getByRole("tab", { name: "Stories" });
+		const stories = ui.tab({ name: "Stories" });
 		fireEvent.click(stories);
 		await waitFor(() =>
 			expect(stories.getAttribute("aria-selected")).toBe("true"),
@@ -493,20 +476,16 @@ describe("FavoritesPage paper collection", () => {
 	it("exposes accessible URL-driven tabs", async () => {
 		const onTypeChange = vi.fn();
 		render(<UrlDrivenFavorites onTypeChange={onTypeChange} />);
-		const stories = screen.getByRole("tab", { name: /^Stories( \d+)?$/ });
-		const papers = screen.getByRole("tab", { name: /^Papers( \d+)?$/ });
+		const stories = ui.tab({ name: /^Stories( \d+)?$/ });
+		const papers = ui.tab({ name: /^Papers( \d+)?$/ });
 		expect(stories.getAttribute("aria-selected")).toBe("true");
 		expect(stories.getAttribute("tabindex")).toBe("0");
 		expect(papers.getAttribute("tabindex")).toBe("-1");
-		expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(
-			stories.id,
-		);
+		expect(ui.tabpanel().getAttribute("aria-labelledby")).toBe(stories.id);
 		fireEvent.click(papers);
 		expect(onTypeChange).toHaveBeenCalledWith("papers");
 		await waitFor(() =>
-			expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(
-				papers.id,
-			),
+			expect(ui.tabpanel().getAttribute("aria-labelledby")).toBe(papers.id),
 		);
 
 		const press = async (

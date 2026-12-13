@@ -42,6 +42,7 @@ vi.mock("#/hooks/useAuthSession", () => ({
 	}),
 }));
 
+import { ui } from "@hackerfeed/ui/testing/roles";
 import { FeedPage } from "#/components/pages/FeedPage";
 
 function readyIdsQuery(ids: number[]) {
@@ -103,23 +104,23 @@ describe("feed tabs", () => {
 	it("renders all three feed tabs", () => {
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		expect(screen.getByRole("tab", { name: /top/i })).toBeDefined();
-		expect(screen.getByRole("tab", { name: /new/i })).toBeDefined();
-		expect(screen.getByRole("tab", { name: /best/i })).toBeDefined();
+		expect(ui.tab({ name: /top/i })).toBeDefined();
+		expect(ui.tab({ name: /new/i })).toBeDefined();
+		expect(ui.tab({ name: /best/i })).toBeDefined();
 	});
 
 	it("'Top' tab is active (aria-selected=true) by default", () => {
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		const topBtn = screen.getByRole("tab", { name: /^top$/i });
+		const topBtn = ui.tab({ name: /^top$/i });
 		expect(topBtn.getAttribute("aria-selected")).toBe("true");
 	});
 
 	it("'New' and 'Best' tabs are inactive (aria-selected=false) by default", () => {
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		const newBtn = screen.getByRole("tab", { name: /^new$/i });
-		const bestBtn = screen.getByRole("tab", { name: /^best$/i });
+		const newBtn = ui.tab({ name: /^new$/i });
+		const bestBtn = ui.tab({ name: /^best$/i });
 		expect(newBtn.getAttribute("aria-selected")).toBe("false");
 		expect(bestBtn.getAttribute("aria-selected")).toBe("false");
 	});
@@ -135,23 +136,21 @@ describe("tab switching", () => {
 	it("clicking 'New' makes it the active tab", () => {
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		fireEvent.click(screen.getByRole("tab", { name: /^new$/i }));
+		fireEvent.click(ui.tab({ name: /^new$/i }));
 
-		expect(
-			screen.getByRole("tab", { name: /^new$/i }).getAttribute("aria-selected"),
-		).toBe("true");
+		expect(ui.tab({ name: /^new$/i }).getAttribute("aria-selected")).toBe(
+			"true",
+		);
 	});
 
 	it("clicking 'Best' makes it the active tab", () => {
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		fireEvent.click(screen.getByRole("tab", { name: /^best$/i }));
+		fireEvent.click(ui.tab({ name: /^best$/i }));
 
-		expect(
-			screen
-				.getByRole("tab", { name: /^best$/i })
-				.getAttribute("aria-selected"),
-		).toBe("true");
+		expect(ui.tab({ name: /^best$/i }).getAttribute("aria-selected")).toBe(
+			"true",
+		);
 	});
 
 	const requestedFeeds = () =>
@@ -164,7 +163,7 @@ describe("tab switching", () => {
 
 		expect(requestedFeeds()).toEqual(new Set(["top"]));
 
-		fireEvent.click(screen.getByRole("tab", { name: /^new$/i }));
+		fireEvent.click(ui.tab({ name: /^new$/i }));
 
 		expect(requestedFeeds()).toEqual(new Set(["top", "new"]));
 	});
@@ -180,50 +179,48 @@ describe("tab switching", () => {
 	it("switching tab deactivates the previously active tab", () => {
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		fireEvent.click(screen.getByRole("tab", { name: /^new$/i }));
+		fireEvent.click(ui.tab({ name: /^new$/i }));
 
-		expect(
-			screen.getByRole("tab", { name: /^top$/i }).getAttribute("aria-selected"),
-		).toBe("false");
+		expect(ui.tab({ name: /^top$/i }).getAttribute("aria-selected")).toBe(
+			"false",
+		);
 	});
 
 	it("switching to 'New' deactivates other tabs", () => {
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		fireEvent.click(screen.getByRole("tab", { name: /^new$/i }));
+		fireEvent.click(ui.tab({ name: /^new$/i }));
 
-		expect(
-			screen.getByRole("tab", { name: /^top$/i }).getAttribute("aria-selected"),
-		).toBe("false");
-		expect(
-			screen
-				.getByRole("tab", { name: /^best$/i })
-				.getAttribute("aria-selected"),
-		).toBe("false");
+		expect(ui.tab({ name: /^top$/i }).getAttribute("aria-selected")).toBe(
+			"false",
+		);
+		expect(ui.tab({ name: /^best$/i }).getAttribute("aria-selected")).toBe(
+			"false",
+		);
 	});
 
 	it("switching to 'Best' deactivates other tabs", () => {
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		fireEvent.click(screen.getByRole("tab", { name: /^best$/i }));
+		fireEvent.click(ui.tab({ name: /^best$/i }));
 
-		expect(
-			screen.getByRole("tab", { name: /^top$/i }).getAttribute("aria-selected"),
-		).toBe("false");
-		expect(
-			screen.getByRole("tab", { name: /^new$/i }).getAttribute("aria-selected"),
-		).toBe("false");
+		expect(ui.tab({ name: /^top$/i }).getAttribute("aria-selected")).toBe(
+			"false",
+		);
+		expect(ui.tab({ name: /^new$/i }).getAttribute("aria-selected")).toBe(
+			"false",
+		);
 	});
 
 	it("switching back to 'Top' reactivates it", () => {
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		fireEvent.click(screen.getByRole("tab", { name: /^new$/i }));
-		fireEvent.click(screen.getByRole("tab", { name: /^top$/i }));
+		fireEvent.click(ui.tab({ name: /^new$/i }));
+		fireEvent.click(ui.tab({ name: /^top$/i }));
 
-		expect(
-			screen.getByRole("tab", { name: /^top$/i }).getAttribute("aria-selected"),
-		).toBe("true");
+		expect(ui.tab({ name: /^top$/i }).getAttribute("aria-selected")).toBe(
+			"true",
+		);
 	});
 });
 
@@ -237,9 +234,7 @@ describe("empty state", () => {
 		// Activity renders all three panes in the DOM (hidden ones get display:none),
 		// so use getAllBy* and assert at least one match.
 		expect(screen.getAllByText(/nothing here yet/i).length).toBeGreaterThan(0);
-		expect(
-			screen.getAllByRole("button", { name: /refresh feed/i }).length,
-		).toBeGreaterThan(0);
+		expect(ui.all.button({ name: /refresh feed/i }).length).toBeGreaterThan(0);
 	});
 });
 
@@ -255,7 +250,7 @@ describe("error state", () => {
 		render(<FeedPage />, { wrapper: Wrapper });
 
 		expect(screen.getByText("Feed unavailable")).toBeDefined();
-		expect(screen.getByRole("button", { name: /retry/i })).toBeDefined();
+		expect(ui.button({ name: /retry/i })).toBeDefined();
 		consoleError.mockRestore();
 	});
 });
@@ -283,9 +278,7 @@ describe("ready state", () => {
 
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		expect(
-			screen.getAllByRole("button", { name: /load \d+ more/i }).length,
-		).toBeGreaterThan(0);
+		expect(ui.all.button({ name: /load \d+ more/i }).length).toBeGreaterThan(0);
 	});
 
 	it("does not show 'Load more' when all stories fit on the first page", () => {
@@ -295,8 +288,6 @@ describe("ready state", () => {
 
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		expect(
-			screen.queryAllByRole("button", { name: /load \d+ more/i }),
-		).toHaveLength(0);
+		expect(ui.queryAll.button({ name: /load \d+ more/i })).toHaveLength(0);
 	});
 });

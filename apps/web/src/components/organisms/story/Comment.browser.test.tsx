@@ -1,4 +1,5 @@
 import type { HackerNewsCommentRecord } from "@hackerfeed/entity-state/hacker-news";
+import { ui } from "@hackerfeed/ui/testing/roles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { Suspense } from "react";
@@ -41,7 +42,7 @@ describe("Comment replies", () => {
 			</QueryClientProvider>,
 		);
 
-		const trigger = screen.getByRole("button", { name: /1 reply/ });
+		const trigger = ui.button({ name: /1 reply/ });
 		trigger.focus();
 		await act(async () => trigger.click());
 
@@ -67,9 +68,9 @@ describe("Comment replies", () => {
 
 		rerender(tree("expand", 1));
 		expect(await screen.findByText("Comment 2")).toBeTruthy();
-		expect(screen.getByRole("button", { name: /Hide replies/ })).toBeTruthy();
+		expect(ui.button({ name: /Hide replies/ })).toBeTruthy();
 
 		rerender(tree("collapse", 2));
-		expect(await screen.findByRole("button", { name: /1 reply/ })).toBeTruthy();
+		expect(await ui.find.button({ name: /1 reply/ })).toBeTruthy();
 	});
 });

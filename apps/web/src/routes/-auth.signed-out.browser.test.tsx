@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +11,7 @@ vi.mock("@tanstack/react-router", async () => ({
 
 vi.mock("#/hooks/useAuthSession", () => authMock);
 
+import { ui } from "@hackerfeed/ui/testing/roles";
 import { Route } from "./auth.signed-out";
 
 // createFileRoute is mocked to return its options, so the component sits on Route.
@@ -23,10 +24,8 @@ describe("SignedOutPage", () => {
 	it("confirms logout and offers a new sign-in flow", () => {
 		render(<SignedOutPage />);
 
-		expect(
-			screen.getByRole("heading", { name: "You’re signed out" }),
-		).toBeDefined();
-		fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+		expect(ui.heading({ name: "You’re signed out" })).toBeDefined();
+		fireEvent.click(ui.button({ name: "Sign in" }));
 
 		expect(authMock.signIn).toHaveBeenCalledWith("/");
 	});
