@@ -2,6 +2,7 @@ import type {
 	HackerNewsCommentRecord,
 	HackerNewsStoryRecord,
 } from "@hackerfeed/entity-state/hacker-news";
+import { ui } from "@hackerfeed/ui/testing/roles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	createMemoryHistory,
@@ -13,13 +14,7 @@ import {
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RouteAnnouncer } from "#/components/organisms/layout/RouteAnnouncer";
 import { Route as StoryRoute } from "#/routes/story.$storyId";
@@ -137,22 +132,18 @@ describe("opening a story", () => {
 		network.story = slowStory.promise;
 		renderApp(queryClient);
 
-		fireEvent.click(await screen.findByRole("link", { name: title }));
+		fireEvent.click(await ui.find.link({ name: title }));
 
-		const loading = await screen.findByRole("status", {
-			name: "Loading story",
-		});
+		const loading = await ui.find.status({ name: "Loading story" });
 		expect(loading.getAttribute("aria-busy")).toBe("true");
-		expect(screen.queryByRole("link", { name: title })).toBeNull();
+		expect(ui.query.link({ name: title })).toBeNull();
 
 		slowStory.resolve(story);
 
 		expect(
-			await screen.findByRole("heading", {
-				name: `Discussion for ${story.id}`,
-			}),
+			await ui.find.heading({ name: `Discussion for ${story.id}` }),
 		).toBeTruthy();
-		expect(screen.queryByRole("status", { name: "Loading story" })).toBeNull();
+		expect(ui.query.status({ name: "Loading story" })).toBeNull();
 	});
 
 	it("announces that the story is loading, then its title once it opens", async () => {
@@ -162,7 +153,7 @@ describe("opening a story", () => {
 		const announcement = () =>
 			document.querySelector('output[aria-live="polite"]')?.textContent;
 
-		fireEvent.click(await screen.findByRole("link", { name: title }));
+		fireEvent.click(await ui.find.link({ name: title }));
 
 		await waitFor(() => expect(announcement()).toBe("Loading page"));
 
@@ -183,12 +174,10 @@ describe("opening a story", () => {
 		});
 		observer.observe(document.body, { childList: true, subtree: true });
 
-		fireEvent.click(await screen.findByRole("link", { name: title }));
+		fireEvent.click(await ui.find.link({ name: title }));
 
 		expect(
-			await screen.findByRole("heading", {
-				name: `Discussion for ${story.id}`,
-			}),
+			await ui.find.heading({ name: `Discussion for ${story.id}` }),
 		).toBeTruthy();
 		observer.disconnect();
 		expect(flashed).toBe(false);

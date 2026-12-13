@@ -1,7 +1,7 @@
-import type { Page } from "@playwright/test";
 import { open } from "./support/checks";
 import { articleStory, showHnStories, threadStory } from "./support/data";
 import { expect, test } from "./support/fixtures";
+import type { RoleLocators } from "./support/roles";
 
 test("Expand all and Collapse all open and close every reply", async ({
 	page,
@@ -42,18 +42,20 @@ const storyLinks = [
 	{
 		entry: "a Show HN title",
 		story: showHnStories[0],
-		link: (page: Page) =>
-			page
-				.getByRole("heading", {
-					name: (showHnStories[0]?.title ?? "").replace(/^Show HN: /, ""),
-				})
-				.getByRole("link"),
+		link: (ui: RoleLocators) =>
+			ui
+				.within(
+					ui.heading({
+						name: (showHnStories[0]?.title ?? "").replace(/^Show HN: /, ""),
+					}),
+				)
+				.link(),
 	},
 	{
 		entry: "a story's comments link",
 		story: articleStory,
-		link: (page: Page) =>
-			page.getByRole("link", {
+		link: (ui: RoleLocators) =>
+			ui.link({
 				name: new RegExp(
 					`^\\d+ comments?: ${escapeRegExp(articleStory.title ?? "")}$`,
 				),
@@ -64,21 +66,18 @@ const storyLinks = [
 for (const { entry, story, link } of storyLinks) {
 	test(`opening ${entry} shows the story skeleton until the story loads`, async ({
 		page,
+		ui,
 	}) => {
 		await open(page, "/");
-		await link(page).click();
-		await expect(
-			page.getByRole("status", { name: "Loading story" }),
-		).toBeVisible();
+		await link(ui).click();
+		await expect(ui.status({ name: "Loading story" })).toBeVisible();
 		await expect(page).toHaveURL(`/story/${story?.id}`);
 		await expect(
-			page.getByRole("heading", {
+			ui.heading({
 				level: 1,
 				name: (story?.title ?? "").replace(/^Show HN: /, ""),
 			}),
 		).toBeVisible();
-		await expect(
-			page.getByRole("status", { name: "Loading story" }),
-		).toHaveCount(0);
+		await expect(ui.status({ name: "Loading story" })).toHaveCount(0);
 	});
 }
