@@ -1,5 +1,5 @@
 import { createInMemoryApi } from "@hackerfeed/api-pipeline/in-memory";
-import { demoUser } from "#/demo-data/database/app-users";
+import { demoUser } from "#/demo-data/entities/app-users";
 import { createDemoDatabase } from "./demo-database";
 
 /** The API itself over the in-memory database, signed in as the demo reader. */

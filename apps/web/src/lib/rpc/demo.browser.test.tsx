@@ -5,8 +5,8 @@ import { paperEditionOutputSchema } from "@hackerfeed/entity-state/papers";
 import { storiesLastViewedOutputSchema } from "@hackerfeed/entity-state/view-activity";
 import { render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { storyRows } from "#/demo-data/database/stories";
 import { dailyPapers } from "#/demo-data/entities/daily-papers";
+import * as stories from "#/demo-data/entities/stories";
 import { matchesFilters } from "#/lib/papers/presentation";
 import { createDemoApi } from "./demo";
 
@@ -69,7 +69,7 @@ describe("fixture demo", () => {
 			});
 			const views = storiesLastViewedOutputSchema.parse(
 				await api.views.storiesLastViewed({
-					hnStoryIds: storyRows.map((story) => story.hnStoryId),
+					hnStoryIds: stories.rows.map((story) => story.hnStoryId),
 				}),
 			);
 			expect(views).toHaveLength(6);
@@ -81,7 +81,7 @@ describe("fixture demo", () => {
 		}
 	});
 
-	it("serves the snapshot's paper edition, authors, keywords and saved papers", async () => {
+	it("serves the demo day's paper edition, authors, keywords and saved papers", async () => {
 		const api = await createDemoApi();
 		const edition = paperEditionOutputSchema.parse(
 			await api.papers.edition({}),
@@ -90,7 +90,7 @@ describe("fixture demo", () => {
 		const withKeywords = dailyPapers.find(
 			(paper) => paper.keywords.length > 0 && paper.authors.length > 0,
 		);
-		if (!withKeywords) throw new Error("snapshot has no paper with keywords");
+		if (!withKeywords) throw new Error("no demo paper has keywords");
 		const served = edition.papers.find(
 			(paper) => paper.arxivId === withKeywords.arxivId,
 		);

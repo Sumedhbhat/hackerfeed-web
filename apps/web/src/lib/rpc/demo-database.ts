@@ -5,8 +5,8 @@ import {
 } from "@hackerfeed/api-pipeline/in-memory";
 import type { Database } from "sql.js";
 import initSqlJs from "sql.js/dist/sql-wasm-inline.js";
-import { fixtureTables } from "#/demo-data/database";
 import { DEMO_DATE } from "#/demo-data/defaults";
+import { fixtureTables } from "#/demo-data/entities";
 
 type Method = "run" | "all" | "values" | "get";
 
@@ -33,7 +33,7 @@ function query(
 
 /**
  * Moves the seeded history so it ends today: fixture times are the reader's
- * own wall-clock times on the snapshot's day, stored as UTC like the API does.
+ * own wall-clock times on the demo day, stored as UTC like the API does.
  * Times still ahead of now are held at now, so a new view always wins.
  */
 function seededHistoryShift(now = new Date()) {

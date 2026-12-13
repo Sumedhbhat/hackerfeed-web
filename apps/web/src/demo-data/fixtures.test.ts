@@ -2,7 +2,7 @@ import * as schema from "@hackerfeed/entity-state/tables";
 import { getTableColumns, getTableName, is } from "drizzle-orm";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { describe, expect, it, vi } from "vitest";
-import { type FixtureRow, fixtureTables } from "./database";
+import { type FixtureRow, fixtureTables } from "./entities";
 import { type DemoItem, feeds, items } from "./hacker-news";
 
 const tables: SQLiteTable[] = Object.values(schema).filter((value) =>
@@ -123,7 +123,7 @@ describe("demo Hacker News items", () => {
 		}
 	});
 
-	it("links comments to existing parents and never counts fewer than it has", () => {
+	it("links comments to existing parents and counts every comment", () => {
 		for (const item of items) {
 			for (const kid of item.kids ?? []) {
 				const child = byId.get(kid);
@@ -132,10 +132,8 @@ describe("demo Hacker News items", () => {
 					`comment ${kid}`,
 				).toBe(item.id);
 			}
-			// The snapshot keeps a sample of each thread, while `descendants` is
-			// Hacker News's real count, so it may be larger, never smaller.
 			if (item.type === "story") {
-				expect(item.descendants, `story ${item.id}`).toBeGreaterThanOrEqual(
+				expect(item.descendants, `story ${item.id}`).toBe(
 					countDescendants(item),
 				);
 			}

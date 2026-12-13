@@ -28,14 +28,13 @@ test("Ask HN and Show HN posts open their discussion here", async ({
 	page,
 	ui,
 }) => {
-	test.skip(!discussionStory, "today's snapshot has no Ask HN / Show HN post");
 	await open(page, "/");
-	const title = (discussionStory?.title ?? "").replace(/^(Ask|Show) HN: /, "");
+	const title = (discussionStory.title ?? "").replace(/^(Ask|Show) HN: /, "");
 	await ui
 		.within(ui.heading({ name: title }))
 		.link()
 		.click();
-	await expect(page).toHaveURL(`/story/${discussionStory?.id}`);
+	await expect(page).toHaveURL(`/story/${discussionStory.id}`);
 });
 
 test("Top, New and Best switch the feed", async ({ page, ui }) => {

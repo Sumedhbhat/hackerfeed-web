@@ -1,13 +1,17 @@
 import type { hfPapers } from "@hackerfeed/entity-state/tables";
 import { ingestedTimestamps } from "../defaults";
-import { dailyPapers } from "../entities/daily-papers";
+import { type DailyPaper, dailyPapers } from "./daily-papers";
 import { organizationId } from "./organizations";
 
-type Paper = typeof hfPapers.$inferSelect;
+export type Paper = typeof hfPapers.$inferSelect;
 
 export const paperId = (arxivId: string) => `demo-paper-${arxivId}`;
 
-export const paperRows: Paper[] = dailyPapers.map((paper) => ({
+/** The stored copy of a daily paper, as ingestion saves it. */
+export const createFrom = (
+	paper: DailyPaper,
+	fields: Partial<Paper> = {},
+): Paper => ({
 	id: paperId(paper.arxivId),
 	arxivId: paper.arxivId,
 	organizationId: paper.organization
@@ -25,4 +29,7 @@ export const paperRows: Paper[] = dailyPapers.map((paper) => ({
 	thumbnailUrl: null,
 	withdrawnAt: null,
 	...ingestedTimestamps,
-}));
+	...fields,
+});
+
+export const rows: Paper[] = dailyPapers.map((paper) => createFrom(paper));

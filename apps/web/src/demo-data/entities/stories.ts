@@ -1,11 +1,11 @@
 import type { stories } from "@hackerfeed/entity-state/tables";
-import type { HnThread } from "../entities/hn-stories";
-import * as hackerNews from "../hacker-news";
+import { threads } from "../hacker-news";
+import type { HnThread } from "./hn-stories";
 
-type Story = typeof stories.$inferSelect;
+export type Story = typeof stories.$inferSelect;
 
 /** The stored copy of a Hacker News story, as the app saves it on favorite. */
-export const storedStory = (
+export const createFrom = (
 	{ story }: HnThread,
 	fields: Partial<Story> = {},
 ): Story => ({
@@ -22,6 +22,6 @@ export const storedStory = (
 	...fields,
 });
 
-export const storyRows: Story[] = hackerNews.threads
+export const rows: Story[] = threads
 	.slice(0, 6)
-	.map((thread) => storedStory(thread));
+	.map((thread) => createFrom(thread));

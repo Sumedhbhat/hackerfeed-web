@@ -30,7 +30,7 @@ export const discussionStory = [...items.values()].find(
 	(item) =>
 		item.type === "story" &&
 		(!item.url || /^(Ask|Show) HN:/.test(item.title ?? "")),
-);
+) as Item;
 
 export const bestStories = feeds.best.map((id) => items.get(id) as Item);
 
