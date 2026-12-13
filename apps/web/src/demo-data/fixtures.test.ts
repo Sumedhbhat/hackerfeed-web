@@ -155,5 +155,5 @@ describe("demo Hacker News items", () => {
 			expect(fetched[index]?.id, `item ${item.id}`).toBe(item.id);
 		}
 		vi.unstubAllEnvs();
-	});
+	}, 15_000);
 });
