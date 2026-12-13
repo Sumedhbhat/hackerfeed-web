@@ -2,9 +2,9 @@
 	"fetchedAt": "2026-11-07T16:20:28.485Z",
 	"feeds": {
 		"top": [
-			50404599, 50868134, 50403052, 50865101, 50405649, 50399933, 50403066,
-			50352791, 50403097, 50391456, 50863119, 50377613, 50361417, 50356037,
-			50865651, 50397429, 50358094, 50360810, 50388001, 50399991
+			50404599, 50403052, 50405649, 50399933, 50403066, 50352791, 50403097,
+			50391456, 50377613, 50361417, 50356037, 50397429, 50358094, 50360810,
+			50388001, 50399991, 50402212, 50397219, 50361765, 50401740
 		],
 		"new": [
 			50405747, 50405744, 50405734, 50405704, 50405697, 50405688, 50405682,
@@ -192,6 +192,17 @@
 			"url": "https://kevinboone.me/tpwin.html"
 		},
 		{
+			"id": 50361765,
+			"by": "Foe",
+			"time": 1793769763,
+			"kids": [50402963, 50403806],
+			"type": "story",
+			"score": 65,
+			"title": "PostgreSQL Internals [pdf] (2023)",
+			"descendants": 6,
+			"url": "https://edu.postgrespro.com/postgresql_internals-14_en.pdf"
+		},
+		{
 			"id": 50405747,
 			"by": "rbanffy",
 			"time": 1794068246,
@@ -207,9 +218,20 @@
 			"time": 1794068069,
 			"type": "story",
 			"score": 2,
-			"title": "0rwx \u2013 A simple model of AI usage, inspired by Unix permissions",
+			"title": "0rwx – A simple model of AI usage, inspired by Unix permissions",
 			"descendants": 0,
 			"url": "https://0rwx.com/"
+		},
+		{
+			"id": 50401740,
+			"by": "benbreen",
+			"time": 1794027276,
+			"kids": [50404343, 50402059, 50402590, 50405370],
+			"type": "story",
+			"score": 161,
+			"title": "A barbarian tribe's mythic origin story is true, ancient DNA reveals",
+			"descendants": 134,
+			"url": "https://www.science.org/content/article/barbarian-tribe-s-mythic-origin-story-true-ancient-dna-reveals"
 		},
 		{
 			"id": 50405681,
@@ -242,13 +264,24 @@
 			"url": "https://en.wikipedia.org/wiki/Selective_mutism"
 		},
 		{
+			"id": 50402212,
+			"by": "geoffbp",
+			"time": 1794033544,
+			"kids": [50405503, 50405563, 50402919, 50404875],
+			"type": "story",
+			"score": 101,
+			"title": "The Components of Agent Memory",
+			"descendants": 58,
+			"url": "https://www.anthropic.com/research/components-of-agent-memory"
+		},
+		{
 			"id": 50377613,
 			"by": "zaiev",
 			"time": 1793875528,
 			"kids": [50405702, 50405538, 50404701, 50405173],
 			"type": "story",
 			"score": 34,
-			"title": "Show HN: Spindle \u2013 a full-featured, type-safe web framework for OCaml 5",
+			"title": "Show HN: Spindle – a full-featured, type-safe web framework for OCaml 5",
 			"descendants": 8,
 			"url": "https://github.com/hyphatech/spindle",
 			"text": "Spindle is a multicore-by-design, eio-native web framework for modern OCaml.<p>Its central idea is to provide an expressive, type-driven API and derive the rest: codecs, request validation, OpenAPI spec and frontend schemas (Zod and Melange). This keeps contracts in sync between server and client without maintaining separate definitions.<p>The framework includes an RFC-strict HTTP server, composable dependencies, WebSockets, SSE and high-level primitives for building MCP servers. It also provides production-ready essentials like distributed tracing, OT-compatible metrics, logging and other features you would expect. Speed was never the goal but the benchmarks show it running x2 faster than NestJS and x5 faster than FastAPI on a single core.<p>Give it a try.<p>Documentation: <a href=\"https:&#x2F;&#x2F;hyphatech.github.io&#x2F;spindle&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;hyphatech.github.io&#x2F;spindle&#x2F;</a>"
@@ -290,7 +323,7 @@
 			"time": 1794067672,
 			"type": "story",
 			"score": 3,
-			"title": "Datastructures-JS \u2013 The JavaScript data structures project",
+			"title": "Datastructures-JS – The JavaScript data structures project",
 			"descendants": 0,
 			"url": "https://github.com/datastructures-js"
 		},
@@ -310,7 +343,7 @@
 			"time": 1794067835,
 			"type": "story",
 			"score": 2,
-			"title": "BYD Yangwang U9 Xtreme electric car \u2013 503 km/h Top speed World Record [video]",
+			"title": "BYD Yangwang U9 Xtreme electric car – 503 km/h Top speed World Record [video]",
 			"descendants": 0,
 			"url": "https://www.youtube.com/watch?v=F0ZbbVUAx3c"
 		},
@@ -367,6 +400,17 @@
 			"title": "I built Winbux, a shared 4-digit code puzzle with a gift card prize",
 			"descendants": 1,
 			"url": "https://winbux.xyz/?lang=en"
+		},
+		{
+			"id": 50397219,
+			"by": "SerCe",
+			"time": 1793993618,
+			"kids": [50398529, 50397540, 50398007, 50397972],
+			"type": "story",
+			"score": 265,
+			"title": "Firecracker VM Escape: PwnEscape Part 2",
+			"descendants": 114,
+			"url": "https://pwn.ai/blog/firecracker-escape"
 		},
 		{
 			"id": 50388001,
@@ -606,7 +650,7 @@
 			"kids": [50405153, 50404604],
 			"type": "comment",
 			"parent": 50403052,
-			"text": "I played this when it was new, taking turns at the keyboard of my friend\u2019s gaming PC. Kind of wild to revisit on my phone today and have it work perfectly.<p>I wish the circumstances around abandonware games weren\u2019t so tenuous, there\u2019s so much great stuff out there and reverse engineering with AI unlocks all sorts of cool possibilities. The multiplayer features here have me thinking about other old games that could be brought online and how fun it could be. SimCity 2000 where all the neighboring cities are real and operated by other players\u2026"
+			"text": "I played this when it was new, taking turns at the keyboard of my friend’s gaming PC. Kind of wild to revisit on my phone today and have it work perfectly.<p>I wish the circumstances around abandonware games weren’t so tenuous, there’s so much great stuff out there and reverse engineering with AI unlocks all sorts of cool possibilities. The multiplayer features here have me thinking about other old games that could be brought online and how fun it could be. SimCity 2000 where all the neighboring cities are real and operated by other players…"
 		},
 		{
 			"id": 50405761,
@@ -663,7 +707,7 @@
 			"kids": [50402341, 50401883],
 			"type": "comment",
 			"parent": 50399933,
-			"text": "&gt; \u201cAnd a whole wave of new terminals and &quot;agentic&quot; coding tools, such as herdr and cmux, have been built on it rather than writing yet another emulator.\u201d<p>Mitchell could have easily snuck his competing product Rex in there but resisted. Respect."
+			"text": "&gt; “And a whole wave of new terminals and &quot;agentic&quot; coding tools, such as herdr and cmux, have been built on it rather than writing yet another emulator.”<p>Mitchell could have easily snuck his competing product Rex in there but resisted. Respect."
 		},
 		{
 			"id": 50400473,
@@ -730,7 +774,7 @@
 			"kids": [50404827, 50405710],
 			"type": "comment",
 			"parent": 50403066,
-			"text": "These law firms all using Harvey don\u2019t know that they are giving Harvey everything they need to integrate vertically and become the Amazon for law. Then you are at their whim for every client. Also, AI doesn\u2019t give you an edge if everyone is using the same cookie cutter solution."
+			"text": "These law firms all using Harvey don’t know that they are giving Harvey everything they need to integrate vertically and become the Amazon for law. Then you are at their whim for every client. Also, AI doesn’t give you an edge if everyone is using the same cookie cutter solution."
 		},
 		{
 			"id": 50404902,
@@ -739,7 +783,7 @@
 			"kids": [50405175],
 			"type": "comment",
 			"parent": 50403066,
-			"text": "As an aside: decoded.legal looks like an amazing resource for folks based in UK &#x2F; EU that need legal w software expertise. I haven\u2019t easily found similar folks in the US: does anyone have good recommendations for this?"
+			"text": "As an aside: decoded.legal looks like an amazing resource for folks based in UK &#x2F; EU that need legal w software expertise. I haven’t easily found similar folks in the US: does anyone have good recommendations for this?"
 		},
 		{
 			"id": 50405010,
@@ -866,7 +910,7 @@
 			"kids": [50403836, 50404189],
 			"type": "comment",
 			"parent": 50403097,
-			"text": "This is context for local LLMs like Siri so that when you say \u201cText James and tell him \u2026\u201d it knows which James you mean.<p>Likewise, you could say \u201cTell my boss I\u2019m not coming in tomorrow\u201d and it would have to know who your boss is.<p>We could get super angry about this, but seeing as it\u2019s fully local and doesn\u2019t leave the device, it really doesn\u2019t seem like a big deal. Is it much different to your car remembering who you call and where you go at what times for navigation purposes?"
+			"text": "This is context for local LLMs like Siri so that when you say “Text James and tell him …” it knows which James you mean.<p>Likewise, you could say “Tell my boss I’m not coming in tomorrow” and it would have to know who your boss is.<p>We could get super angry about this, but seeing as it’s fully local and doesn’t leave the device, it really doesn’t seem like a big deal. Is it much different to your car remembering who you call and where you go at what times for navigation purposes?"
 		},
 		{
 			"id": 50405334,
@@ -957,7 +1001,7 @@
 			"kids": [50395071, 50394705],
 			"type": "comment",
 			"parent": 50391456,
-			"text": "From my perspective, owning a truck and SUV and using them differently for various use cases, the cybertruck is neither. So even if I ignore everything else I feel about it\u2019s aesthetic, Musk, politics, etc. It simply does not serve many real world needs that I have. It put itself in a very narrow box of, only people that really like this quirky design and also like&#x2F;feel indifferent to the tangential stuff will want to buy this truck. Oh, also you have to be able to afford it too. This is such a small addressable market for a vehicle to target. Was never going to work.<p>However, it provided content and distraction and kept the stock high longer than it should have and I feel like that\u2019s what Musk continues to excel at."
+			"text": "From my perspective, owning a truck and SUV and using them differently for various use cases, the cybertruck is neither. So even if I ignore everything else I feel about it’s aesthetic, Musk, politics, etc. It simply does not serve many real world needs that I have. It put itself in a very narrow box of, only people that really like this quirky design and also like&#x2F;feel indifferent to the tangential stuff will want to buy this truck. Oh, also you have to be able to afford it too. This is such a small addressable market for a vehicle to target. Was never going to work.<p>However, it provided content and distraction and kept the stock high longer than it should have and I feel like that’s what Musk continues to excel at."
 		},
 		{
 			"id": 50396106,
@@ -982,7 +1026,7 @@
 			"time": 1793984630,
 			"type": "comment",
 			"parent": 50394025,
-			"text": "Another way to view this is that driving a cybertruck every day is quite wasteful (no different than driving a full size gas pickup every day). One recharge cycle in a cybertruck uses enough energy to power a typical home for 8 days, 130kWh. If you aren\u2019t doing truck things with it, it\u2019s better to drive a more efficient EV or hybrid car. It uses almost twice as much Wh per mile compared to a model Y.<p>I think this is why these EV trucks don\u2019t do well (ford also cancelled the F150 lightning). For truck things, they aren\u2019t particularly capable (you\u2019d get less than 100 miles towing). For daily driving duty, a car or small suv is much more efficient. You can power your home during a storm from most EVs these days, you\u2019d just have to top it up more often"
+			"text": "Another way to view this is that driving a cybertruck every day is quite wasteful (no different than driving a full size gas pickup every day). One recharge cycle in a cybertruck uses enough energy to power a typical home for 8 days, 130kWh. If you aren’t doing truck things with it, it’s better to drive a more efficient EV or hybrid car. It uses almost twice as much Wh per mile compared to a model Y.<p>I think this is why these EV trucks don’t do well (ford also cancelled the F150 lightning). For truck things, they aren’t particularly capable (you’d get less than 100 miles towing). For daily driving duty, a car or small suv is much more efficient. You can power your home during a storm from most EVs these days, you’d just have to top it up more often"
 		},
 		{
 			"id": 50393715,
@@ -1063,7 +1107,7 @@
 			"time": 1794066583,
 			"type": "comment",
 			"parent": 50377613,
-			"text": "Will keep an eye on this project, love me some Ocaml! Do you have an example of it deployed and in use?<p>Don\u2019t like the \u201cfresh off the AI block\u201d feeling of the website but could be a bit more confident if I could see it used in the actual wild!"
+			"text": "Will keep an eye on this project, love me some Ocaml! Do you have an example of it deployed and in use?<p>Don’t like the “fresh off the AI block” feeling of the website but could be a bit more confident if I could see it used in the actual wild!"
 		},
 		{
 			"id": 50404737,
@@ -1080,7 +1124,7 @@
 			"kids": [50405297],
 			"type": "comment",
 			"parent": 50361417,
-			"text": "Why is the input latency so bad on the display? The touch&#x2F;draw visibly lags behind by 500ms or more, is that an issue with the software or with the hardware? Also seems to be an issue with registering touches, as Kornacki often has to press two or more times when toggling between screens.<p>IMO we should have the technology to make the input lag an order of magnitude smaller, right? I didn\u2019t see any mention of latency on the blog post so I\u2019m wondering if the author doesn\u2019t see it as a problem."
+			"text": "Why is the input latency so bad on the display? The touch&#x2F;draw visibly lags behind by 500ms or more, is that an issue with the software or with the hardware? Also seems to be an issue with registering touches, as Kornacki often has to press two or more times when toggling between screens.<p>IMO we should have the technology to make the input lag an order of magnitude smaller, right? I didn’t see any mention of latency on the blog post so I’m wondering if the author doesn’t see it as a problem."
 		},
 		{
 			"id": 50405323,
@@ -1097,7 +1141,7 @@
 			"kids": [50405750, 50404919],
 			"type": "comment",
 			"parent": 50361417,
-			"text": "&gt; The workflow on election night, from my couch: edit some JSON, VPN into the NBC network, SSH into the server, git pull from master, pm2 restart all, text the producer that it&#x27;s updated \u2014 then watch my change go out on air a few minutes later through Hulu. Doing that live in an emergency and seeing it on television minutes later is a pretty cool feeling.<p>Less &quot;cool&quot; and more asking for trouble if you make one misplaced comma, quote, or curly brace. The entire apps crashes and shows nothing to the broadcast audience or worse an error screen they&#x27;ll screencap and meme."
+			"text": "&gt; The workflow on election night, from my couch: edit some JSON, VPN into the NBC network, SSH into the server, git pull from master, pm2 restart all, text the producer that it&#x27;s updated — then watch my change go out on air a few minutes later through Hulu. Doing that live in an emergency and seeing it on television minutes later is a pretty cool feeling.<p>Less &quot;cool&quot; and more asking for trouble if you make one misplaced comma, quote, or curly brace. The entire apps crashes and shows nothing to the broadcast audience or worse an error screen they&#x27;ll screencap and meme."
 		},
 		{
 			"id": 50405750,
@@ -1113,7 +1157,7 @@
 			"time": 1794062260,
 			"type": "comment",
 			"parent": 50404615,
-			"text": "True but on election night you\u2019re just changing things from null to one of two strings.<p>I\u2019ve spent 17 years in news and it\u2019s not uncommon to operate short term journalistic stuff off a Google sheet or xml file. It\u2019s basically fine."
+			"text": "True but on election night you’re just changing things from null to one of two strings.<p>I’ve spent 17 years in news and it’s not uncommon to operate short term journalistic stuff off a Google sheet or xml file. It’s basically fine."
 		},
 		{
 			"id": 50405297,
@@ -1222,7 +1266,7 @@
 			"time": 1793996658,
 			"type": "comment",
 			"parent": 50397921,
-			"text": "&gt; My theory is that if you make Qwen understand you, Qwen can elaborate as much as needed to get any of those models get good results, because it&#x27;s filling in details.<p>How is this different than just telling the model you\u2019re using to fill in the gaps itself?<p>If you\u2019re not manually reviewing the intermediate hop, how does that add to the \u201cunderstanding you\u201d?"
+			"text": "&gt; My theory is that if you make Qwen understand you, Qwen can elaborate as much as needed to get any of those models get good results, because it&#x27;s filling in details.<p>How is this different than just telling the model you’re using to fill in the gaps itself?<p>If you’re not manually reviewing the intermediate hop, how does that add to the “understanding you”?"
 		},
 		{
 			"id": 50403106,
@@ -1230,7 +1274,7 @@
 			"time": 1794044945,
 			"type": "comment",
 			"parent": 50402239,
-			"text": "Kind of offtopic, but I was kind of horrified by the rather blas\u00e9 presentation of massive privacy invasion at scale, too. But there&#x27;s clearly no stopping it technically, it will have to be handled by legislation, and the only hope of that happening is some kind of huge scandal."
+			"text": "Kind of offtopic, but I was kind of horrified by the rather blasé presentation of massive privacy invasion at scale, too. But there&#x27;s clearly no stopping it technically, it will have to be handled by legislation, and the only hope of that happening is some kind of huge scandal."
 		},
 		{
 			"id": 50404182,
@@ -1255,7 +1299,7 @@
 			"kids": [50405610],
 			"type": "comment",
 			"parent": 50358094,
-			"text": "Cool idea! I approve of the privacy oriented design. But it looks like you didn\u2019t actually test this on iOS as automatic text correction is completely broken.<p>Also your website appears to have been written and generated entirely with an LLM. That doesn\u2019t inspire trust."
+			"text": "Cool idea! I approve of the privacy oriented design. But it looks like you didn’t actually test this on iOS as automatic text correction is completely broken.<p>Also your website appears to have been written and generated entirely with an LLM. That doesn’t inspire trust."
 		},
 		{
 			"id": 50405622,
@@ -1271,7 +1315,7 @@
 			"time": 1794067184,
 			"type": "comment",
 			"parent": 50358094,
-			"text": "We should chat (check bio)! For almost a decade now I\u2019ve been working on a writing tool that might benefit from it. I build occasional forks with procgen on top it. That being said better bidi handling is something I\u2019m most interested in.<p>Enso.sonnet.io - what I\u2019m talking about.<p>(On untested.sonnet.io you\u2019ll find notes about the experiments &#x2F; toys related)"
+			"text": "We should chat (check bio)! For almost a decade now I’ve been working on a writing tool that might benefit from it. I build occasional forks with procgen on top it. That being said better bidi handling is something I’m most interested in.<p>Enso.sonnet.io - what I’m talking about.<p>(On untested.sonnet.io you’ll find notes about the experiments &#x2F; toys related)"
 		},
 		{
 			"id": 50405610,
@@ -1279,7 +1323,7 @@
 			"time": 1794067039,
 			"type": "comment",
 			"parent": 50405554,
-			"text": "There\u2019s no better way to get a lot of testers than to have a Show HN.<p>I\u2019ll confirm - there are cursor bugs on iOS. Both on newlines and autocorrect.<p>I\u2019m personally more forgiving of an LLM \u201chelped\u201d site, if it looks like there was a human in the loop for the process. An LLM has more context about the design goals and architecture than the reader, so if it\u2019s an informative page, I\u2019m not personally bothered.<p>But I\u2019m probably in the minority."
+			"text": "There’s no better way to get a lot of testers than to have a Show HN.<p>I’ll confirm - there are cursor bugs on iOS. Both on newlines and autocorrect.<p>I’m personally more forgiving of an LLM “helped” site, if it looks like there was a human in the loop for the process. An LLM has more context about the design goals and architecture than the reader, so if it’s an informative page, I’m not personally bothered.<p>But I’m probably in the minority."
 		},
 		{
 			"id": 50404893,
@@ -1287,7 +1331,7 @@
 			"time": 1794062119,
 			"type": "comment",
 			"parent": 50360810,
-			"text": "What a coincidence that I visited the Akrotiri ruins only a few weeks ago. It was truly remarkable. Unlike Pompeii, the people of ancient Thera appear to have been familiar enough with volcanoes to know to evacuate well ahead of the eruption. No remains of valuables, pets, or humans have been discovered at the site. Still, much about the life and culture of these people is able to be learned from their architecture, visual culture, and more. The remains of Linear A tablets and frescos have strongly associated it with Minoan civilization (though the guide we had at the site was careful to not to simply call the people \u201cMinoans\u201d)."
+			"text": "What a coincidence that I visited the Akrotiri ruins only a few weeks ago. It was truly remarkable. Unlike Pompeii, the people of ancient Thera appear to have been familiar enough with volcanoes to know to evacuate well ahead of the eruption. No remains of valuables, pets, or humans have been discovered at the site. Still, much about the life and culture of these people is able to be learned from their architecture, visual culture, and more. The remains of Linear A tablets and frescos have strongly associated it with Minoan civilization (though the guide we had at the site was careful to not to simply call the people “Minoans”)."
 		},
 		{
 			"id": 50401229,
@@ -1356,7 +1400,7 @@
 			"kids": [50394128, 50394728],
 			"type": "comment",
 			"parent": 50388001,
-			"text": "More information needed. Was this a sneakernet? No one thought of replacing with a floppy emulator and SD cards? All of the data can fit into 1.44MB?<p>If the last one is true, devs take note. If FAA can rely on slow, small storage for safety critical applications, you probably can reduce the resource requirements for your app and improve your customers\u2019 experience and extend the life of their hardware."
+			"text": "More information needed. Was this a sneakernet? No one thought of replacing with a floppy emulator and SD cards? All of the data can fit into 1.44MB?<p>If the last one is true, devs take note. If FAA can rely on slow, small storage for safety critical applications, you probably can reduce the resource requirements for your app and improve your customers’ experience and extend the life of their hardware."
 		},
 		{
 			"id": 50405237,
@@ -1372,7 +1416,7 @@
 			"time": 1794062106,
 			"type": "comment",
 			"parent": 50404836,
-			"text": "Using numbers I think sound big and ridiculous, I don\u2019t see how you spend more than $1m&#x2F;per airport x ~500 commercial airports for compute and work stations, maybe another, $2m per airport for cable runs, radars and radios, and the like, and maybe ~$1b on software development (it\u2019s the government) that\u2019s $2.5b rounded up $3b I can\u2019t fathom $42.5b"
+			"text": "Using numbers I think sound big and ridiculous, I don’t see how you spend more than $1m&#x2F;per airport x ~500 commercial airports for compute and work stations, maybe another, $2m per airport for cable runs, radars and radios, and the like, and maybe ~$1b on software development (it’s the government) that’s $2.5b rounded up $3b I can’t fathom $42.5b"
 		},
 		{
 			"id": 50394128,
@@ -1380,7 +1424,7 @@
 			"time": 1793981144,
 			"type": "comment",
 			"parent": 50393856,
-			"text": "&gt; devs take note<p>There\u2019s been an incredible expansion of computer hardware and networking in every dimension since the heyday of the floppy.  And the floppy itself was a huge step up from technology of even a few years prior.<p>Your comment could have been made in any year since 1950, and it would have been both correct and irrelevant outside the areas most resistant to hardware upgrades.  FAA is conservative, and should be, but the rest of us have supercomputers in our pockets.<p>Have software developers abused the hardware capabilities they have been granted? Of course they have.  I\u2019d love to see some care put into that.  But beyond the basics, hand-twiddled hyperoptimizations are now an exercise for craftspeople. Or\u2026AI?"
+			"text": "&gt; devs take note<p>There’s been an incredible expansion of computer hardware and networking in every dimension since the heyday of the floppy.  And the floppy itself was a huge step up from technology of even a few years prior.<p>Your comment could have been made in any year since 1950, and it would have been both correct and irrelevant outside the areas most resistant to hardware upgrades.  FAA is conservative, and should be, but the rest of us have supercomputers in our pockets.<p>Have software developers abused the hardware capabilities they have been granted? Of course they have.  I’d love to see some care put into that.  But beyond the basics, hand-twiddled hyperoptimizations are now an exercise for craftspeople. Or…AI?"
 		},
 		{
 			"id": 50395501,
@@ -1421,7 +1465,7 @@
 			"kids": [50401600, 50401877],
 			"type": "comment",
 			"parent": 50399991,
-			"text": "\u201cNone of the companies admitted fault or liability. They did, however, agree to stop providing Realpage with their nonpublic data for use as an input in Realpage\u2019s revenue management system\u2019s price recommendations, and to stop using Realpage\u2019s RMS in ways that use competitors\u2019 non-public data to inform pricing recommendations\u201d.<p>Okay but Realpage has a decade of real pricing data that it can use to continue informing these rental companies and outside of them having extremely hard boundaries in their service this is just going to happen again.<p>This doesn\u2019t do a whole lot to address the actual issue, and these companies aren\u2019t going to stop colluding over a wrist slap like this."
+			"text": "“None of the companies admitted fault or liability. They did, however, agree to stop providing Realpage with their nonpublic data for use as an input in Realpage’s revenue management system’s price recommendations, and to stop using Realpage’s RMS in ways that use competitors’ non-public data to inform pricing recommendations”.<p>Okay but Realpage has a decade of real pricing data that it can use to continue informing these rental companies and outside of them having extremely hard boundaries in their service this is just going to happen again.<p>This doesn’t do a whole lot to address the actual issue, and these companies aren’t going to stop colluding over a wrist slap like this."
 		},
 		{
 			"id": 50403394,
@@ -1480,7 +1524,7 @@
 			"time": 1794050842,
 			"type": "comment",
 			"parent": 50403394,
-			"text": "The fact that the number of houses owned by large corporations is so low as to be insignificant shows that it\u2019s basically 0% of the cause. (I\u2019m assuming you\u2019re not against a landlord who owns a small number of properties forming an LLC, but mean companies that rent lots of properties.)<p>It is a supply issue caused by local building codes and zoning. Full stop. Everything else is just pretending to do something about the problem, and corporations are just scapegoats."
+			"text": "The fact that the number of houses owned by large corporations is so low as to be insignificant shows that it’s basically 0% of the cause. (I’m assuming you’re not against a landlord who owns a small number of properties forming an LLC, but mean companies that rent lots of properties.)<p>It is a supply issue caused by local building codes and zoning. Full stop. Everything else is just pretending to do something about the problem, and corporations are just scapegoats."
 		},
 		{
 			"id": 50401877,
@@ -1507,350 +1551,270 @@
 			"text": "You have over-simplified &quot;ownership&quot; into a thing that doesn&#x27;t exist. Most Americans &quot;own&quot; their house in a complicated relationship between themselves, individually or jointly or as a family trust, and one of several monstrous global financial firms, each of which holds part of the interest."
 		},
 		{
-			"id": 50868134,
-			"by": "tuct",
-			"time": 1797100546,
-			"kids": [50871746, 50874603, 50869812, 50869871],
-			"type": "story",
-			"score": 104,
-			"title": "Show HN: Fixing IKEA's locked air monitor by writing to its sensor's I\u00b2C bus",
-			"descendants": 41,
-			"url": "https://github.com/tuct/alpstuga-esphome"
-		},
-		{
-			"id": 50871746,
-			"by": "dws",
-			"time": 1797124026,
-			"kids": [50874594, 50874206],
+			"id": 50405503,
+			"by": "ford",
+			"time": 1794066377,
+			"kids": [50405654],
 			"type": "comment",
-			"parent": 50868134,
-			"text": "I ran an ALPSTUGA side-by-side with an Aranet4 outside for several days a few months ago. The Aranet4 showed CO2 in the 410-420 range. The ALPSTUGA showed numbers 200-800 higher. After resetting the ALPSTUGA and giving it 7 days to settle, it improved to ~150-500 ppm higher.<p>I now use the ALPSTUGA only for air quality.<p>It&#x27;s entirely possible that I bought a bad unit."
+			"parent": 50402212,
+			"text": "I&#x27;ve found models to be terrible at creating useful memories, or doing anything incremental over time.<p>I am interested in if it&#x27;s a fundamental limitation, ie models that have gaps that need to be corrected are going to be bad at recognizing those gaps, and leaving instructions to fix them. Or if models just aren&#x27;t trained on this<p>It seems akin to my experience with coding agents, where models are good at implementation but not great at abstraction"
 		},
 		{
-			"id": 50874603,
-			"by": "tuct",
-			"time": 1797156780,
+			"id": 50405563,
+			"by": "hmokiguess",
+			"time": 1794066701,
 			"type": "comment",
-			"parent": 50868134,
-			"text": "Hi,<p>i cp-wrote the esphome device for the sen6x, so i know quite a bit about the devices ;)<p>It is possible to configure the other readings as well,\ne.g for co2, &quot;Perform Forced CO2 Recalibration&quot; looks like what we want.<p>Anyone has a good reference device to test?<p>i can add the configuration for the co2 to the esphome solution."
+			"parent": 50402212,
+			"text": "Is there any research or frontier labs experimenting with designing these systems outside of the human program context?<p>I wonder if we are so advanced as we think that these constructs (dreaming), are the right ones for improving intelligence in a program that does not need to be modelled after us or constrained by what evolution gave us."
 		},
 		{
-			"id": 50869812,
-			"by": "m4rtink",
-			"time": 1797110799,
+			"id": 50402919,
+			"by": "yfontana",
+			"time": 1794042537,
+			"kids": [50404540, 50403335],
 			"type": "comment",
-			"parent": 50868134,
-			"text": "Or just replace the board &amp; kepp the sensors ?<p>This can be done for the Vindriktig boxes they used to sell: <a href=\"https:&#x2F;&#x2F;www.laskakit.cz&#x2F;en&#x2F;laskakit-esp-vindriktning-esp-32-i2c&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;www.laskakit.cz&#x2F;en&#x2F;laskakit-esp-vindriktning-esp-32-...</a>"
+			"parent": 50402212,
+			"text": "So far I&#x27;ve turned off automatic memory creation in every harness I&#x27;ve used. Claude Code sometimes creates some anyway, and I probably delete 95% of them. The memories it creates are almost always relevant only to the specific task that it is currently working on. If it&#x27;s a task I&#x27;ll need to do again, then yeah, maybe that&#x27;s useful. But that isn&#x27;t the case most of the time, so I delete them to avoid cluttering context.<p>So the main improvement to memories I&#x27;d like to see is better judgment on which ones to create.<p>The parts about &quot;dreaming&quot; make me think of how agent transcripts contain a ton of information, which I think is currently under-utilized. I&#x27;ll repeat advice I&#x27;ve seen here a few times: ingest your own transcripts into duckdb (claude code will build that pipeline in about 10 minutes) and do some data analysis on them. Some ideas if you don&#x27;t know where to start: look at tool call failures to see if you can prevent common ones, check out if you have large cache misses and what causes them, look at various efficiency metrics over time (tokens per $, lines of code per tokens, etc.) with main thread vs sub-agents, etc. I started with this sort of things, and ended up following some threads to interesting insights. For example, I found indications that I tended to make Opus 5.5 &#x2F; Sol 6.1 divide their work into units that were too small. They have the capacity to work on more stuff at once than older models, and I wasn&#x27;t really taking advantage of that."
 		},
 		{
-			"id": 50869871,
-			"by": "Gys",
-			"time": 1797111068,
-			"kids": [50870466, 50871238],
+			"id": 50404875,
+			"by": "aszen",
+			"time": 1794062010,
+			"kids": [50405480, 50405583],
 			"type": "comment",
-			"parent": 50868134,
-			"text": "I was looking for a CO2 and PPM sensor and considered this Ikea device. It seems good value for money: <a href=\"https:&#x2F;&#x2F;breathesafeair.com&#x2F;ikea-alpstuga-review&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;breathesafeair.com&#x2F;ikea-alpstuga-review&#x2F;</a><p>But I decided to buy a Qingping air monitor lite instead because according to the same website that is a very accurate device. Very happy with it now."
+			"parent": 50402212,
+			"text": "Interesting article to read but by defining memory as a prediction about future needs they are side stepping the real problem that these models cannot learn continuously i.e. update their weights. Opus 5.5s real memory , experience and knowledge is set in stone no amount of markdown tricks will change that.<p>This is a better research direction I feel<p><a href=\"https:&#x2F;&#x2F;research.google&#x2F;blog&#x2F;the-sleep-framework-a-new-way-for-llms-to-retain-knowledge-in-continual-learning&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;research.google&#x2F;blog&#x2F;the-sleep-framework-a-new-way-f...</a>"
 		},
 		{
-			"id": 50874594,
-			"by": "hn8726",
-			"time": 1797156716,
+			"id": 50405654,
+			"by": "grey-area",
+			"time": 1794067332,
 			"type": "comment",
-			"parent": 50871746,
-			"text": "&gt; After resetting the ALPSTUGA and giving it 7 days to settle, it improved to ~150-500 ppm higher<p>The sensor has \u00b1(100.0 ppm +10% of reading) accuracy, which tracks with my experience (compared to SCD40) so it seems you have bad unit indeed"
+			"parent": 50405503,
+			"text": "The way we store memories is to adjust the weights in our brain (as far as we know). The way models store memories seems to be to write them down on a scratchpad someplace (details vary, but roughly this is what they&#x27;re doing).<p>The article explicitly excludes this from consideration early on though:<p><i>By “agent memory,” we mean knowledge that Claude gains from experience...saved as context it can read later. It excludes other ways models can learn or manage context, such as changes to their weights</i><p>Those seem fundamentally different processes, and adjusting weights does seem a much better idea after all, but then in that world everyone has a different AI and how do you apply updates? For a company like Anthropic this is of course a big problem and that is probably why they don&#x27;t like that route. Could we store weight deltas or something similar and reapply them over a different model?"
 		},
 		{
-			"id": 50874206,
-			"by": "Youden",
-			"time": 1797153098,
+			"id": 50404540,
+			"by": "sunaurus",
+			"time": 1794059603,
 			"type": "comment",
-			"parent": 50871746,
-			"text": "From the photo, the ALPSTUGA uses Sensirion SEN63C. Even Sensirion&#x27;s product page [0] flags that CO2 performance is poor: &quot;CO2 not compliant, see SEN66 instead&quot;.<p>I wonder if it&#x27;s possible to just swap in the SEN66. It looks physically compatible, maybe it&#x27;s electrically compatible too?<p>[0]: <a href=\"https:&#x2F;&#x2F;sensirion.com&#x2F;products&#x2F;catalog&#x2F;SEN63C\" rel=\"nofollow\">https:&#x2F;&#x2F;sensirion.com&#x2F;products&#x2F;catalog&#x2F;SEN63C</a>"
+			"parent": 50402919,
+			"text": "I give the same advice constantly. Turning off memory has been one of the best ways I&#x27;ve found to reduce &quot;WTF per minute&quot; when using agents."
 		},
 		{
-			"id": 50870466,
-			"by": "Gigachad",
-			"time": 1797114600,
+			"id": 50403335,
+			"by": "yakkomajuri",
+			"time": 1794048002,
 			"type": "comment",
-			"parent": 50869871,
-			"text": "I have the ikea one and an Aranet 4 which is supposedly more accurate.<p>I would say that people massively overestimate how much accuracy you actually need in a C02 monitor. The ikea one is more than good enough for home or office use to tell you when you need to open the windows and get more ventilation. Unless you are performing science experiments, you don\u2019t need pin point accuracy."
+			"parent": 50402919,
+			"text": "I&#x27;ve also disabled memory in Claude for finding it more annoying than helpful.<p>However, I have it on for ChatGPT (use it mostly for on the go queries via mobile) and their memory experience is significantly better. I haven&#x27;t enabled Claude&#x27;s memory in a long time so things may have changed though."
 		},
 		{
-			"id": 50871238,
-			"by": "ghosty141",
-			"time": 1797120157,
+			"id": 50405480,
+			"by": "ford",
+			"time": 1794066207,
 			"type": "comment",
-			"parent": 50869871,
-			"text": "I can recommend the Sonoff Airguard CO2 monitor. Uses Thread (Wifi) and has a very good sensor, there is more in depth info online if anybody is interested."
+			"parent": 50404875,
+			"text": "I think the end state of any productive LLM includes both:\n- a real-time knowledge&#x2F;context graph that keeps track of state\n- continuously updating weights<p>Long term I think it&#x27;s probably more interesting to explore continuously updating weights. But (and this may be yet another opinion that falls victim to the bitter lesson) even if it&#x27;s _theoretically_ possible to encode everything in weights alone, I&#x27;m not sure it&#x27;s not the most optimal. Today it&#x27;s too expensive &amp; finnicky to get better on your own tasks without overfitting (ie [0])<p>Practically (like next few months) getting the right instructions &amp; context would be a huge improvement in capabilities.<p>[0] <a href=\"https:&#x2F;&#x2F;thinkingmachines.ai&#x2F;blog&#x2F;on-policy-distillation&#x2F;#training-on-new-knowledge-degrades-learned-behavior\" rel=\"nofollow\">https:&#x2F;&#x2F;thinkingmachines.ai&#x2F;blog&#x2F;on-policy-distillation&#x2F;#tra...</a>"
 		},
 		{
-			"id": 50865101,
-			"by": "LeoStehlik",
-			"time": 1797078880,
-			"kids": [50869602, 50869628, 50871444, 50870432],
-			"type": "story",
-			"score": 174,
-			"title": "Show HN: No Slop UI",
-			"descendants": 118,
-			"url": "https://no-slop-ui.dev/",
-			"text": "My frustration with sloppy UIs done by (mostly) by ai agents I use, but also by myself because I&#x27;m anything but a great UI designer, led me to create this skill. What it does exactly you can see in the slider example before&#x2F;after we&#x27;ve built to showcase the capabilities. I&#x27;d appreciate a comment or feedback what you think of this. Cheers! Leo."
-		},
-		{
-			"id": 50869602,
-			"by": "ada-h00k",
-			"time": 1797109618,
-			"kids": [50874981, 50870003],
+			"id": 50405583,
+			"by": "ffsm8",
+			"time": 1794066824,
 			"type": "comment",
-			"parent": 50865101,
-			"text": "For professional software I usually just tell my agent to make the program look like software for Windows 95. Then, as a second request, I have them apply a modern theme, such as KDE Plasma&#x27;s Breeze. This makes it look &quot;professional&quot; enough that even people in suits are satisfied with it."
+			"parent": 50404875,
+			"text": "Continuously updating weights will never be viable for a company like anthropic that&#x27;s providing cloud inference.<p>So if you&#x27;re hoping for that you should probably just look at the models that can be ran locally... And then you prolly realize that that&#x27;s still several years into the future."
 		},
 		{
-			"id": 50869628,
-			"by": "piterrro",
-			"time": 1797109781,
-			"kids": [50874339, 50871068],
+			"id": 50397972,
+			"by": "markasoftware",
+			"time": 1793996772,
+			"kids": [50398185],
 			"type": "comment",
-			"parent": 50865101,
-			"text": "Im going to give you a golden advice on using LLMs to build UI: ask the agent to use a design system thats already done: shadcn or IBM Carbon or anything else. \nThen before asking it to build anything with it: ask it to build user stories. After you review and correct - its time to build and I assure you - you will be imprssed."
+			"parent": 50397219,
+			"text": "This is not a new vulnerability, it&#x27;s just a description of how to exploit the PwnEscape vulnerability in practice on firecracker VMs (disclosed multiple weeks ago and discussed in some less upvoted posts on HN)"
 		},
 		{
-			"id": 50871444,
-			"by": "snissn",
-			"time": 1797121630,
-			"kids": [50872247, 50871563],
+			"id": 50398529,
+			"by": "scoodah",
+			"time": 1793999140,
+			"kids": [50398655, 50399992],
 			"type": "comment",
-			"parent": 50865101,
-			"text": "My current annoyance about AIUI is when headers have questions in them.<p>&gt; Which release is blocked, and who owns it?\n&gt; Who do I ask about the blocked review?<p>I just got to your website. I don&#x27;t know anything or have any context. I don&#x27;t know the answer to any of these questions. Just tell me what I&quot;m supposed to know..<p>I just used this prompt an hour ago on a project:<p>create a rule in the design guide(s) that unless there is a need to make an exception headlines should not be questions. Instead make the headlines informative and helpufl. One possible substition is to make the header the answer to the question. the headers should also hook the readers  - example: What happens when you update a key?\nWhere does the key go when you close the tab?\nLibrary or local server?\nthese are annoying and unhelpful<p>&quot;Find a customer by email\nRead one key or a whole range.\nScan a range of city keys<p>&quot; is declarative and beter"
+			"parent": 50397219,
+			"text": "I really wish they would have expanded on this paragraph in their article further:<p>&gt; The configuration used here had no jailer. Firecracker&#x27;s production containment includes dropping privileges and restricting the process through namespaces and seccomp. A deployment using those controls requires a separate assessment of the privileges and resources available after compromising its VMM.<p>If I&#x27;m understanding all of this correctly, a properly jailed and configured firecracker instance would greatly reduce the blast radius of this escape, and I feel as though it would have been good for them to explain what jailing and dropping privileges would do to help. I&#x27;d hope most production firecracker deployments would be doing this already.<p>Not saying that this is any less severe and the root issue is not specific to Firecracker, but to a flaw in the kernel&#x27;s network code -- they just used an insecure firecracker configuration to demonstrate it. However, I feel like some are taking this as a flaw with firecracker when its not. This is an issue in the kernel networking stack."
 		},
 		{
-			"id": 50870432,
-			"by": "memjay",
-			"time": 1797114423,
-			"kids": [50872976, 50874677],
+			"id": 50397540,
+			"by": "lrvick",
+			"time": 1793995076,
+			"kids": [50397845, 50398040],
 			"type": "comment",
-			"parent": 50865101,
-			"text": "Both demo pages look quite sloppy to me."
+			"parent": 50397219,
+			"text": "I am more convinced by the day that the Nova Microhypervisor approach is correct.<p>Do virtualization with a tiny formally verified microkernel and have complex kernels like Linux run underneath instead of letting a huge, complex, and brittle linux kernel and vm ecosystem control the hypervisor layer.<p><a href=\"https:&#x2F;&#x2F;hypervisor.org&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;hypervisor.org&#x2F;</a>"
 		},
 		{
-			"id": 50874981,
-			"by": "upd4ting",
-			"time": 1797159614,
+			"id": 50398007,
+			"by": "zX41ZdbW",
+			"time": 1793996898,
+			"kids": [50398505, 50401803],
 			"type": "comment",
-			"parent": 50869602,
-			"text": "That&#x27;s a brilliant method, I have to test this"
+			"parent": 50397219,
+			"text": "I have a demo service that entirely relies on Firecracker VMs: ClickBench playground, <a href=\"https:&#x2F;&#x2F;benchmark.clickhouse.com&#x2F;playground&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;benchmark.clickhouse.com&#x2F;playground&#x2F;</a><p>It hosts hundreds of database engines - many of them have vulnerabilities, and some of them, like Pandas, are basically open RCEs regardless.<p>We can PoC the Firecracker VM Escape on that service."
 		},
 		{
-			"id": 50870003,
-			"by": "k0morebi",
-			"time": 1797111790,
+			"id": 50398655,
+			"by": "tptacek",
+			"time": 1793999819,
 			"type": "comment",
-			"parent": 50869602,
-			"text": "This is brilliant. I love little shortcuts like this that pack so much meaning into a simple request."
+			"parent": 50398529,
+			"text": "That&#x27;s a good catch. Yes, since they&#x27;ve only proven this up to the jailer boundary, you&#x27;d need a second and relatively powerful LPE vulnerability to get real host control out of this."
 		},
 		{
-			"id": 50874339,
-			"by": "albert_e",
-			"time": 1797154210,
+			"id": 50397845,
+			"by": "eddythompson80",
+			"time": 1793996276,
 			"type": "comment",
-			"parent": 50869628,
-			"text": "I didnt know about IBM Carbon -- thanks for sharing.<p>If there are other similar UI systems with detailed specs available -- that would be a good list to have handy."
+			"parent": 50397540,
+			"text": "How is this different from Xen? It&#x27;s the same approach as Xen or Hyper-V where the hypervisor is its own component, then you boot into a virtualized Dom0 or Root Partition (in Xen and Hyper-V terminology respectively) that can manage the hypervisor underneath it.<p>This is different from KVM where your hypervisor runs in your Dom0&#x2F;Root Partition."
 		},
 		{
-			"id": 50871068,
-			"by": "xlii",
-			"time": 1797118609,
+			"id": 50399992,
+			"by": "sscaryterry",
+			"time": 1794008243,
 			"type": "comment",
-			"parent": 50869628,
-			"text": "I actually started hooking up Claude to Figma, and request components from it. It better than I expected (and I can modify components and tokens manually and request implementation - that works too)."
+			"parent": 50398529,
+			"text": "&gt; This is an issue in the kernel networking stack.<p>Exactly, its not a firecracker issue. Using firecracker without a jailer is like setting your password to &quot;password&quot;."
 		},
 		{
-			"id": 50872247,
-			"by": "Muromec",
-			"time": 1797129038,
+			"id": 50398040,
+			"by": "tptacek",
+			"time": 1793997031,
 			"type": "comment",
-			"parent": 50871444,
-			"text": "&gt;My current annoyance about AIUI is when headers have questions in them.<p>This is typical theory of mind fail. The thing never considers what information user (or reader) has or expected to have and assumes the context of <i>current thread</i> instead. Same for the goals. Happens to the usual suspects in people too."
+			"parent": 50397540,
+			"text": "I don&#x27;t know much of anything about Nova but since the late 1990s this has also been the pitch for L4; there are several mature L4&#x27;s."
 		},
 		{
-			"id": 50871563,
-			"by": "LeoStehlik",
-			"time": 1797122564,
+			"id": 50401803,
+			"by": "theowaway213456",
+			"time": 1794028098,
 			"type": "comment",
-			"parent": 50871444,
-			"text": "aye I&#x27;ve just checked it. Merely 11 out of 37 headings on my website are questions. I was going to ask you what you&#x27;d suggest instead, but somehow I can see you&#x27;ve already answered that one! :)))"
+			"parent": 50398007,
+			"text": "&gt; We can PoC the Firecracker VM Escape on that service.<p>Does this mean you ran the exploit on your service and confirmed it worked? If so, why would you be advertising this, lol. Unless you&#x27;ve already patched?"
 		},
 		{
-			"id": 50872976,
-			"by": "VladVladikoff",
-			"time": 1797137562,
+			"id": 50398185,
+			"by": "YetAnotherNick",
+			"time": 1793997624,
 			"type": "comment",
-			"parent": 50870432,
-			"text": "It\u2019s the alignment that kills me. It seems engineers who vibe code AI user interfaces are just blind to it and don\u2019t notice.<p>- name initial icons: text not properly aligned in bubbles<p>- icons next to statuses not property aligned<p>- nit, but personally I wouldn\u2019t design a column of icons that don\u2019t have a left or right alignment to keep the icons lined up.<p>- I\u2019m not quite sure why the page needs two titles \u201crelease queue\u201d twice, once with a pointless icon, and the text should align top and bottom to that icon, so the icon is too big or the text is too small.<p>The problem with bad vibe coded interfaces can\u2019t be fixed with a list of \u201cwhat not to do\u201d. The problem is a lack of vision about what the design should be. You need to tell the LLM what you want, not what you don\u2019t want. Same applies to programming with LLMs in my opinion."
+			"parent": 50397972,
+			"text": "&gt; already discussed at length on HN<p>Couldn&#x27;t find it. Care to provide link."
 		},
 		{
-			"id": 50874677,
-			"by": "nullify88",
-			"time": 1797157418,
+			"id": 50398505,
+			"by": "gavinray",
+			"time": 1793999013,
 			"type": "comment",
-			"parent": 50870432,
-			"text": "I&#x27;ve asked LLMs to write a curated replacement to the unifi network application and the UI looks somewhat like the final version here. I am not sure if this is having the intended effect."
+			"parent": 50398007,
+			"text": "<p><pre><code>  &gt; &quot;run SQL against 110+ databases&quot;\n</code></pre>\nThis is one of the most useful web tools I&#x27;ve ever seen.<p>I work on connectors for datasources (mostly DB&#x27;s. Being able to quickly test things like sorting behavior and how the same function can be emulated across DB&#x27;s would have made my life so much easier."
 		},
 		{
-			"id": 50863119,
-			"by": "hzqtc",
-			"time": 1797056585,
-			"kids": [50869532, 50864378, 50869826, 50864173],
-			"type": "story",
-			"score": 96,
-			"title": "Show HN: Turning an old iPad into an always-on wall dashboard",
-			"descendants": 49,
-			"url": "https://hzqtc.github.io/2026/11/turn-an-old-ipad-into-a-wall-dashboard-with-glance.html",
-			"text": "Hi HN! I built this because I had an old 2013 iPad mini 2 stuck on iOS 12.5.7 that still had a great Retina screen.<p>The blog post walks through the open-source web version (Glance \u2014 Preact compiled down to ~127 KB ES5 with Safari 12-safe CSS so it runs 24&#x2F;7 on 1 GB RAM without reloading tabs). It&#x27;s designed as a PWA so works full screen by &quot;Adding to home screen&quot; from Safari. Nothing too crazy but gave a 2nd life to my old iPad - I just plug it to power, mount it to the wall and open this PWA 24&#x2F;7.<p>A friend saw this and asked for a zero-setup version that connects natively to Apple Photos and Apple Calendar without self-hosting or public Google Photos links, I also built a native iPadOS 15+ app (*Solari: Always-On Display*, linked at the top of the post)."
-		},
-		{
-			"id": 50869532,
-			"by": "weego",
-			"time": 1797109134,
-			"kids": [50870321, 50870205],
+			"id": 50403806,
+			"by": "Plaoo",
+			"time": 1794053009,
 			"type": "comment",
-			"parent": 50863119,
-			"text": "I love the reuse of old hardware.<p>I do often wonder though. I&#x27;ve seen things like this being done on and off for decades now and I just have no idea who would ever need to be connected like this. Literally nothing about my day changes by knowing the weather, seeing news headlines. Calendars with kids becomes pure known routine and doesn&#x27;t change enough to want to see it as I walk down the hall.<p>I can&#x27;t think if a single thing that I would ever <i>have</i> to know in the context of this kind of setup.<p>The only thing that would genuinely be useful would be a list of delivery statuses of incoming parts for my motorbike building and fixing side-gig but the source data just isn&#x27;t good enough (random emails from shipping companies that are more wrong than right). Dunno, maybe I&#x27;m just too routine driven."
+			"parent": 50361765,
+			"text": "Awesome."
 		},
 		{
-			"id": 50864378,
-			"by": "Fnoord",
-			"time": 1797070969,
-			"kids": [50871904],
+			"id": 50402963,
+			"by": "SurajMishra",
+			"time": 1794043108,
+			"kids": [50404574, 50403547],
 			"type": "comment",
-			"parent": 50863119,
-			"text": "You don&#x27;t want these connected to the internet, you want them airgapped on a separate VLAN, with a service which speaks to a local web server which serves the content. I also don&#x27;t think you want a screen on 24&#x2F;7. It&#x27;ll wear out eventually. I think if you&#x27;d connect it to smarthome device which detects human presence, you&#x27;d be golden. The battery on these devices being tough to replace is also a bummer."
+			"parent": 50361765,
+			"text": "It looks good but it&#x27;s from 2023 (postgres 14). Does anyone have anything from after 2025?"
 		},
 		{
-			"id": 50869826,
-			"by": "askvictor",
-			"time": 1797110867,
+			"id": 50404574,
+			"by": "benjiro29",
+			"time": 1794059869,
 			"type": "comment",
-			"parent": 50863119,
-			"text": "I have an old ipad2 that&#x27;s otherwise unused, but needed a sheet music display for choir rehearsals; all PDFs. I tried initially in iBooks, which works, albeit is a bit annoying for PDFs (no annotations, zoom is janky). 10 minutes with AI and I have an offline-synced, annotate-able PDF viewer (rendered offline) web-app that does exactly what I need."
+			"parent": 50402963,
+			"text": "I think this is the most up to date.<p><a href=\"https:&#x2F;&#x2F;www.interdb.jp&#x2F;pg&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;www.interdb.jp&#x2F;pg&#x2F;</a><p>Different author but also very interesting."
 		},
 		{
-			"id": 50864173,
-			"by": "danielheath",
-			"time": 1797068518,
+			"id": 50403547,
+			"by": "potro",
+			"time": 1794050364,
 			"type": "comment",
-			"parent": 50863119,
-			"text": "I setup a similar screen, with the camera used to detect motion; the screen switches off after 30 seconds of nothing moving."
+			"parent": 50402963,
+			"text": "They keep publishing Russian version of this book, with the latest covering PostgreSQL 18: <a href=\"https:&#x2F;&#x2F;edu.postgrespro.ru&#x2F;postgresql_internals-18.pdf\" rel=\"nofollow\">https:&#x2F;&#x2F;edu.postgrespro.ru&#x2F;postgresql_internals-18.pdf</a><p>AI should do a decent job translating it to English."
 		},
 		{
-			"id": 50870321,
-			"by": "robotresearcher",
-			"time": 1797113817,
+			"id": 50404343,
+			"by": "alexpotato",
+			"time": 1794057628,
 			"type": "comment",
-			"parent": 50869532,
-			"text": "Here\u2019s a lovely ambient kiosk that is just for fun: Fugelramme makes a nice looking rendering of the last N bird species heard in your garden, assembled from lovely old drawings. It\u2019s a presentation layer over BirdNet-Go. Both are open source projects.<p>Makes my day better in a small way. No affiliation, I just enjoy it.<p><a href=\"https:&#x2F;&#x2F;github.com&#x2F;arnegiacomo&#x2F;fugleramme\" rel=\"nofollow\">https:&#x2F;&#x2F;github.com&#x2F;arnegiacomo&#x2F;fugleramme</a>"
+			"parent": 50401740,
+			"text": "This reminds me of Herodotus [0].<p>For those that don&#x27;t know about him:<p>- he was an ancient historian<p>- he made a lot of &quot;wild claims&quot; e.g. there was a tribe that made clothes out of human skin<p>- historians assumed these were myths or exaggerated<p>- recent research has shown that many of his wild claims were true (even the one above) [1]<p>0 - <a href=\"https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Herodotus\" rel=\"nofollow\">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Herodotus</a><p>1 - <a href=\"https:&#x2F;&#x2F;www.livescience.com&#x2F;archaeology&#x2F;ancient-scythians-used-human-skin-for-leather-confirming-herodotus-grisly-claim\" rel=\"nofollow\">https:&#x2F;&#x2F;www.livescience.com&#x2F;archaeology&#x2F;ancient-scythians-us...</a>"
 		},
 		{
-			"id": 50870205,
-			"by": "madrox",
-			"time": 1797113025,
+			"id": 50402059,
+			"by": "joegibbs",
+			"time": 1794031199,
+			"kids": [50405714, 50402127],
 			"type": "comment",
-			"parent": 50869532,
-			"text": "Ambient screens are a whole different breed of UX. You can&#x27;t weigh its utility against screens you purposefully pull up. To your point, if you have to know it, it belongs elsewhere. Information on ambient screens is more about discovery and serendipity. I know lots of parents who put the family calendar on a screen, because things are being added all the time but no one is regularly looking at their calendar.<p>That said, most people don&#x27;t need this. Most people who try don&#x27;t maintain it and quickly give it up because, to your point, there aren&#x27;t a ton of use cases for truly ambient information that&#x27;s also useful."
+			"parent": 50401740,
+			"text": "Why did people doubt this? It doesn’t sound so ridiculous that a Germanic-speaking people would come from Scandinavia, which has a island called Gothland, a province East Gothland and West Gothland, a city called Gothenburg and people called Geats (probably related to Goths)."
 		},
 		{
-			"id": 50871904,
-			"by": "tootie",
-			"time": 1797125498,
+			"id": 50402590,
+			"by": "hypfer",
+			"time": 1794038389,
+			"kids": [50403133, 50402890],
 			"type": "comment",
-			"parent": 50864378,
-			"text": "I do something similar, and I don&#x27;t think this is an issue. It&#x27;s just stuck in a spot and static. Nobody is running any apps or browsing the internet. I also have the screen auto dim at night. Been running this way for a few years with no issues and the device itself is 10ish years old."
+			"parent": 50401740,
+			"text": "Not contributing anything intellectually, but this article is a lot of fun to read when one mentally envisions the modern style, looks and meaning of the word Goths.<p>&gt; In 251 C.E., Roman Emperor Decius, his son, and most of his army were killed fighting Goths in what is today Romania, in one of the empire’s greatest defeats.<p>Envision the black Eyeliner"
 		},
 		{
-			"id": 50865651,
-			"by": "azzurriii",
-			"time": 1797084384,
-			"kids": [50866032, 50867477, 50869115, 50867681],
-			"type": "story",
-			"score": 91,
-			"title": "Show HN: Egron, an open-source macOS firewall in the spirit of Little Snitch",
-			"descendants": 36,
-			"url": "https://github.com/Azzurriii/egron"
-		},
-		{
-			"id": 50866032,
-			"by": "chuckadams",
-			"time": 1797086915,
-			"kids": [50866197, 50867400],
+			"id": 50405370,
+			"by": "LarsDu88",
+			"time": 1794065392,
 			"type": "comment",
-			"parent": 50865651,
-			"text": "Looks intriguing: I wouldn&#x27;t mind something to replace LuLu, since I&#x27;ve never had it catch anything actually suspicious, just endless popups blocking connections, coming up fresh every time an app is updated, which only succeeds in training me to click &quot;allow&quot; to make them go away.  I&#x27;d rather just check a log every so often.<p>Not sure I&#x27;m going to trust a two-week-old project to something that central though, so I might just shell out for Little Snitch.  But I&#x27;ll keep an eye on this."
+			"parent": 50401740,
+			"text": "Swedish Gotlander&#x27;s have been referring to this mythic origin story for centuries. I believe Gustavus Adophus referenced this history to justify blatant Swedish militarism in the 17th century."
 		},
 		{
-			"id": 50867477,
-			"by": "mahboi",
-			"time": 1797096792,
-			"kids": [50872133],
+			"id": 50402890,
+			"by": "danparsonson",
+			"time": 1794042223,
 			"type": "comment",
-			"parent": 50865651,
-			"text": "Little Snitch was by far the most user-friendly firewall even when I used it 16 years ago. That was when I didn&#x27;t know what I was doing, opened various services on my Mac to the wan, and saw in Little Snitch just how many bots were constantly scanning ports or trying to break in, and also what packets are sent out by apps&#x2F;services on my Mac (mostly for ok reasons). This also got me to check the Apache logs, which made me afraid of phpmyadmin very early."
+			"parent": 50402590,
+			"text": "Sarcasm and irony were their greatest weapons"
 		},
 		{
-			"id": 50869115,
-			"by": "pseudoralph",
-			"time": 1797106476,
-			"kids": [50869257],
+			"id": 50403133,
+			"by": "RobotToaster",
+			"time": 1794045412,
 			"type": "comment",
-			"parent": 50865651,
-			"text": "interesting project!\nregarding the README.md\u2014 was it in part or in whole written by an llm? I say this not as a negative but as curiosity. it&#x27;s well-written whether a) entirely written by ai and subsequently edited by person b) completely ai-written with either strong prompting or many iterations or c) entirely written by person.\neither way, i&#x27;m curious if you would mind sharing how the README.md was produced"
+			"parent": 50402590,
+			"text": "<a href=\"https:&#x2F;&#x2F;www.reddit.com&#x2F;r&#x2F;spqrposting&#x2F;comments&#x2F;1lhqmlp&#x2F;rome_in_410&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;www.reddit.com&#x2F;r&#x2F;spqrposting&#x2F;comments&#x2F;1lhqmlp&#x2F;rome_i...</a>"
 		},
 		{
-			"id": 50867681,
-			"by": "dcastm",
-			"time": 1797097920,
-			"kids": [50872114],
+			"id": 50402127,
+			"by": "dmix",
+			"time": 1794032300,
 			"type": "comment",
-			"parent": 50865651,
-			"text": "Pretty cool. I might switch as I\u2019m a long time Lulu user but hate the UI, but I\u2019m a bit worried about the maintenance.<p>OTOH I was actually surprised that nobody had thought of building this with AI earlier!"
+			"parent": 50402059,
+			"text": "The article explains<p>&gt; The findings challenge decades of scholarship that played down the importance of migration and emphasized the spread of language and culture between settled populations.“<p>&gt; “What the genotyping is showing is what the ancient sources report, and what late–20th century historiography has been working very hard to deny,” says Yale University historian Noel Lenski, who was not involved in the work. “We have to … admit the sources knew more than we thought they did.”<p>If I&#x27;m reading that right they are implying academics were pushing the idea of cultural exchange being the most valuable thing, a vague menagerie of local and foreign cultures coming together, rather than a specific set of people arriving from a far off land to dominant an existing empire and influencing the entire region in the process."
 		},
 		{
-			"id": 50866197,
-			"by": "azzurriii",
-			"time": 1797087953,
+			"id": 50405714,
+			"by": "georgeburdell",
+			"time": 1794067957,
 			"type": "comment",
-			"parent": 50866032,
-			"text": "Hi, of course! First of all, thanks for your support. I really appreciate it.<p>I know Rome wasn&#x27;t built in a day, and I can&#x27;t guarantee that Egron will be completely bug-free or reach the same level of polish and reliability as Little Snitch, which has been around for over two decades. But I&#x27;ll keep gathering feedback, reaching more users, and improving it day by day. I also have contributors who help me a lot with feature development.<p>What I believed in when I started working on this project was the power of the community. I think we should have more choices and a more transparent way to monitor our network connections.<p>Anyway, thanks again!"
-		},
-		{
-			"id": 50867400,
-			"by": "microtonal",
-			"time": 1797096192,
-			"type": "comment",
-			"parent": 50866032,
-			"text": "<i>I wouldn&#x27;t mind something to replace LuLu, since I&#x27;ve never had it catch anything actually suspicious, just endless popups blocking connections, coming up fresh every time an app is updated, which only succeeds in training me to click &quot;allow&quot; to make them go away.</i><p>I use Little Snitch Mini, which is much cheaper than the full product and focuses on using block lists. It works really well similar to a DNS blocker, but with the possibility to make exceptions per app, etc.<p>I used to use the full Little Snitch, but its almost undoable nowadays with the number of connections apps make. So I only used filter lists anyway, so Little Snitch Mini fit the bill better."
-		},
-		{
-			"id": 50872133,
-			"by": "azzurriii",
-			"time": 1797127712,
-			"type": "comment",
-			"parent": 50867477,
-			"text": "yeah i think if you&#x27;ve already paid for LS, there&#x27;s no reason to switch rn. but if you wanna support an open-source project in its early days, a star would mean a lot. LS so far still the standard for UI&#x2F;UX of a firewall."
-		},
-		{
-			"id": 50869257,
-			"by": "greggsy",
-			"time": 1797107348,
-			"type": "comment",
-			"parent": 50869115,
-			"text": "Mate, everything is written by Copilot or Claude on GitHub."
-		},
-		{
-			"id": 50872114,
-			"by": "azzurriii",
-			"time": 1797127528,
-			"type": "comment",
-			"parent": 50867681,
-			"text": "would appreciate it if you could give it a try.<p>and for maintenance, it have some early contributors, and some people have even supported me financially. i&#x27;ll try to maintain and update the project regularly. if you run into any bugs, please open an issue on github and i&#x27;ll take a look asap."
+			"parent": 50402059,
+			"text": "The article says why.  The fall of the Roman empire being increasingly attributed to the migration of foreigners is both topical and problematic to certain ideologies"
 		}
 	]
 }

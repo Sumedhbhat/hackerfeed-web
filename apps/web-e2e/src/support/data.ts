@@ -1,6 +1,7 @@
-import hackerNews from "../../../web/src/demo-data/snapshot/hacker-news.json" with {
-	type: "json",
-};
+import {
+	items as demoItems,
+	feeds,
+} from "../../../web/src/demo-data/hacker-news";
 import papers from "../../../web/src/demo-data/snapshot/papers.json" with {
 	type: "json",
 };
@@ -13,10 +14,8 @@ type Item = {
 	kids?: number[];
 };
 
-const items = new Map(
-	(hackerNews.items as Item[]).map((item) => [item.id, item]),
-);
-const topStories = hackerNews.feeds.top.map((id) => items.get(id) as Item);
+const items = new Map((demoItems as Item[]).map((item) => [item.id, item]));
+const topStories = feeds.top.map((id) => items.get(id) as Item);
 
 export const threadStory = topStories.find((story) =>
 	story.kids?.some((kid) => items.get(kid)?.kids?.length),
@@ -35,9 +34,7 @@ export const discussionStory = [...items.values()].find(
 		(!item.url || /^(Ask|Show) HN:/.test(item.title ?? "")),
 );
 
-export const bestStories = hackerNews.feeds.best.map(
-	(id) => items.get(id) as Item,
-);
+export const bestStories = feeds.best.map((id) => items.get(id) as Item);
 
 export const showHnStories = topStories.filter((story) =>
 	/^Show HN:/.test(story.title ?? ""),
@@ -45,4 +42,4 @@ export const showHnStories = topStories.filter((story) =>
 
 export const firstPaper = papers.papers[0];
 
-export const newestStory = items.get(hackerNews.feeds.new[0]) as Item;
+export const newestStory = items.get(feeds.new[0]) as Item;

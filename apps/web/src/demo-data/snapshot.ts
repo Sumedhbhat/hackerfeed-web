@@ -1,4 +1,4 @@
-import papersSnapshot from "./snapshot/papers.json";
+import papersSnapshot from "./snapshot/papers.json" with { type: "json" };
 
 /**
  * The day's Hugging Face papers (snapshot/papers.json, refreshed with

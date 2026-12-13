@@ -7,9 +7,11 @@ the content is public Hacker News and Hugging Face data.
 - `snapshot/hacker-news.json`: the first 20 top, new and best stories, with a
   sample of each top story's comments (up to 4 top-level comments and 2
   replies each). `descendants` is Hacker News's real count, so a story can
-  show more comments than the snapshot holds. Four Show HN posts with
-  comments, from Hacker News's Show feed, are placed in the top feed (two of
-  them near the top), so previews always have Show HN discussions to open.
+  show more comments than the snapshot holds.
+- `show-hn.ts`: a few made-up Show HN posts with comments, listed in the order
+  they open the top feed, so previews always have Show HN discussions to
+  open. Only the title, text and comments are written out; `createShowHn`
+  fills in the ids, author, time and score.
 - Every demo story and comment arrives after a simulated network delay
   (`DEMO_ITEM_LATENCY_MS` in `src/lib/hacker-news/demo-api.ts`), so previews
   and e2e tests show the same loading states readers see.

@@ -1,4 +1,4 @@
-import papersSnapshot from "./snapshot/papers.json";
+import papersSnapshot from "./snapshot/papers.json" with { type: "json" };
 
 export const DEMO_DATE: string = papersSnapshot.editionDate;
 

@@ -1,4 +1,7 @@
-import hackerNewsSnapshot from "./snapshot/hacker-news.json";
+import { showHnThreads } from "./show-hn";
+import hackerNewsSnapshot from "./snapshot/hacker-news.json" with {
+	type: "json",
+};
 
 export type DemoStory = {
 	id: number;
@@ -34,8 +37,15 @@ const snapshot = hackerNewsSnapshot as {
 	items: DemoItem[];
 };
 
-export const items: DemoItem[] = snapshot.items;
-export const feeds: Record<string, number[]> = snapshot.feeds;
+export const items: DemoItem[] = [
+	...snapshot.items,
+	...showHnThreads.flatMap(({ story, comments }) => [story, ...comments]),
+];
+
+export const feeds: Record<string, number[]> = {
+	...snapshot.feeds,
+	top: [...showHnThreads.map(({ story }) => story.id), ...snapshot.feeds.top],
+};
 
 const byId = new Map(items.map((item) => [item.id, item]));
 
