@@ -71,8 +71,29 @@ export function useNotificationSettings() {
 		scope: { id: "notification-settings" },
 		mutationFn: (input: NotificationSettingsInput) =>
 			getApiClient().notifications.updateSettings(input),
+		onMutate: async (input) => {
+			await queryClient.cancelQueries({ queryKey });
+			const previous = queryClient.getQueryData<NotificationSettings>(queryKey);
+			if (previous)
+				queryClient.setQueryData<NotificationSettings>(queryKey, {
+					...previous,
+					...input,
+					nextDigestAt:
+						input.mode === "digest" &&
+						input.digestTime === previous.digestTime &&
+						input.timeZone === previous.timeZone
+							? previous.nextDigestAt
+							: null,
+				});
+			return { previous };
+		},
 		onSuccess: (settings) =>
 			queryClient.setQueryData<NotificationSettings>(queryKey, settings),
+		onError: (_error, _input, context) => {
+			if (context?.previous)
+				queryClient.setQueryData(queryKey, context.previous);
+			return queryClient.invalidateQueries({ queryKey });
+		},
 	});
 	const [device] = useState(deviceTimeZone);
 
