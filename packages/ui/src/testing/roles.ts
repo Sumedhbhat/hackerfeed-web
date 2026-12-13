@@ -22,16 +22,34 @@ type Find = <T extends HTMLElement = HTMLElement>(
 	options?: ByRoleOptions,
 	waitFor?: waitForOptions,
 ) => Promise<T>;
+type GetAll = <T extends HTMLElement = HTMLElement>(
+	options?: ByRoleOptions,
+) => T[];
+type FindAll = <T extends HTMLElement = HTMLElement>(
+	options?: ByRoleOptions,
+	waitFor?: waitForOptions,
+) => Promise<T[]>;
 
 type ByRole<Q> = { readonly [Role in AriaRole]: Q };
 
 export type RoleQueries = ByRole<Get> & {
 	readonly query: ByRole<Query>;
 	readonly find: ByRole<Find>;
+	readonly all: ByRole<GetAll>;
+	readonly queryAll: ByRole<GetAll>;
+	readonly findAll: ByRole<FindAll>;
 	within(element: HTMLElement): RoleQueries;
 };
 
-type Scope = Pick<typeof screen, "getByRole" | "queryByRole" | "findByRole">;
+type Scope = Pick<
+	typeof screen,
+	| "getByRole"
+	| "queryByRole"
+	| "findByRole"
+	| "getAllByRole"
+	| "queryAllByRole"
+	| "findAllByRole"
+>;
 
 function byRole<Q, Extra extends object>(
 	extra: Extra,
@@ -61,6 +79,24 @@ function rolesIn(scope: Scope): RoleQueries {
 				(role): Find =>
 					(options, waitFor) =>
 						scope.findByRole(role, options, waitFor),
+			),
+			all: byRole(
+				{},
+				(role): GetAll =>
+					(options) =>
+						scope.getAllByRole(role, options),
+			),
+			queryAll: byRole(
+				{},
+				(role): GetAll =>
+					(options) =>
+						scope.queryAllByRole(role, options),
+			),
+			findAll: byRole(
+				{},
+				(role): FindAll =>
+					(options, waitFor) =>
+						scope.findAllByRole(role, options, waitFor),
 			),
 			within: (element: HTMLElement) => rolesIn(within(element)),
 		},

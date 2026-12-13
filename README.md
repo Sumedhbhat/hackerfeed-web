@@ -97,13 +97,14 @@ import { ui } from "@hackerfeed/ui/testing/roles"; // Vitest + Testing Library
 ui.button({ name: /save/i });                 // getByRole("button", …)
 ui.query.link({ name: "Saved" });             // queryByRole
 await ui.find.dialog();                       // findByRole
+ui.all.link({ name: /code/i });               // getAllByRole (also queryAll, findAll)
 ui.within(dialog).button({ name: "Clear" });  // scoped to an element
 ```
 
 Playwright specs get the same `ui` as a fixture from `./support/fixtures`
 (`async ({ page, ui }) => …`), returning locators; `ui.within(locator)` scopes
 it, and `roles(page)` from `./support/roles` serves helpers that only have a
-page. `getAllByRole` stays as it is.
+page.
 
 ### Pre-push checks
 
