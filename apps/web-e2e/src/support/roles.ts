@@ -15,7 +15,7 @@ export function roles(scope: Page | Locator): RoleLocators {
 		get: (target, key) =>
 			Object.hasOwn(target, key)
 				? Reflect.get(target, key)
-				: typeof key === "string"
+				: typeof key === "string" && key !== "then"
 					? (options?: Options) => scope.getByRole(key as AriaRole, options)
 					: undefined,
 	});

@@ -44,6 +44,14 @@ test("ui.within scopes to a locator", async ({ ui }) => {
 	await expect(papers.searchbox()).toHaveCount(1);
 });
 
+test("is not mistaken for a promise when returned from an async function", async ({
+	ui,
+}) => {
+	const papers = ui.within(ui.region({ name: "Papers" }));
+	expect(await Promise.resolve(papers)).toBe(papers);
+	expect(await Promise.resolve(ui)).toBe(ui);
+});
+
 test("roles() works on any page or locator", async ({ page }) => {
 	await expect(roles(page).button({ name: "Clear" })).toHaveCount(1);
 	await expect(

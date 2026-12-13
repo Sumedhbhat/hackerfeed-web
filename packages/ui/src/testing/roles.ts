@@ -41,7 +41,7 @@ function byRole<Q, Extra extends object>(
 		get: (target, key) =>
 			Object.hasOwn(target, key)
 				? Reflect.get(target, key)
-				: typeof key === "string"
+				: typeof key === "string" && key !== "then"
 					? method(key as AriaRole)
 					: undefined,
 	}) as ByRole<Q> & Extra;

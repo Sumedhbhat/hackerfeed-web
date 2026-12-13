@@ -100,7 +100,9 @@ describe("ui.find", () => {
 describe("ui.within", () => {
 	it("scopes every variant to the element", async () => {
 		mount(`
-			<section aria-label="Stories"><button>Clear</button></section>
+			<section aria-label="Stories">
+				<button>Clear</button><a href="/story/1">Story</a><h3>Recent</h3>
+			</section>
 			<section aria-label="Papers"><button>Clear</button><h3>Saved</h3></section>
 		`);
 		const papers = ui.within(ui.region({ name: "Papers" }));
@@ -108,5 +110,14 @@ describe("ui.within", () => {
 		expect(clear.closest("section")?.getAttribute("aria-label")).toBe("Papers");
 		expect(papers.query.link()).toBeNull();
 		expect((await papers.find.heading({ level: 3 })).textContent).toBe("Saved");
+	});
+
+	it("is not mistaken for a promise when returned from an async function", async () => {
+		mount(`<section aria-label="Papers"></section>`);
+		const papers = ui.within(ui.region({ name: "Papers" }));
+		expect(await Promise.resolve(papers)).toBe(papers);
+		expect(await Promise.resolve(ui)).toBe(ui);
+		expect(await Promise.resolve(ui.query)).toBe(ui.query);
+		expect(await Promise.resolve(ui.find)).toBe(ui.find);
 	});
 });
