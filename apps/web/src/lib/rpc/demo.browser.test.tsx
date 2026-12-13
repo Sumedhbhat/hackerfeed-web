@@ -88,21 +88,19 @@ describe("fixture demo", () => {
 		);
 		expect(edition.papers).toHaveLength(dailyPapers.length);
 		const withKeywords = dailyPapers.find(
-			(paper) => paper.keywords.length > 0 && paper.authors.length > 0,
-		);
+			({ paper }) => paper.keywords.length > 0 && paper.authors.length > 0,
+		)?.paper;
 		if (!withKeywords) throw new Error("no demo paper has keywords");
 		const served = edition.papers.find(
 			(paper) => paper.arxivId === withKeywords.arxivId,
 		);
-		expect(served?.authors).toContain(withKeywords.authors[0]);
-		const keyword = withKeywords.keywords[0]
-			.trim()
-			.toLowerCase()
-			.replace(/\s+/g, " ");
+		const [author] = withKeywords.authors;
+		expect(served?.authors).toContain(author.name);
+		const { keywordNormalized: keyword } = withKeywords.keywords[0];
 		expect(served?.keywords).toContain(keyword);
 		expect(
 			edition.papers.some((paper) =>
-				matchesFilters(paper, withKeywords.authors[0], keyword),
+				matchesFilters(paper, author.name, keyword),
 			),
 		).toBe(true);
 		const first = paperFavoritesListOutputSchema.parse(

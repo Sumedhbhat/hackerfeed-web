@@ -30,6 +30,6 @@ export const showHnStories = topStories.filter((story) =>
 	/^Show HN:/.test(story.title ?? ""),
 );
 
-export const firstPaper = dailyPapers[0];
+export const firstPaper = dailyPapers[0].paper;
 
 export const newestStory = feed("new")[0];

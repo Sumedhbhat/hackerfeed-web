@@ -1,45 +1,98 @@
+import {
+	type HuggingFaceDailyPaper,
+	type HuggingFacePaperAuthor,
+	type HuggingFacePaperKeyword,
+	normalizeKeyword,
+} from "@hackerfeed/entity-state/papers/huggingface";
 import { isoAt } from "../defaults";
 
-/** A Hugging Face daily paper, as the app shows it. */
-export type DailyPaper = {
-	arxivId: string;
-	title: string;
-	summary: string;
-	aiSummary: string | null;
-	paperPublishedAt: string;
-	entryPublishedAt: string;
-	isAuthorParticipating: boolean;
-	upvotes: number;
-	projectPage: string | null;
-	githubRepo: string | null;
-	organization: { id: string; name: string; fullname: string | null } | null;
-	/** Visible author names, in order. */
-	authors: string[];
-	keywords: string[];
-};
+type Paper = HuggingFaceDailyPaper["paper"];
 
-export const demoPaper: DailyPaper = {
-	arxivId: "2611.00001",
-	title: "A paper worth reading",
-	summary: "What the paper found.",
-	aiSummary: null,
-	paperPublishedAt: isoAt("00:00:00"),
+export type PaperFields = Pick<Paper, "arxivId" | "title" | "summary"> &
+	Partial<
+		Pick<Paper, "aiSummary" | "projectPage" | "githubRepo" | "organization">
+	> & {
+		/** Visible author names, in order. */
+		authors?: string[];
+		keywords?: string[];
+	};
+
+export const demoPaper: HuggingFaceDailyPaper = {
+	rank: 1,
 	entryPublishedAt: isoAt("00:00:00"),
 	isAuthorParticipating: false,
-	upvotes: 10,
-	projectPage: null,
-	githubRepo: null,
-	organization: null,
-	authors: [],
-	keywords: [],
+	paper: {
+		arxivId: "2611.00001",
+		title: "A paper worth reading",
+		summary: "What the paper found.",
+		aiSummary: null,
+		aiSummaryModel: null,
+		paperPublishedAt: isoAt("00:00:00"),
+		upvotes: 10,
+		discussionId: "demo-discussion",
+		projectPage: null,
+		githubRepo: null,
+		thumbnailUrl: null,
+		withdrawnAt: null,
+		organization: null,
+		authors: [],
+		keywords: [],
+	},
 };
 
-export const createFrom = (
-	fields: Pick<DailyPaper, "arxivId" | "title"> & Partial<DailyPaper>,
-): DailyPaper => ({ ...demoPaper, ...fields });
+/** Names that slug alike ("Wei Wang", "Wei-Wang") get numbered ids. */
+const authorIds = new Map<string, string>();
+
+const hfAuthorId = (name: string) => {
+	const known = authorIds.get(name);
+	if (known) return known;
+	const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+	const taken = new Set(authorIds.values());
+	let id = slug;
+	for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
+	authorIds.set(name, id);
+	return id;
+};
+
+const author = (name: string, index: number): HuggingFacePaperAuthor => ({
+	hfAuthorId: hfAuthorId(name),
+	name,
+	hidden: false,
+	status: null,
+	statusLastChangedAt: null,
+	hfUserId: null,
+	hfUsername: null,
+	hfFullname: null,
+	avatarUrl: null,
+	position: index + 1,
+});
+
+const keyword = (
+	keywordOriginal: string,
+	index: number,
+): HuggingFacePaperKeyword => ({
+	keywordOriginal,
+	keywordNormalized: normalizeKeyword(keywordOriginal),
+	position: index + 1,
+});
+
+export const createFrom = ({
+	authors = [],
+	keywords = [],
+	...fields
+}: PaperFields): HuggingFaceDailyPaper => ({
+	...demoPaper,
+	paper: {
+		...demoPaper.paper,
+		...fields,
+		discussionId: `demo-discussion-${fields.arxivId}`,
+		authors: authors.map(author),
+		keywords: keywords.map(keyword),
+	},
+});
 
 // Real Hugging Face papers, in the day's ranking order.
-export const dailyPapers: DailyPaper[] = [
+export const dailyPapers: HuggingFaceDailyPaper[] = [
 	createFrom({
 		arxivId: "2611.08449",
 		title:
@@ -48,7 +101,7 @@ export const dailyPapers: DailyPaper[] = [
 			"Models for physical AI tasks, such as robotics and autonomous driving, need not reason solely in language. They can use visual plans--points, bounding boxes, and trajectories--to represent spatial goals and anticipate motion. However, autoregressive vision-language models generate these plans one coordinate token at a time, making richer predictions increasingly costly. We introduce VFlash, a method for fast, accurate visual planning through Flash Primitive Decoding. VFlash exploits the known structure of visual primitives to predict their coordinates jointly, using a lightweight drafter that generates an entire primitive in one forward pass. The layout adapts to the primitive's type, dimensionality, and length, supporting compact boxes and long, variable-length trajectories. Crucially, spatial accuracy need not require reproducing an autoregressive model's exact token sequence. VFlash therefore trains on annotated primitives and directly accepts structurally valid predictions without target-token agreement. Across the evaluated 2D and 3D robot trajectory tasks, VFlash consistently reduces prediction errors relative to autoregressive decoding. Preliminary single-rollout measurements indicate approximately 25x faster generation for 3D point motion forecasting. A world action model conditioned on VFlash plans achieves 70.2% average success across four MolmoSpaces task suites, compared with 62.6% for the baseline.",
 		projectPage: "https://research.nvidia.com/labs/lpr/vflash/",
 		organization: {
-			id: "60262b67268c201cdc8b7d43",
+			hfOrganizationId: "60262b67268c201cdc8b7d43",
 			name: "nvidia",
 			fullname: "NVIDIA",
 		},
@@ -84,7 +137,7 @@ export const dailyPapers: DailyPaper[] = [
 			"SLA is a spatial-language-action model that continually pre-trains and post-trains a pretrained VLA policy with spatial alignment to a frozen 3D perception model, using feature-dependent gates and probabilistic state dropout to improve spatial understanding across diverse robot data while preserving inference architecture.",
 		projectPage: "https://embodiedsla.github.io/",
 		organization: {
-			id: "65ad19cac14c3cf579ad9b68",
+			hfOrganizationId: "65ad19cac14c3cf579ad9b68",
 			name: "HKUSTGZ",
 			fullname: "HKUSTGZ",
 		},
@@ -131,7 +184,7 @@ export const dailyPapers: DailyPaper[] = [
 			"A selective harness-rescue training method uses specialized sibling harnesses to replace failed reinforcement learning rollouts and transfer their benefits into a single policy that performs better under the original base harness.",
 		githubRepo: "https://github.com/DeepExperience/Harness-S",
 		organization: {
-			id: "670dc5ba9fbc880b347455d8",
+			hfOrganizationId: "670dc5ba9fbc880b347455d8",
 			name: "SJUT1",
 			fullname: "Shanghai JiaoTong University",
 		},
@@ -176,7 +229,7 @@ export const dailyPapers: DailyPaper[] = [
 			"Benchmark compression reduces the often prohibitive time and cost of model evaluation by evaluating models on a small benchmark subset that closely matches full-benchmark results. To quantify estimation error, we derive an accurate analytical approximation to the error distribution when estimating full-benchmark scores from a subset, showing that most subsets yield small errors, while a few produce much larger errors, resulting in a long-tailed distribution. This means random sampling alone can achieve surprisingly strong performance with high probability, but remains unstable due to rare large errors. We further show that this instability is inherent to modern foundation models and persists even as more models are evaluated. Based on these findings, we introduce BestRand, a stable and low-cost benchmark compression method that preserves the efficiency of random sampling while substantially reducing its high-error tail. We validate BestRand on 70+ text, multimodal, and agent benchmarks, and further extend it to VLA evaluation. Compared with competitive methods, BestRand reduces high-error risk by 50.2% and estimation error by 16.4% on average, while requiring only 51.3% of the construction cost. It further reduces OOD estimation error by 21.8% on average across score-range, model-family, and temporal shifts. Together, our theory provides practical guidance for understanding and predicting the accuracy and reliability of benchmark compression, while BestRand enables stable and accurate compression at low cost. The code and data are publicly available onhttps://github.com/George-Ling3/BestRand.",
 		githubRepo: "https://github.com/George-Ling3/BestRand",
 		organization: {
-			id: "691d9a1012cc4d473e1c862f",
+			hfOrganizationId: "691d9a1012cc4d473e1c862f",
 			name: "CarnegieMellonU",
 			fullname: "Carnegie Mellon University",
 		},
@@ -225,7 +278,7 @@ export const dailyPapers: DailyPaper[] = [
 		projectPage: "https://lyricccco.github.io/tailsteer/",
 		githubRepo: "https://github.com/Lyricccco/tailsteer",
 		organization: {
-			id: "6a5f15b1b77765ffe357acea",
+			hfOrganizationId: "6a5f15b1b77765ffe357acea",
 			name: "MMLab-CUHK",
 			fullname: "MMLab-CUHK",
 		},
@@ -272,7 +325,7 @@ export const dailyPapers: DailyPaper[] = [
 			"Physical AI should include AI-augmented human intelligence via lifelong cognitive symbionts that close cognitive gaps through sensing, context retention, and proactive assistance, requiring embedded governance.",
 		projectPage: "https://cognitive-symbiont.github.io/",
 		organization: {
-			id: "627bbc28fbab61b048eba8b6",
+			hfOrganizationId: "627bbc28fbab61b048eba8b6",
 			name: "Oxford",
 			fullname: "University of Oxford",
 		},
@@ -318,7 +371,7 @@ export const dailyPapers: DailyPaper[] = [
 		projectPage: "https://huggingface.co/nace-ai",
 		githubRepo: "https://github.com/nace-ai/drex-decision-models",
 		organization: {
-			id: "666100e3f78758fca4d52a7f",
+			hfOrganizationId: "666100e3f78758fca4d52a7f",
 			name: "nace-ai",
 			fullname: "Nace.AI",
 		},
@@ -360,7 +413,7 @@ export const dailyPapers: DailyPaper[] = [
 		projectPage: "https://dingwu1021.github.io/VisSearch-Bench/",
 		githubRepo: "https://github.com/antins-labs/VisSearch-Bench-v1",
 		organization: {
-			id: "67c1d682826160b28f778510",
+			hfOrganizationId: "67c1d682826160b28f778510",
 			name: "antgroup",
 			fullname: "Ant Group",
 		},
@@ -402,7 +455,7 @@ export const dailyPapers: DailyPaper[] = [
 			"Egocentric human video offers a scalable source of manipulation priors for robot learning, yet translating raw data scale into generalizable robot policies demands rigorous data curation and training recipes. We introduce Open-HumanScale, the first fully open recipe for scaling egocentric pretraining to 50,000 hours, anchored by Open-HumanScale-50K---a curated egocentric video corpus densely annotated with hand motion and natural language. Leveraging this corpus, we systematically investigate pure human pretraining via closed-loop simulation evaluations and uncover an empirical log-linear scaling law linking pretraining data hours to downstream robot success rates. Grounded in these findings, we develop HumanWAM-Vanilla, a world--action model pretrained exclusively on 50k hours of egocentric human video. Upon robot post-training, HumanWAM-Vanilla reaches 92.08% success on RoboTwin 2.0 Clean2Clean and 68.88% on Clean2Random, alongside a 14.17% mean success rate and a 19.00 mean progress score on RoboDojo. To push the capability frontier further, we explore joint human--robot pretraining with HumanWAM-Goal, a visual-goal-conditioned world--action model. Hybrid data scaling unlocks broad zero-shot generalization across both simulation and physical benchmarks, propelling post-trained RoboTwin 2.0 performance to new state-of-the-art levels: 92.70% on Clean2Clean and a substantial leap to 84.60% on Clean2Random. On physical robots, HumanWAM-Goal further exhibits emergent embodied in-context learning, dynamically adapting its manipulation behavior to unseen visual goals without parameter updates. To support reproducible scaling research in embodied AI, we open-source the Open-HumanScale-50K corpus, data curation and pretraining pipelines, alongside the pretrained and post-trained HumanWAM checkpoints, inference code, and simulation evaluation suites.",
 		projectPage: "https://dagroup-pku.github.io/open-humanwam/",
 		organization: {
-			id: "6953c657d2ff7b60c8527d3c",
+			hfOrganizationId: "6953c657d2ff7b60c8527d3c",
 			name: "DAGroup-PKU",
 			fullname: "DAGroup-PKU",
 		},
@@ -448,7 +501,7 @@ export const dailyPapers: DailyPaper[] = [
 			"Prefill-to-Autoregressive Cross-model Transfer (PACT), a form of latent communication between language models, combines a larger model's prompt representations with a smaller model's efficient generation, offering a promising way to balance capability and inference cost. However, existing systems provide limited support for independently evaluating large-small model collaboration, and improved task performance alone does not establish whether the receiver benefits from the sender's information. We introduce PLatour, an open-source PACT framework that connects frozen models through lightweight, zero-initialized linear bridges trained directly with task rewards and supports hybrid-attention architectures. PLatour significantly outperforms open-source baselines on generation tasks and surpasses Mostik's reported results on shared mathematics and coding benchmarks using a substantially smaller sender. However, controlled experiments show that the gains on some tasks can be reproduced by uninformative sender signals, self-communication, or receiver-only training. We find that trainable bridges can act as parameter-efficient adaptation mechanisms without exploiting useful sender information. We therefore propose PACT-Check to quantify how much of a trained PACT system's gain genuinely comes from communication. Finally, we discuss the opportunities and challenges of PACT systems. Code is available at https://github.com/zhenyi4/platour.",
 		githubRepo: "https://github.com/zhenyi4/platour",
 		organization: {
-			id: "602d1122374a0dbe5856eca3",
+			hfOrganizationId: "602d1122374a0dbe5856eca3",
 			name: "KingsCollegeLondon",
 			fullname: "King's College London",
 		},
@@ -477,7 +530,7 @@ export const dailyPapers: DailyPaper[] = [
 		projectPage: "https://kwanyun.github.io/edgar/",
 		githubRepo: "https://github.com/kwanyun/edgar-code",
 		organization: {
-			id: "635b304962fb2bc1b52c6291",
+			hfOrganizationId: "635b304962fb2bc1b52c6291",
 			name: "KAIST",
 			fullname: "KAIST",
 		},
@@ -529,7 +582,7 @@ export const dailyPapers: DailyPaper[] = [
 		projectPage: "https://wxj630.github.io/terminal-bench-math-modeling/",
 		githubRepo: "https://github.com/wxj630/terminal-bench-math-modeling",
 		organization: {
-			id: "66b1946b4cc2ff5816f2fe1b",
+			hfOrganizationId: "66b1946b4cc2ff5816f2fe1b",
 			name: "IDEA-FinAI",
 			fullname: "IDEA FinAI",
 		},
@@ -553,7 +606,7 @@ export const dailyPapers: DailyPaper[] = [
 			"DreamFree repurposes a pretrained video diffusion model as a predictive visual encoder through representation distillation, enabling real-time robot action prediction without generating future videos and improving control and learning from video demonstrations.",
 		projectPage: "https://harryjo97.github.io/dreamfree/",
 		organization: {
-			id: "6475760c33192631bad2bb38",
+			hfOrganizationId: "6475760c33192631bad2bb38",
 			name: "kaist-ai",
 			fullname: "KAIST AI",
 		},
@@ -599,7 +652,7 @@ export const dailyPapers: DailyPaper[] = [
 		projectPage: "https://kimspacehuni.github.io/HeLM/",
 		githubRepo: "https://github.com/kimspacehuni/HeLM",
 		organization: {
-			id: "639aa13dbeb6f5e05ed6597c",
+			hfOrganizationId: "639aa13dbeb6f5e05ed6597c",
 			name: "SeoulNationalUniv",
 			fullname: "Seoul National University",
 		},
@@ -622,7 +675,7 @@ export const dailyPapers: DailyPaper[] = [
 			"LLM-guided evolutionary search uses AI agents to improve programs for mathematical and computational problems by iteratively refining solutions and combining high-scoring methods. However, the process is often slow because the LLM generates a long textual chain of thought for each round and must repeat this generation many times to maintain population diversity. We present SwarmEvolve, a framework in which hundreds of low-cost agents per round work in swarms, reason in latent space without decoding to text, and share information by passing KV caches. Each swarm studies the problem from a different angle. A novelty filter keeps the most distinct agent ideas by directly measuring the distances between the agents' hidden state vectors. Crossover of ideas happens naturally in latent space, as a summarizer agent receives the combined KV caches of all swarm members. On 21 problems in mathematical discovery and scientific computing, SwarmEvolve gets the highest average score and needs a median of only 3 to 8 minutes to reach the best scores that other state-of-the-art frameworks reach in 60 minutes. On several problems, SwarmEvolve with Qwen3 8B improves on the solutions that AlphaEvolve first found with frontier LLMs. Our work shows that agent swarms that communicate in latent space offer a fast, low-cost approach to program search for scientific problems.",
 		githubRepo: "https://github.com/Qile-J/SwarmEvolve",
 		organization: {
-			id: "620e88a5b6c1d205f69ed06b",
+			hfOrganizationId: "620e88a5b6c1d205f69ed06b",
 			name: "brownu",
 			fullname: "Brown University",
 		},
@@ -637,7 +690,7 @@ export const dailyPapers: DailyPaper[] = [
 		aiSummary:
 			"A linear attention architecture called Muir allocates gate capacity by sensitivity, uses matched-filter readout and a stable parallel update, improving language modeling, long-context recall, and training speed over Gated DeltaNet-2 and Transformer baselines.",
 		organization: {
-			id: "5e6aca39878b8b2bf9806447",
+			hfOrganizationId: "5e6aca39878b8b2bf9806447",
 			name: "google",
 			fullname: "Google",
 		},
@@ -697,7 +750,7 @@ export const dailyPapers: DailyPaper[] = [
 		projectPage: "https://bytedance-seed.github.io/SAE-interprets-MoE/",
 		githubRepo: "https://github.com/ByteDance-Seed/SAE-interprets-MoE",
 		organization: {
-			id: "67d1140985ea0644e2f14b99",
+			hfOrganizationId: "67d1140985ea0644e2f14b99",
 			name: "ByteDance-Seed",
 			fullname: "ByteDance Seed",
 		},
@@ -728,7 +781,7 @@ export const dailyPapers: DailyPaper[] = [
 		aiSummary:
 			"A training-free, lossless speculative decoding framework exploits idle compute in chunk-interleaved full-duplex speech language models to draft and verify upcoming audio chunks, substantially reducing response and tool-call delays.",
 		organization: {
-			id: "6223644d0129f2097d69a407",
+			hfOrganizationId: "6223644d0129f2097d69a407",
 			name: "CUHKSZ",
 			fullname: "Chinese University of Hong Kong, Shenzhen",
 		},
@@ -758,4 +811,4 @@ export const dailyPapers: DailyPaper[] = [
 			"TickTock-Bench",
 		],
 	}),
-];
+].map((entry, index) => ({ ...entry, rank: index + 1 }));
