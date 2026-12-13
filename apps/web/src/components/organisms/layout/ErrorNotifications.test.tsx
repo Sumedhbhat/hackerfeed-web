@@ -19,6 +19,7 @@ vi.mock("@hackerfeed/runtime/logger", () => ({
 import { reportError } from "@hackerfeed/error-policy";
 import { attachServerTraceId } from "@hackerfeed/error-policy/server-trace";
 import { ToastProvider } from "@hackerfeed/ui/atoms/Toast";
+import { ui } from "@hackerfeed/ui/testing/roles";
 import { ErrorNotifications } from "./ErrorNotifications";
 
 function serverError() {
@@ -59,21 +60,15 @@ describe("ErrorNotifications", () => {
 		).not.toHaveLength(0);
 		expect(screen.queryByText(SERVER_TRACE_ID)).toBeNull();
 
-		fireEvent.click(
-			screen.getByRole("button", { name: /details/i, hidden: true }),
-		);
+		fireEvent.click(ui.button({ name: /details/i, hidden: true }));
 
 		expect(await screen.findByText(SERVER_TRACE_ID)).toBeTruthy();
 		expect(screen.getByText(CLIENT_TRACE_ID)).toBeTruthy();
 
-		fireEvent.click(
-			screen.getByRole("button", { name: "Copy error ID", hidden: true }),
-		);
+		fireEvent.click(ui.button({ name: "Copy error ID", hidden: true }));
 
 		await waitFor(() =>
-			expect(
-				screen.getByRole("button", { name: "Error ID copied", hidden: true }),
-			).toBeTruthy(),
+			expect(ui.button({ name: "Error ID copied", hidden: true })).toBeTruthy(),
 		);
 		expect(writeText).toHaveBeenCalledWith(SERVER_TRACE_ID);
 	});

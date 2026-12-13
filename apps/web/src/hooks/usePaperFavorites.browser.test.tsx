@@ -1,5 +1,6 @@
 import type { SavedPaper } from "@hackerfeed/entity-state/paper-favorites";
 import type { PaperFeedPaper } from "@hackerfeed/entity-state/papers";
+import { ui } from "@hackerfeed/ui/testing/roles";
 import {
 	act,
 	cleanup,
@@ -250,7 +251,7 @@ describe("usePaperFavorites", () => {
 
 		render(<Probe />);
 		await screen.findByText("Could not load favorites. Try again.");
-		fireEvent.click(screen.getByRole("button", { name: "refresh" }));
+		fireEvent.click(ui.button({ name: "refresh" }));
 
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(4));
 		await waitFor(() =>
@@ -268,7 +269,7 @@ describe("usePaperFavorites", () => {
 		render(<Probe />);
 
 		await screen.findByText("Could not load favorites. Try again.");
-		fireEvent.click(screen.getByRole("button", { name: "refresh" }));
+		fireEvent.click(ui.button({ name: "refresh" }));
 
 		await waitFor(() =>
 			expect(screen.getByTestId("items").textContent).toContain("Test Paper"),
@@ -281,7 +282,7 @@ describe("usePaperFavorites", () => {
 		render(<Probe />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(1));
 
-		fireEvent.click(screen.getByRole("button", { name: "add" }));
+		fireEvent.click(ui.button({ name: "add" }));
 		await waitFor(() => expect(apiMock.add).toHaveBeenCalledTimes(1));
 		load.resolve({ items: [], nextCursor: null });
 
@@ -297,15 +298,13 @@ describe("usePaperFavorites", () => {
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(1));
 
 		// The optimistic add establishes a saved item while the initial load remains stale.
-		fireEvent.click(screen.getByRole("button", { name: "add" }));
-		await screen.findByRole("button", { name: "remove" });
-		fireEvent.click(screen.getByRole("button", { name: "remove" }));
+		fireEvent.click(ui.button({ name: "add" }));
+		await ui.find.button({ name: "remove" });
+		fireEvent.click(ui.button({ name: "remove" }));
 		await waitFor(() => expect(apiMock.remove).toHaveBeenCalledTimes(1));
 		load.resolve({ items: [saved()], nextCursor: null });
 
-		await waitFor(() =>
-			expect(screen.getByRole("button", { name: "add" })).toBeTruthy(),
-		);
+		await waitFor(() => expect(ui.button({ name: "add" })).toBeTruthy());
 		expect(screen.getByTestId("items").textContent).not.toContain("Test Paper");
 	});
 
@@ -341,22 +340,20 @@ describe("usePaperFavorites", () => {
 		render(<Probe />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
 
-		fireEvent.click(screen.getByRole("button", { name: "add" }));
+		fireEvent.click(ui.button({ name: "add" }));
 		await waitFor(() =>
-			expect(
-				screen.getByRole<HTMLButtonElement>("button", { name: "remove" })
-					.disabled,
-			).toBe(true),
+			expect(ui.button<HTMLButtonElement>({ name: "remove" }).disabled).toBe(
+				true,
+			),
 		);
-		fireEvent.click(screen.getByRole("button", { name: "remove" }));
+		fireEvent.click(ui.button({ name: "remove" }));
 		expect(apiMock.add).toHaveBeenCalledTimes(1);
 
 		resolveAdd?.();
 		await waitFor(() =>
-			expect(
-				screen.getByRole<HTMLButtonElement>("button", { name: "remove" })
-					.disabled,
-			).toBe(false),
+			expect(ui.button<HTMLButtonElement>({ name: "remove" }).disabled).toBe(
+				false,
+			),
 		);
 	});
 
@@ -365,12 +362,10 @@ describe("usePaperFavorites", () => {
 		apiMock.list.mockResolvedValue({ items: [saved()], nextCursor: null });
 		apiMock.remove.mockReturnValue(remove.promise);
 		render(<Probe />);
-		fireEvent.click(await screen.findByRole("button", { name: "remove" }));
+		fireEvent.click(await ui.find.button({ name: "remove" }));
 
 		await waitFor(() =>
-			expect(
-				screen.getByRole<HTMLButtonElement>("button", { name: "add" }).disabled,
-			).toBe(true),
+			expect(ui.button<HTMLButtonElement>({ name: "add" }).disabled).toBe(true),
 		);
 		expect(apiMock.remove).toHaveBeenCalledWith({ arxivId: paper.arxivId });
 		remove.resolve();
@@ -380,11 +375,11 @@ describe("usePaperFavorites", () => {
 		apiMock.add.mockRejectedValueOnce(new Error("add failed"));
 		const view = render(<Probe />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
-		fireEvent.click(screen.getByRole("button", { name: "add" }));
+		fireEvent.click(ui.button({ name: "add" }));
 		await waitFor(() =>
-			expect(
-				screen.getByRole<HTMLButtonElement>("button", { name: "add" }).disabled,
-			).toBe(false),
+			expect(ui.button<HTMLButtonElement>({ name: "add" }).disabled).toBe(
+				false,
+			),
 		);
 
 		cleanup();
@@ -393,12 +388,11 @@ describe("usePaperFavorites", () => {
 		apiMock.remove.mockRejectedValueOnce(new Error("remove failed"));
 		view.unmount();
 		render(<Probe />);
-		fireEvent.click(await screen.findByRole("button", { name: "remove" }));
+		fireEvent.click(await ui.find.button({ name: "remove" }));
 		await waitFor(() =>
-			expect(
-				screen.getByRole<HTMLButtonElement>("button", { name: "remove" })
-					.disabled,
-			).toBe(false),
+			expect(ui.button<HTMLButtonElement>({ name: "remove" }).disabled).toBe(
+				false,
+			),
 		);
 	});
 
@@ -422,16 +416,14 @@ describe("usePaperFavorites", () => {
 		apiMock.remove.mockReturnValue(remove.promise);
 		apiMock.add.mockReturnValue(add.promise);
 		render(<Probe />);
-		await screen.findByRole("button", { name: "remove" });
+		await ui.find.button({ name: "remove" });
 
-		fireEvent.click(screen.getByRole("button", { name: "remove" }));
-		fireEvent.click(screen.getByRole("button", { name: "add second" }));
+		fireEvent.click(ui.button({ name: "remove" }));
+		fireEvent.click(ui.button({ name: "add second" }));
 		add.resolve();
 		remove.reject(new Error("remove failed"));
 
-		await waitFor(() =>
-			expect(screen.getByRole("button", { name: "remove" })).toBeTruthy(),
-		);
+		await waitFor(() => expect(ui.button({ name: "remove" })).toBeTruthy());
 		const items = JSON.parse(screen.getByTestId("items").textContent ?? "[]");
 		expect(items).toHaveLength(3);
 		expect(items.map((item: SavedPaper) => item.title)).toEqual([
@@ -453,8 +445,8 @@ describe("usePaperFavorites", () => {
 		render(<Probe />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(1));
 
-		fireEvent.click(screen.getByRole("button", { name: "add" }));
-		fireEvent.click(screen.getByRole("button", { name: "add second" }));
+		fireEvent.click(ui.button({ name: "add" }));
+		fireEvent.click(ui.button({ name: "add second" }));
 		await waitFor(() => expect(apiMock.add).toHaveBeenCalledTimes(2));
 		firstAdd.reject(new Error("first failed"));
 		secondAdd.resolve();
@@ -475,7 +467,7 @@ describe("usePaperFavorites", () => {
 		apiMock.add.mockReturnValue(add.promise);
 		const view = render(<Probe />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
-		fireEvent.click(screen.getByRole("button", { name: "add" }));
+		fireEvent.click(ui.button({ name: "add" }));
 
 		authMock.user = null;
 		view.rerender(<Probe />);
@@ -494,7 +486,7 @@ describe("usePaperFavorites", () => {
 		apiMock.add.mockReturnValue(oldAdd.promise);
 		const view = render(<Probe />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalledTimes(1));
-		fireEvent.click(screen.getByRole("button", { name: "add" }));
+		fireEvent.click(ui.button({ name: "add" }));
 
 		authMock.user = { id: `new-${crypto.randomUUID()}` };
 		apiMock.list.mockResolvedValueOnce({
@@ -565,13 +557,12 @@ describe("usePaperFavorites", () => {
 			),
 		);
 
-		fireEvent.click(screen.getByRole("button", { name: "clear papers" }));
+		fireEvent.click(ui.button({ name: "clear papers" }));
 		await waitFor(() =>
 			expect(screen.getByTestId("items").textContent).toBe("[]"),
 		);
 		expect(
-			screen.getByRole<HTMLButtonElement>("button", { name: "clear papers" })
-				.disabled,
+			ui.button<HTMLButtonElement>({ name: "clear papers" }).disabled,
 		).toBe(true);
 		clear.reject(new Error("clear failed"));
 
@@ -591,11 +582,11 @@ describe("usePaperFavorites", () => {
 		render(<Probe />);
 		await screen.findByText(/Test Paper/);
 
-		fireEvent.click(screen.getByRole("button", { name: "remove" }));
+		fireEvent.click(ui.button({ name: "remove" }));
 		await waitFor(() =>
 			expect(screen.getByTestId("items").textContent).toBe("[]"),
 		);
-		const clearButton = screen.getByRole<HTMLButtonElement>("button", {
+		const clearButton = ui.button<HTMLButtonElement>({
 			name: "clear papers",
 		});
 		expect(clearButton.disabled).toBe(true);

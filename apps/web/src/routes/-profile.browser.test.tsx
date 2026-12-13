@@ -24,6 +24,7 @@ vi.mock("@tanstack/react-router", async () => ({
 	),
 }));
 
+import { ui } from "@hackerfeed/ui/testing/roles";
 import { Route } from "./profile";
 
 // createFileRoute is mocked to return its options, so the component sits on Route.
@@ -50,12 +51,12 @@ describe("ProfilePage", () => {
 		render(<ProfilePage />);
 
 		expect(screen.getByText("Ada")).toBeDefined();
-		expect(screen.getByRole("link", { name: "Settings" })).toBeDefined();
+		expect(ui.link({ name: "Settings" })).toBeDefined();
 	});
 
 	it("asks signed-out readers to sign in", () => {
 		render(<ProfilePage />);
 
-		expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
+		expect(ui.button({ name: "Sign in" })).toBeDefined();
 	});
 });

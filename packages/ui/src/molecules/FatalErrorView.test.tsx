@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { ui } from "../testing/roles";
 import { FatalErrorView } from "./FatalErrorView";
 
 afterEach(cleanup);
@@ -8,10 +9,8 @@ describe("FatalErrorView", () => {
 	it("renders the global recovery message without internal error details", () => {
 		render(<FatalErrorView />);
 
-		expect(
-			screen.getByRole("heading", { name: "HackerFeed could not load." }),
-		).toBeDefined();
-		const retryLink = screen.getByRole("link", {
+		expect(ui.heading({ name: "HackerFeed could not load." })).toBeDefined();
+		const retryLink = ui.link({
 			name: "Try loading the feed again",
 		});
 		expect(retryLink.getAttribute("href")).toBe("/");

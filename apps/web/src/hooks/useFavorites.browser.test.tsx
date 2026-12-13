@@ -1,4 +1,5 @@
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
+import { ui } from "@hackerfeed/ui/testing/roles";
 import {
 	act,
 	cleanup,
@@ -173,7 +174,7 @@ describe("useFavorites backend source of truth", () => {
 
 		render(<FavoritesProbe />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
-		fireEvent.click(screen.getByRole("button", { name: "save story" }));
+		fireEvent.click(ui.button({ name: "save story" }));
 
 		await waitFor(() => {
 			expect(
@@ -190,7 +191,7 @@ describe("useFavorites backend source of truth", () => {
 
 		render(<FavoritesProbe />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
-		fireEvent.click(screen.getByRole("button", { name: "save story" }));
+		fireEvent.click(ui.button({ name: "save story" }));
 
 		await waitFor(() =>
 			expect(reportErrorMock).toHaveBeenCalledWith(

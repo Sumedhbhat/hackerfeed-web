@@ -4,8 +4,9 @@ import {
 	createRouter,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { ui } from "../testing/roles";
 import { BrandLink } from "./BrandLink";
 import { TextLink } from "./Link";
 
@@ -35,12 +36,10 @@ function renderAt(path: string) {
 describe("router link atoms", () => {
 	it("mark only the current page's links as the current page", async () => {
 		renderAt("/");
-		const brand = await screen.findByRole("link", { name: "HackerFeed" });
+		const brand = await ui.find.link({ name: "HackerFeed" });
 		expect(brand.getAttribute("aria-current")).toBe("page");
-		expect(
-			screen.getByRole("link", { name: "Feed" }).getAttribute("aria-current"),
-		).toBe("page");
-		const saved = screen.getByRole("link", { name: "Saved" });
+		expect(ui.link({ name: "Feed" }).getAttribute("aria-current")).toBe("page");
+		const saved = ui.link({ name: "Saved" });
 		expect(saved.getAttribute("href")).toBe("/saved");
 		expect(saved.getAttribute("aria-current")).toBeNull();
 	});

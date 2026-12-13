@@ -1,12 +1,7 @@
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import { StoryListSkeleton } from "@hackerfeed/ui/molecules/StoryListSkeleton";
-import {
-	cleanup,
-	fireEvent,
-	screen,
-	waitFor,
-	within,
-} from "@testing-library/react";
+import { ui } from "@hackerfeed/ui/testing/roles";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StoryCard } from "#/components/organisms/story/StoryCard";
 import { chatProviderStore } from "#/hooks/useAppearance";
@@ -120,18 +115,14 @@ afterEach(() => {
 describe("StoryListSkeleton", () => {
 	it("tells assistive tech that stories are loading", () => {
 		renderWithQueryClient(<StoryListSkeleton count={3} />);
-		expect(
-			screen.getByRole("status", { name: "Loading stories" }),
-		).toBeDefined();
+		expect(ui.status({ name: "Loading stories" })).toBeDefined();
 	});
 });
 
 describe("StoryCard rendering", () => {
 	it("renders the story title", () => {
 		renderWithQueryClient(<StoryCard story={makeStory()} />);
-		expect(
-			screen.getByRole("heading", { name: "A Test Story Title" }),
-		).toBeDefined();
+		expect(ui.heading({ name: "A Test Story Title" })).toBeDefined();
 	});
 
 	it("renders the story author", () => {
@@ -146,7 +137,7 @@ describe("StoryCard rendering", () => {
 
 	it("renders the comment count", () => {
 		renderWithQueryClient(<StoryCard story={makeStory()} />);
-		expect(screen.getByRole("link", { name: /^17 comments: / })).toBeDefined();
+		expect(ui.link({ name: /^17 comments: / })).toBeDefined();
 	});
 
 	it("renders the domain extracted from the URL", () => {
@@ -170,10 +161,8 @@ describe("StoryCard rendering", () => {
 		renderWithQueryClient(
 			<StoryCard story={makeStory({ url: "https://example.com" })} />,
 		);
-		expect(screen.queryByRole("link", { name: /read article/i })).toBeNull();
-		expect(
-			screen.getByRole("link", { name: "A Test Story Title" }),
-		).toBeDefined();
+		expect(ui.query.link({ name: /read article/i })).toBeNull();
+		expect(ui.link({ name: "A Test Story Title" })).toBeDefined();
 	});
 });
 
@@ -182,7 +171,7 @@ describe("StoryCard link actions", () => {
 		renderWithQueryClient(
 			<StoryCard story={makeStory({ url: "https://article.example.com" })} />,
 		);
-		const link = screen.getByRole("link", { name: "A Test Story Title" });
+		const link = ui.link({ name: "A Test Story Title" });
 		expect(link.getAttribute("href")).toBe("https://article.example.com");
 		expect(link.getAttribute("target")).toBe("_blank");
 		expect(link.getAttribute("rel")).toBe("noopener noreferrer");
@@ -196,23 +185,21 @@ describe("StoryCard link actions", () => {
 		renderWithQueryClient(
 			<StoryCard story={makeStory({ id: 777, title, url })} />,
 		);
-		const link = within(screen.getByRole("heading", { level: 2 })).getByRole(
-			"link",
-		);
+		const link = ui.within(ui.heading({ level: 2 })).link();
 		expect(link.getAttribute("href")).toBe("/story/777");
 		expect(link.getAttribute("target")).toBeNull();
 	});
 
 	it("the comment count links to the internal discussion page", () => {
 		renderWithQueryClient(<StoryCard story={makeStory({ id: 99999 })} />);
-		const link = screen.getByRole("link", { name: /^17 comments: /i });
+		const link = ui.link({ name: /^17 comments: /i });
 		expect(link).toBeDefined();
 		expect(link.getAttribute("href")).toContain("99999");
 	});
 
 	it("'Chat with AI' opens a ChatGPT prompt about the story in a new tab by default", () => {
 		renderWithQueryClient(<StoryCard story={makeStory({ id: 4242 })} />);
-		const link = screen.getByRole("link", { name: /^chat with ai: /i });
+		const link = ui.link({ name: /^chat with ai: /i });
 		const href = new URL(link.getAttribute("href") ?? "");
 		expect(href.origin).toBe("https://chatgpt.com");
 		expect(href.searchParams.get("q")).toContain("item?id=4242");
@@ -223,7 +210,7 @@ describe("StoryCard link actions", () => {
 	it("'Chat with AI' opens the reader's chosen chat", () => {
 		chatProviderStore.setState(() => "claude");
 		renderWithQueryClient(<StoryCard story={makeStory({ id: 4242 })} />);
-		const link = screen.getByRole("link", { name: /^chat with ai: /i });
+		const link = ui.link({ name: /^chat with ai: /i });
 
 		expect(link.getAttribute("title")).toBe("Opens Claude in a new tab");
 		const href = new URL(link.getAttribute("href") ?? "");
@@ -236,7 +223,7 @@ describe("StoryCard link actions", () => {
 		const story = makeStory();
 		renderWithQueryClient(<StoryCard story={story} />);
 
-		fireEvent.click(screen.getByRole("link", { name: story.title ?? "" }));
+		fireEvent.click(ui.link({ name: story.title ?? "" }));
 
 		expect(apiMock.viewStory.mock.calls).toEqual([[{ action: "read", story }]]);
 	});
@@ -245,7 +232,7 @@ describe("StoryCard link actions", () => {
 		authMock.user = { id: "workos-story-viewer" };
 		const story = makeStory();
 		renderWithQueryClient(<StoryCard story={story} />);
-		const title = screen.getByRole("link", { name: story.title ?? "" });
+		const title = ui.link({ name: story.title ?? "" });
 
 		fireEvent(title, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
 		fireEvent(title, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
@@ -257,7 +244,7 @@ describe("StoryCard link actions", () => {
 		const { rerender } = renderWithQueryClient(
 			<StoryCard story={{ ...makeStory(), lastViewedAt: null }} />,
 		);
-		const title = screen.getByRole("link", { name: "A Test Story Title" });
+		const title = ui.link({ name: "A Test Story Title" });
 		expect(title.hasAttribute("data-viewed")).toBe(false);
 
 		rerender(
@@ -279,7 +266,7 @@ describe("StoryCard link actions", () => {
 		);
 		const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
-		fireEvent.click(screen.getByRole("link", { name: "A Test Story Title" }));
+		fireEvent.click(ui.link({ name: "A Test Story Title" }));
 
 		await waitFor(() =>
 			expect(invalidate).toHaveBeenCalledWith({
@@ -293,8 +280,8 @@ describe("StoryCard link actions", () => {
 		const story = makeStory();
 		renderWithQueryClient(<StoryCard story={story} />);
 
-		fireEvent.click(screen.getByRole("link", { name: /^17 comments: / }));
-		fireEvent.click(screen.getByRole("link", { name: /^chat with ai: /i }));
+		fireEvent.click(ui.link({ name: /^17 comments: / }));
+		fireEvent.click(ui.link({ name: /^chat with ai: /i }));
 
 		expect(apiMock.viewStory.mock.calls).toEqual([
 			[{ action: "discussion_opened", story }],
@@ -305,7 +292,7 @@ describe("StoryCard link actions", () => {
 	it("does not record signed-out story clicks", () => {
 		renderWithQueryClient(<StoryCard story={makeStory()} />);
 
-		fireEvent.click(screen.getByRole("link", { name: "A Test Story Title" }));
+		fireEvent.click(ui.link({ name: "A Test Story Title" }));
 
 		expect(apiMock.viewStory).not.toHaveBeenCalled();
 	});
@@ -314,7 +301,7 @@ describe("StoryCard link actions", () => {
 describe("StoryCard favorite toggle", () => {
 	it("names the save button after the story when not yet saved", () => {
 		renderWithQueryClient(<StoryCard story={makeStory()} />);
-		const btn = screen.getByRole("button", {
+		const btn = ui.button({
 			name: /^save a test story title$/i,
 		});
 		expect(btn).toBeDefined();
@@ -325,21 +312,17 @@ describe("StoryCard favorite toggle", () => {
 		const story = makeStory({ id: 777 });
 		renderWithQueryClient(<StoryCard story={story} />);
 
-		fireEvent.click(
-			screen.getByRole("button", { name: /^save a test story title$/i }),
-		);
+		fireEvent.click(ui.button({ name: /^save a test story title$/i }));
 
 		expect(isFavorited(777)).toBe(true);
 	});
 
 	it("reports the saved state through its name and aria-pressed", () => {
 		renderWithQueryClient(<StoryCard story={makeStory()} />);
-		fireEvent.click(
-			screen.getByRole("button", { name: /^save a test story title$/i }),
-		);
+		fireEvent.click(ui.button({ name: /^save a test story title$/i }));
 
 		expect(
-			screen.getByRole("button", {
+			ui.button({
 				name: /^saved a test story title$/i,
 				pressed: true,
 			}),
@@ -348,11 +331,9 @@ describe("StoryCard favorite toggle", () => {
 
 	it("aria-pressed is true when the story is favorited", () => {
 		renderWithQueryClient(<StoryCard story={makeStory()} />);
-		fireEvent.click(
-			screen.getByRole("button", { name: /^save a test story title$/i }),
-		);
+		fireEvent.click(ui.button({ name: /^save a test story title$/i }));
 
-		const btn = screen.getByRole("button", {
+		const btn = ui.button({
 			name: /^saved a test story title$/i,
 		});
 		expect(btn.getAttribute("aria-pressed")).toBe("true");
@@ -362,13 +343,11 @@ describe("StoryCard favorite toggle", () => {
 		const story = makeStory({ id: 888 });
 		renderWithQueryClient(<StoryCard story={story} />);
 
-		fireEvent.click(
-			screen.getByRole("button", { name: /^save a test story title$/i }),
-		);
+		fireEvent.click(ui.button({ name: /^save a test story title$/i }));
 		expect(isFavorited(888)).toBe(true);
 
 		fireEvent.click(
-			screen.getByRole("button", {
+			ui.button({
 				name: /^saved a test story title$/i,
 				pressed: true,
 			}),
@@ -390,7 +369,7 @@ describe("StoryCard favorite toggle", () => {
 
 		await waitFor(() => {
 			expect(
-				screen.getByRole("button", {
+				ui.button({
 					name: /^saved a test story title$/i,
 					pressed: true,
 				}),
@@ -406,9 +385,7 @@ describe("StoryCard favorite toggle", () => {
 		renderWithQueryClient(<StoryCard story={story} />);
 		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
 
-		fireEvent.click(
-			screen.getByRole("button", { name: /^save a test story title$/i }),
-		);
+		fireEvent.click(ui.button({ name: /^save a test story title$/i }));
 
 		expect(apiMock.add).toHaveBeenCalledWith(story);
 	});
@@ -421,7 +398,7 @@ describe("StoryCard favorite toggle", () => {
 		renderWithQueryClient(<StoryCard story={story} />);
 		await waitFor(() => {
 			expect(
-				screen.getByRole("button", {
+				ui.button({
 					name: /^saved a test story title$/i,
 					pressed: true,
 				}),
@@ -429,7 +406,7 @@ describe("StoryCard favorite toggle", () => {
 		});
 
 		fireEvent.click(
-			screen.getByRole("button", {
+			ui.button({
 				name: /^saved a test story title$/i,
 				pressed: true,
 			}),
