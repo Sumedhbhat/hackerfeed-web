@@ -105,12 +105,8 @@ describe("ui.within", () => {
 		`);
 		const papers = ui.within(ui.region({ name: "Papers" }));
 		const clear = papers.button({ name: "Clear" });
-		expect(clear.closest("section")?.getAttribute("aria-label")).toBe(
-			"Papers",
-		);
+		expect(clear.closest("section")?.getAttribute("aria-label")).toBe("Papers");
 		expect(papers.query.link()).toBeNull();
-		expect((await papers.find.heading({ level: 3 })).textContent).toBe(
-			"Saved",
-		);
+		expect((await papers.find.heading({ level: 3 })).textContent).toBe("Saved");
 	});
 });

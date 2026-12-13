@@ -85,7 +85,8 @@
 		"./molecules/StoryMeta": "./src/molecules/StoryMeta.tsx",
 		"./molecules/StoryPageSkeleton": "./src/molecules/StoryPageSkeleton.tsx",
 		"./molecules/TraceIdNote": "./src/molecules/TraceIdNote.tsx",
-		"./styles.css": "./src/styles.css"
+		"./styles.css": "./src/styles.css",
+		"./testing/roles": "./src/testing/roles.ts"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
