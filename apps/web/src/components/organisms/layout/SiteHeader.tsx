@@ -40,7 +40,7 @@ export default function SiteHeader() {
 						{totalCount > 0 ? (
 							<>
 								{" "}
-								<CountBadge count={totalCount} compact />
+								<CountBadge count={totalCount} />
 							</>
 						) : null}
 					</TextLink>
