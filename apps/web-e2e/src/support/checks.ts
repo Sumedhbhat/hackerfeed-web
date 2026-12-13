@@ -233,3 +233,14 @@ export function cardSectionGaps(card: Locator) {
 		return gaps;
 	});
 }
+
+/** Holds the story route's loader, which waits on Promise.allSettled for comments, so its loading state stays up. */
+export function holdStoryLoads(page: Page, ms = 5000) {
+	return page.evaluate((delay) => {
+		const settle = Promise.allSettled.bind(Promise);
+		Promise.allSettled = ((values: Iterable<unknown>) =>
+			new Promise((resolve) =>
+				setTimeout(() => resolve(settle(values)), delay),
+			)) as typeof Promise.allSettled;
+	}, ms);
+}

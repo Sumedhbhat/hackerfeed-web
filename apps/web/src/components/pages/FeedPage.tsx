@@ -8,10 +8,12 @@ import { Activity, Suspense, useEffect, useState } from "react";
 import { FeedError } from "#/components/organisms/feed/FeedError";
 import { FeedPane } from "#/components/organisms/feed/FeedPane";
 import { feedTabs } from "#/components/organisms/feed/feedTabs";
+import { useHistoryEntryState } from "#/hooks/useHistoryEntryState";
 import { HackerNewsFeedKey, PAGE_SIZE } from "#/lib/hacker-news/queries";
 
 export function FeedPage() {
-	const [activeFeed, setActiveFeed] = useState<HackerNewsFeedKey>(
+	const [activeFeed, setActiveFeed] = useHistoryEntryState<HackerNewsFeedKey>(
+		"feed",
 		HackerNewsFeedKey.Top,
 	);
 	const [openedFeeds, setOpenedFeeds] = useState(() => new Set([activeFeed]));

@@ -1,4 +1,4 @@
-import { open } from "./support/checks";
+import { holdStoryLoads, open } from "./support/checks";
 import { articleStory, discussionStory, newestStory } from "./support/data";
 import { expect, test } from "./support/fixtures";
 
@@ -71,6 +71,38 @@ test("Back from a story returns focus to the link that opened it", async ({
 	await expect(page).toHaveURL(`/story/${articleStory.id}`);
 	await page.goBack();
 	await expect(comments).toBeFocused();
+});
+
+test("Back while a story is still loading keeps the feed's tab, stories, scroll and focus", async ({
+	page,
+	ui,
+}) => {
+	await open(page, "/");
+	await ui.tab({ name: "Best" }).click();
+	const stories = ui.within(ui.list({ name: "Best stories" })).listitem();
+	await expect(stories.first()).toBeVisible();
+	const firstBatch = await stories.count();
+	await ui.button({ name: /^Load \d+ more/ }).click();
+	await expect(stories).not.toHaveCount(firstBatch);
+	const loaded = await stories.count();
+	const comments = ui
+		.within(stories.nth(firstBatch))
+		.link({ name: /^\d+ comments?: / });
+	await holdStoryLoads(page);
+	await comments.scrollIntoViewIfNeeded();
+	await comments.focus();
+	const scrolled = await page.evaluate(() => window.scrollY);
+
+	await page.keyboard.press("Enter");
+	await expect(ui.status({ name: "Loading story" })).toBeVisible();
+	await page.goBack();
+
+	await expect(ui.tab({ name: "Best", selected: true })).toBeVisible();
+	await expect(stories).toHaveCount(loaded);
+	await expect(comments).toBeFocused();
+	await expect
+		.poll(() => page.evaluate(() => window.scrollY))
+		.toBeCloseTo(scrolled, -1);
 });
 
 test("the skip link moves focus past the header", async ({ page, ui }) => {
