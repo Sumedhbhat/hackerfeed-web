@@ -74,9 +74,6 @@ export function createFrom({
 	return { story, comments: threads.flat() };
 }
 
-// Real Hacker News titles, links and comments, plus a few made-up Show HN and
-// Ask HN posts. Each list is a feed, in the order it shows; a story in two
-// feeds is declared once above them.
 const needForSpeed = createFrom({
 	title: "Need for Speed Underground 2 online in the browser",
 	url: "https://nfsu2.xyz/",

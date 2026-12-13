@@ -31,7 +31,6 @@ export const createFromPaper = (paper: papers.Paper, fields: EventFields) =>
 
 const HISTORY_DAYS = 100;
 
-/** `time` on the day `daysAgo` before the demo day, in SQLite's format. */
 const sqliteDaysBefore = (daysAgo: number, time: string) => {
 	const date = new Date(`${DEMO_DATE}T00:00:00Z`);
 	date.setUTCDate(date.getUTCDate() - daysAgo);

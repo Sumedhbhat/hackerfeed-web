@@ -8,7 +8,7 @@ export type Paper = typeof hfPapers.$inferSelect;
 
 export const paperId = (arxivId: string) => `demo-paper-${arxivId}`;
 
-/** The stored copy of a daily paper, as ingestion saves it. */
+/** Mirrors what ingestion's `persistEdition` writes. */
 export const createFrom = (
 	{ paper }: HuggingFaceDailyPaper,
 	fields: Partial<Paper> = {},

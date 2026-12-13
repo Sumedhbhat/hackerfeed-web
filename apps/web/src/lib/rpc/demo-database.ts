@@ -44,10 +44,6 @@ function seededHistoryShift(now = new Date()) {
 	return [`${days} days`, `${now.getTimezoneOffset()} minutes`];
 }
 
-/**
- * The app's database in the browser: every migration applied to an
- * in-memory SQLite, filled with the demo fixtures. A reload starts it fresh.
- */
 export async function createDemoDatabase(): Promise<DatabaseContext> {
 	const SQL = await initSqlJs();
 	const sqlite = new SQL.Database();

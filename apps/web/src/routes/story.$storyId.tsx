@@ -25,7 +25,6 @@ export const Route = createFileRoute("/story/$storyId")({
 
 			if (!story) throw notFound();
 
-			// Warm top-level comments in parallel; don't let one failure block the page
 			await Promise.allSettled(
 				story.kids.map((id) =>
 					context.queryClient.ensureQueryData(commentQueryOptions(id)),

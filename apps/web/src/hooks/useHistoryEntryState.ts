@@ -3,7 +3,6 @@ import { historyEntryKey } from "#/lib/history-entry";
 
 const saved = new Map<string, unknown>();
 
-/** useState that survives the page unmounting, restored when the reader comes Back to the same history entry. */
 export function useHistoryEntryState<T>(
 	name: string,
 	initial: T,

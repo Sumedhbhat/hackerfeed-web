@@ -12,7 +12,6 @@ export type PaperFields = Pick<Paper, "arxivId" | "title" | "summary"> &
 	Partial<
 		Pick<Paper, "aiSummary" | "projectPage" | "githubRepo" | "organization">
 	> & {
-		/** Visible author names, in order. */
 		authors?: string[];
 		keywords?: string[];
 	};
@@ -91,7 +90,6 @@ export const createFrom = ({
 	},
 });
 
-// Real Hugging Face papers, in the day's ranking order.
 export const dailyPapers: HuggingFaceDailyPaper[] = [
 	createFrom({
 		arxivId: "2611.08449",

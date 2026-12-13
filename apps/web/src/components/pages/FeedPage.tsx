@@ -73,7 +73,6 @@ export function FeedPage() {
 	);
 }
 
-/** Runs `callback` once the page has loaded and the main thread is idle. */
 function whenPageIdle(callback: () => void) {
 	let idle: number | undefined;
 	const schedule = () => {

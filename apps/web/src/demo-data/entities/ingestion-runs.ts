@@ -7,7 +7,6 @@ import * as papers from "./papers";
 
 export type IngestionRun = typeof hfIngestionRuns.$inferSelect;
 
-/** The demo day's successful run, counting the rows it wrote. */
 export const demoRun: IngestionRun = {
 	id: `demo-ingestion-run-${DEMO_DATE}`,
 	editionDate: DEMO_DATE,
