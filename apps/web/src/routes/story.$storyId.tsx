@@ -50,7 +50,8 @@ export const Route = createFileRoute("/story/$storyId")({
 	head: ({ loaderData }) => titleHead(loaderData?.title),
 	component: StoryRoute,
 	pendingComponent: StoryPageSkeleton,
-	pendingMs: 150,
+	pendingMs: 0,
+	pendingMinMs: 0,
 	errorComponent: StoryErrorPage,
 	notFoundComponent: StoryNotFoundPage,
 });

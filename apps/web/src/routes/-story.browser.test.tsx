@@ -104,11 +104,12 @@ function renderApp(queryClient: QueryClient) {
 		history: createMemoryHistory({ initialEntries: ["/"] }),
 	});
 
-	return render(
+	render(
 		<QueryClientProvider client={queryClient}>
 			<RouterProvider router={router} />
 		</QueryClientProvider>,
 	);
+	return router;
 }
 
 function deferred<T>() {
@@ -183,10 +184,13 @@ describe("opening a story", () => {
 		await waitFor(() => expect(announcement()).toBe(`${title} · HackerFeed`));
 	});
 
-	it("does not flash the loading indicator when the story is already loaded", async () => {
-		queryClient.setQueryData(["story", story.id], story);
-		queryClient.setQueryData(["comment", comment.id], comment);
-		renderApp(queryClient);
+	it("does not flash the loading indicator when the reader opens the story again", async () => {
+		network.story = Promise.resolve(story);
+		const router = renderApp(queryClient);
+		fireEvent.click(await ui.find.link({ name: title }));
+		await ui.find.heading({ name: `Discussion for ${story.id}` });
+		router.history.back();
+		const link = await ui.find.link({ name: title });
 		let flashed = false;
 		const observer = new MutationObserver(() => {
 			if (document.querySelector('[aria-label="Loading story"]')) {
@@ -195,7 +199,7 @@ describe("opening a story", () => {
 		});
 		observer.observe(document.body, { childList: true, subtree: true });
 
-		fireEvent.click(await ui.find.link({ name: title }));
+		fireEvent.click(link);
 
 		expect(
 			await ui.find.heading({ name: `Discussion for ${story.id}` }),
