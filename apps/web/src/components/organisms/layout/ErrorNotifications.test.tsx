@@ -52,9 +52,7 @@ describe("ErrorNotifications", () => {
 
 		// High-priority toasts are announced from a separate live region, so
 		// the message appears twice and the visible toast is aria-hidden.
-		expect(
-			screen.getAllByRole("button", { name: /details/i, hidden: true }),
-		).toHaveLength(1);
+		expect(ui.all.button({ name: /details/i, hidden: true })).toHaveLength(1);
 		expect(
 			await screen.findAllByText("Sorry, we couldn't save this."),
 		).not.toHaveLength(0);

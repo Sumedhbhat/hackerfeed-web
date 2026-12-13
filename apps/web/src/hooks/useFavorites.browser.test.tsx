@@ -128,9 +128,10 @@ describe("useFavorites backend source of truth", () => {
 		await waitFor(() => {
 			expect(screen.getByTestId("count").textContent).toBe("2");
 		});
-		expect(
-			screen.getAllByRole("listitem").map((item) => item.textContent),
-		).toEqual(["Saved newest", "Saved oldest"]);
+		expect(ui.all.listitem().map((item) => item.textContent)).toEqual([
+			"Saved newest",
+			"Saved oldest",
+		]);
 	});
 
 	it("does not use localStorage as source of truth after backend favorites load", async () => {

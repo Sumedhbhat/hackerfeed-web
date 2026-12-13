@@ -160,9 +160,7 @@ describe("PapersFeed", () => {
 		expect(screen.getByText("The AI summary.")).toBeTruthy();
 		expect(screen.queryByText("The original abstract.")).toBeNull();
 		// Only the paper with an abstract has more to show.
-		expect(screen.getAllByRole("button", { name: /Show more/ })).toHaveLength(
-			1,
-		);
+		expect(ui.all.button({ name: /Show more/ })).toHaveLength(1);
 
 		fireEvent.click(ui.button({ name: /Show more/ }));
 
@@ -402,8 +400,8 @@ describe("PapersFeed result count announcement", () => {
 	afterEach(() => vi.useRealTimers());
 
 	const announced = () =>
-		screen
-			.getAllByRole("status")
+		ui.all
+			.status()
 			.map((status) => status.textContent)
 			.filter(Boolean);
 

@@ -179,9 +179,7 @@ describe("FavoritesPage backend source of truth", () => {
 
 		expect(screen.getByText("Database oldest saved")).toBeDefined();
 		expect(
-			screen
-				.getAllByRole("heading", { level: 2 })
-				.map((heading) => heading.textContent),
+			ui.all.heading({ level: 2 }).map((heading) => heading.textContent),
 		).toEqual(["Database newest saved", "Database oldest saved"]);
 	});
 
@@ -350,7 +348,7 @@ describe("FavoritesPage paper collection", () => {
 		render(<FavoritesPage activeType="papers" />);
 
 		await screen.findByText("Saved Reasoning Paper");
-		const headings = screen.getAllByRole("heading", { level: 2 });
+		const headings = ui.all.heading({ level: 2 });
 		expect(headings.map((heading) => heading.textContent)).toEqual([
 			"Saved Reasoning Paper",
 			"Older Paper",
@@ -363,8 +361,8 @@ describe("FavoritesPage paper collection", () => {
 				name: /chat with ai: saved reasoning paper/i,
 			}),
 		).toBeTruthy();
-		expect(screen.getAllByRole("link", { name: /project/i })).toHaveLength(2);
-		expect(screen.getAllByRole("link", { name: /code/i })).toHaveLength(2);
+		expect(ui.all.link({ name: /project/i })).toHaveLength(2);
+		expect(ui.all.link({ name: /code/i })).toHaveLength(2);
 
 		fireEvent.click(
 			ui.button({

@@ -234,9 +234,7 @@ describe("empty state", () => {
 		// Activity renders all three panes in the DOM (hidden ones get display:none),
 		// so use getAllBy* and assert at least one match.
 		expect(screen.getAllByText(/nothing here yet/i).length).toBeGreaterThan(0);
-		expect(
-			screen.getAllByRole("button", { name: /refresh feed/i }).length,
-		).toBeGreaterThan(0);
+		expect(ui.all.button({ name: /refresh feed/i }).length).toBeGreaterThan(0);
 	});
 });
 
@@ -280,9 +278,7 @@ describe("ready state", () => {
 
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		expect(
-			screen.getAllByRole("button", { name: /load \d+ more/i }).length,
-		).toBeGreaterThan(0);
+		expect(ui.all.button({ name: /load \d+ more/i }).length).toBeGreaterThan(0);
 	});
 
 	it("does not show 'Load more' when all stories fit on the first page", () => {
@@ -292,8 +288,6 @@ describe("ready state", () => {
 
 		render(<FeedPage />, { wrapper: Wrapper });
 
-		expect(
-			screen.queryAllByRole("button", { name: /load \d+ more/i }),
-		).toHaveLength(0);
+		expect(ui.queryAll.button({ name: /load \d+ more/i })).toHaveLength(0);
 	});
 });
