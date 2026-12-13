@@ -106,3 +106,22 @@ export async function disablePush(): Promise<PushState> {
 	}
 	return "off";
 }
+
+const SIGN_OUT_WAIT_MS = 2_000;
+
+/**
+ * Before signing out: stop pushes to this browser and drop its row, so the
+ * next person on a shared device isn't nudged for this reader. Best effort,
+ * and never holds up sign-out for more than 2 s.
+ */
+export async function forgetThisDeviceForPush(): Promise<void> {
+	if (!serverKey()) return;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	await Promise.race([
+		disablePush().catch(() => undefined),
+		new Promise<void>((resolve) => {
+			timer = setTimeout(resolve, SIGN_OUT_WAIT_MS);
+		}),
+	]);
+	clearTimeout(timer);
+}
