@@ -17,6 +17,7 @@ import {
 	lte,
 	max,
 	notInArray,
+	type SQL,
 	sql,
 } from "drizzle-orm";
 
@@ -34,6 +35,15 @@ function chunks<T>(items: T[], size: number): T[][] {
 }
 
 export function createNotificationRepository(database: DatabaseContext) {
+	/** `selection` gives every column in table order; a reader's existing dedupe key wins. */
+	const insertNotifications = (selection: SQL) =>
+		database
+			.insert(notifications)
+			.select(selection)
+			.onConflictDoNothing({
+				target: [notifications.appUserId, notifications.dedupeKey],
+			});
+
 	return {
 		async getSettings(
 			appUserId: string,
@@ -148,9 +158,8 @@ export function createNotificationRepository(database: DatabaseContext) {
 		 * Returns the readers who got one.
 		 */
 		async fanOutNewPapers(now: string, since: string): Promise<string[]> {
-			const rows = await database.all<{ appUserId: string }>(sql`
-				INSERT INTO "notifications" ("id", "appUserId", "kind", "dedupeKey", "editionDate", "paperCount", "createdAt")
-				SELECT lower(hex(randomblob(16))), s."appUserId", 'new_papers', 'new_papers:' || r."editionDate", r."editionDate", r."upsertedDailyEntryCount", ${now}
+			const rows = await insertNotifications(sql`
+				SELECT lower(hex(randomblob(16))), s."appUserId", 'new_papers', 'new_papers:' || r."editionDate", r."editionDate", r."upsertedDailyEntryCount", ${now}, NULL
 				FROM "notification_settings" s
 				JOIN "hf_ingestion_runs" r
 					ON r."status" = 'success'
@@ -160,9 +169,9 @@ export function createNotificationRepository(database: DatabaseContext) {
 					AND r."finishedAt" <= ${now}
 				WHERE s."mode" = 'instant'
 				ORDER BY r."finishedAt"
-				ON CONFLICT ("appUserId", "dedupeKey") DO NOTHING
-				RETURNING "appUserId"
-			`);
+			`)
+				.returning({ appUserId: notifications.appUserId })
+				.all();
 			return rows.map((row) => row.appUserId);
 		},
 
@@ -248,14 +257,11 @@ export function createNotificationRepository(database: DatabaseContext) {
 			}
 
 			const [inserted] = await database.batch([
-				database.all<{ id: string }>(sql`
-					INSERT INTO "notifications" ("id", "appUserId", "kind", "dedupeKey", "editionDate", "paperCount", "createdAt")
-					SELECT ${crypto.randomUUID()}, "appUserId", 'daily_digest', ${`daily_digest:${digest.localDate}`}, ${digest.editionDate}, ${digest.paperCount}, ${digest.createdAt}
+				insertNotifications(sql`
+					SELECT ${crypto.randomUUID()}, "appUserId", 'daily_digest', ${`daily_digest:${digest.localDate}`}, ${digest.editionDate}, ${digest.paperCount}, ${digest.createdAt}, NULL
 					FROM "notification_settings"
 					WHERE "appUserId" = ${appUserId} AND "mode" = 'digest' AND "nextDigestAt" = ${dueAt}
-					ON CONFLICT ("appUserId", "dedupeKey") DO NOTHING
-					RETURNING "id"
-				`),
+				`).returning({ id: notifications.id }),
 				reschedule,
 			]);
 			return inserted.length > 0;
