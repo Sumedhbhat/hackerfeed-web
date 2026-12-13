@@ -181,6 +181,7 @@ jobs:
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_SENTRY_ENVIRONMENT: production
           VITE_WORKOS_CLIENT_ID: ${{ secrets.VITE_WORKOS_CLIENT_ID }}
+          VITE_VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_RELEASE: ${{ github.sha }}
 
@@ -217,15 +218,18 @@ jobs:
       - name: Apply database migrations
         run: bunx wrangler d1 migrations apply DB --remote --config apps/api/wrangler.production.json
 
+      # The VAPID keys are optional: unset, notifications stay in-app only.
       - name: Write Worker secrets files
         run: |
-          jq -n 'env | {SENTRY_DSN, WORKOS_CLIENT_ID}' > "$RUNNER_TEMP/api-secrets.json"
+          jq -n 'env | {SENTRY_DSN, WORKOS_CLIENT_ID, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY} | with_entries(select(.value != null and .value != ""))' > "$RUNNER_TEMP/api-secrets.json"
           jq -n 'env | {SENTRY_DSN, VITE_SENTRY_DSN, VITE_WORKOS_CLIENT_ID}' > "$RUNNER_TEMP/web-secrets.json"
         env:
           SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           WORKOS_CLIENT_ID: ${{ secrets.VITE_WORKOS_CLIENT_ID }}
           VITE_WORKOS_CLIENT_ID: ${{ secrets.VITE_WORKOS_CLIENT_ID }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
 
       # The API goes first, so a new frontend never calls an API that isn't there.
       - name: Deploy API Worker
