@@ -12,29 +12,24 @@ export const digestTimeSchema = z
 	.string()
 	.regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 08:00");
 
-function canonicalTimeZone(value: string): string | null {
+export function isTimeZone(value: string): boolean {
 	try {
-		return new Intl.DateTimeFormat("en-US", {
-			timeZone: value,
-		}).resolvedOptions().timeZone;
+		new Intl.DateTimeFormat("en-US", { timeZone: value });
+		return true;
 	} catch {
-		return null;
+		return false;
 	}
 }
 
-/** An IANA time zone such as `Europe/London`, in its canonical spelling. */
+/**
+ * An IANA time zone such as `Europe/London`, kept as the browser spelled it
+ * (ICU would rename `Asia/Kolkata` to its legacy `Asia/Calcutta`).
+ */
 export const timeZoneSchema = z
 	.string()
 	.min(1)
 	.max(64)
-	.transform((value, context) => {
-		const zone = canonicalTimeZone(value);
-		if (!zone) {
-			context.addIssue({ code: "custom", message: "Unknown time zone" });
-			return z.NEVER;
-		}
-		return zone;
-	});
+	.refine(isTimeZone, "Unknown time zone");
 
 export const DEFAULT_DIGEST_TIME = "08:00";
 
