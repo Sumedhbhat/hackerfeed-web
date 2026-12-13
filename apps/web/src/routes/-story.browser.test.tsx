@@ -8,12 +8,20 @@ import {
 	createRootRouteWithContext,
 	createRoute,
 	createRouter,
+	HeadContent,
 	Link,
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RouteAnnouncer } from "#/components/organisms/layout/RouteAnnouncer";
 import { Route as StoryRoute } from "#/routes/story.$storyId";
 
 const title = "Show HN: A thing I built";
@@ -66,7 +74,13 @@ vi.mock("#/components/pages/StoryPage", () => ({
 
 function renderApp(queryClient: QueryClient) {
 	const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-		component: Outlet,
+		component: () => (
+			<>
+				<HeadContent />
+				<RouteAnnouncer />
+				<Outlet />
+			</>
+		),
 	});
 	const feedRoute = createRoute({
 		getParentRoute: () => rootRoute,
@@ -139,6 +153,22 @@ describe("opening a story", () => {
 			}),
 		).toBeTruthy();
 		expect(screen.queryByRole("status", { name: "Loading story" })).toBeNull();
+	});
+
+	it("announces that the story is loading, then its title once it opens", async () => {
+		const slowStory = deferred<HackerNewsStoryRecord>();
+		network.story = slowStory.promise;
+		renderApp(queryClient);
+		const announcement = () =>
+			document.querySelector('output[aria-live="polite"]')?.textContent;
+
+		fireEvent.click(await screen.findByRole("link", { name: title }));
+
+		await waitFor(() => expect(announcement()).toBe("Loading page"));
+
+		slowStory.resolve(story);
+
+		await waitFor(() => expect(announcement()).toBe(`${title} · HackerFeed`));
 	});
 
 	it("does not flash the loading indicator when the story is already loaded", async () => {
