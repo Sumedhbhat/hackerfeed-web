@@ -16,7 +16,7 @@ export function StoryPageSkeleton() {
 						<Skeleton width="14rem" height="xs" opacity={0.5} />
 						<Skeleton width="85%" height="xl" shape="block" opacity={0.7} />
 						<Skeleton width="55%" height="xl" shape="block" opacity={0.6} />
-						<div className="flex gap-2">
+						<div className="flex flex-wrap gap-2">
 							<Skeleton
 								width="8rem"
 								height="control"

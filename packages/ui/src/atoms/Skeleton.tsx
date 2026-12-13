@@ -34,7 +34,7 @@ export function Skeleton({
 	return (
 		<div
 			aria-hidden="true"
-			className={`shrink-0 bg-muted-line ${HEIGHT[height]} ${SHAPE[shape]}`}
+			className={`max-w-full shrink-0 bg-muted-line ${HEIGHT[height]} ${SHAPE[shape]}`}
 			style={{ width, opacity }}
 		/>
 	);
