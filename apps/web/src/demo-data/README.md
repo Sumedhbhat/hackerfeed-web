@@ -29,20 +29,23 @@ createFrom({
 ```
 
 - `hn-stories.ts` and `hn-comments.ts`: the Top, New and Best feeds, each an
-  array of `createFrom` calls in the order the feed shows. Show HN and Ask HN
+  array of `createFrom` calls in the order the feed shows, as
+  `HackerNewsStoryRecord` and `HackerNewsCommentRecord` from
+  `@hackerfeed/entity-state/hacker-news`. Show HN and Ask HN
   posts are the same story type made from the `showHn` or `askHn` template.
   A story in two feeds is declared once above the lists. Every story and
   comment arrives after a simulated network delay (`DEMO_ITEM_LATENCY_MS` in
   `src/lib/hacker-news/demo-api.ts`), so previews and e2e tests show the same
   loading states readers see.
-- `daily-papers.ts`: the demo day's Hugging Face papers, in ranking order.
+- `daily-papers.ts`: the demo day's Hugging Face papers, in ranking order, as
+  `HuggingFaceDailyPaper` (what ingestion validates and stores).
 - The other files are the D1 tables, typed from
   `@hackerfeed/entity-state/tables` and derived from those (papers, authors,
   organizations, keywords, the day's edition) plus the demo reader's own rows
   (saved stories and papers, activity, a palette). `entities/index.ts` lists
   every table with its rows.
-- `hacker-news.ts` serves the feeds in the Hacker News API's response shape;
-  preview builds (`VITE_DEMO_DATA=true`) answer Hacker News requests from it
+- `hacker-news.ts` serves the feeds as those records, which the app's
+  normalization of API responses leaves unchanged; preview builds (`VITE_DEMO_DATA=true`) answer Hacker News requests from it
   (`src/lib/hacker-news/demo-api.ts`). `defaults.ts` holds the demo day
   everything is dated on.
 
