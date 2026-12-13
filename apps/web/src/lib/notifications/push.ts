@@ -1,4 +1,3 @@
-import { logger } from "@hackerfeed/runtime/logger";
 import { env } from "#/env";
 import { getApiClient } from "#/lib/rpc/client";
 
@@ -40,7 +39,7 @@ async function existingSubscription() {
 	return (await registration?.pushManager.getSubscription()) ?? null;
 }
 
-/** Whether this browser gets pushes, re-registering it with the API if it does (a changed key re-subscribes it). */
+/** Whether this browser gets pushes, re-registering it with the API if it does (a changed key re-subscribes it). Rejects if that registration fails. */
 export async function readPushState(): Promise<PushState> {
 	const key = serverKey();
 	if (!key) return "unsupported";
@@ -48,14 +47,11 @@ export async function readPushState(): Promise<PushState> {
 	const subscription = await existingSubscription();
 	if (!subscription || Notification.permission !== "granted") return "off";
 	if (!sameKey(subscription, key)) return enablePush();
-	try {
-		await getApiClient().notifications.subscribePush({
-			endpoint: subscription.endpoint,
-		});
-	} catch (error) {
-		// The browser is still subscribed; the next visit registers it again.
-		logger.warn("Push re-registration failed", { error });
-	}
+	// Fails rather than reporting "on": the API may never have stored this
+	// browser (enablePush can subscribe it and then fail to register it).
+	await getApiClient().notifications.subscribePush({
+		endpoint: subscription.endpoint,
+	});
 	return "on";
 }
 
