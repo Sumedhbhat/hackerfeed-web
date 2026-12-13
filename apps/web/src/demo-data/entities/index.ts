@@ -12,6 +12,9 @@ import * as paperFavorites from "./paper-favorites";
 import * as paperKeywords from "./paper-keywords";
 import * as papers from "./papers";
 import * as stories from "./stories";
+import * as notifications from "./notifications";
+import * as pushSubscriptions from "./push-subscriptions";
+import * as notificationSettings from "./notification-settings";
 import * as userPreferences from "./user-preferences";
 
 export type FixtureRow = Record<string, unknown>;
@@ -32,4 +35,7 @@ export const fixtureTables = [
 	[schema.hfPaperKeywords, paperKeywords.rows],
 	[schema.hfDailyPaperEntries, dailyPaperEntries.rows],
 	[schema.hfIngestionRuns, ingestionRuns.rows],
+	[schema.notificationSettings, notificationSettings.rows],
+	[schema.notifications, notifications.rows],
+	[schema.pushSubscriptions, pushSubscriptions.rows],
 ] as const;
