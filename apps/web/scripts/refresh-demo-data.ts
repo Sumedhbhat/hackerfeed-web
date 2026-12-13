@@ -8,6 +8,8 @@ const HF = "https://huggingface.co/api/daily_papers";
 const STORIES_PER_FEED = 20;
 const TOP_LEVEL_COMMENTS = 4;
 const REPLIES_PER_COMMENT = 2;
+// Where Show HN posts go in the top feed, so previews always have some to open.
+const SHOW_HN_TOP_POSITIONS = [1, 3, 10, 14];
 const PAPERS = 20;
 const out = (name: string) =>
 	new URL(
@@ -43,6 +45,21 @@ async function hackerNews() {
 		if (item && !item.deleted && !item.dead) live.set(id, item);
 		return live.get(id);
 	};
+	const showHn: number[] = [];
+	for (const id of await json<number[]>(`${HN}/showstories.json`)) {
+		if (showHn.length === SHOW_HN_TOP_POSITIONS.length) break;
+		if (feeds.top.includes(id)) continue;
+		const story = await load(id);
+		if (/^Show HN:/.test(String(story?.title)) && Number(story?.descendants) > 0) {
+			showHn.push(id);
+		} else {
+			live.delete(id);
+		}
+	}
+	SHOW_HN_TOP_POSITIONS.forEach((position, index) => {
+		if (showHn[index]) feeds.top.splice(position, 0, showHn[index]);
+	});
+	feeds.top = feeds.top.slice(0, STORIES_PER_FEED);
 	const stories = await Promise.all(
 		[...new Set(Object.values(feeds).flat())].map(load),
 	);
