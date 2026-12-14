@@ -207,15 +207,23 @@ describe.for(providers)("%s", ([, open]) => {
 					.values({ workosUserId: "user_1" })
 					.returning(),
 				database.insert(stories).values({ hnStoryId: 1 }),
-				database.select({ workosUserId: appUsers.workosUserId }).from(appUsers),
+				database
+					.select({
+						user: sql<string>`${appUsers.id}`.as("user_id"),
+						story: sql<string>`${stories.id}`.as("story_id"),
+					})
+					.from(appUsers)
+					.crossJoin(stories),
 				database.query.stories.findFirst({ columns: { hnStoryId: true } }),
 			]);
 
 			expect(inserted).toEqual([
 				{ id: expect.any(String), workosUserId: "user_1" },
 			]);
-			expect(written).toBeDefined();
-			expect(selected).toEqual([{ workosUserId: "user_1" }]);
+			expectTypeOf(written).toBeUnknown();
+			expect(selected).toEqual([
+				{ user: inserted[0].id, story: expect.any(String) },
+			]);
 			expect(found).toEqual({ hnStoryId: 1 });
 		},
 	);
