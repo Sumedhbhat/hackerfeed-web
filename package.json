@@ -5,7 +5,8 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "packages/api/*"
+    "packages/api/*",
+    "infra"
   ],
   "scripts": {
     "postinstall": "sh scripts/install-git-hooks.sh",
