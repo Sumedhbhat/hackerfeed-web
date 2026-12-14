@@ -1,35 +1,10 @@
 import {
-	createRemoteDatabaseContext,
+	createInMemoryDatabase,
 	type DatabaseContext,
-	migrations,
 } from "@hackerfeed/api-pipeline/in-memory";
-import type { Database } from "sql.js";
-import initSqlJs from "sql.js/dist/sql-wasm-inline.js";
+import { sql } from "drizzle-orm";
 import { DEMO_DATE } from "#/demo-data/defaults";
 import { fixtureTables } from "#/demo-data/entities";
-
-type Method = "run" | "all" | "values" | "get";
-
-function query(
-	sqlite: Database,
-	sql: string,
-	params: unknown[],
-	method: Method,
-) {
-	const statement = sqlite.prepare(sql);
-	try {
-		statement.bind(params as never[]);
-		if (method === "run") {
-			statement.step();
-			return { rows: [] };
-		}
-		const rows: unknown[][] = [];
-		while (statement.step()) rows.push(statement.get());
-		return { rows: method === "get" ? (rows[0] ?? []) : rows };
-	} finally {
-		statement.free();
-	}
-}
 
 /**
  * Moves the seeded history so it ends today: fixture times are the reader's
@@ -45,35 +20,12 @@ function seededHistoryShift(now = new Date()) {
 }
 
 export async function createDemoDatabase(): Promise<DatabaseContext> {
-	const SQL = await initSqlJs();
-	const sqlite = new SQL.Database();
-	sqlite.exec("PRAGMA foreign_keys = ON;");
-	for (const migration of migrations) sqlite.exec(migration);
-
-	const database = createRemoteDatabaseContext(
-		async (statement, params, method) =>
-			query(sqlite, statement, params, method),
-		async (batch) => {
-			sqlite.exec("BEGIN");
-			try {
-				const results = batch.map(({ sql: statement, params, method }) =>
-					query(sqlite, statement, params, method),
-				);
-				sqlite.exec("COMMIT");
-				return results;
-			} catch (error) {
-				sqlite.exec("ROLLBACK");
-				throw error;
-			}
-		},
-	);
-
+	const database = await createInMemoryDatabase();
 	for (const [table, rows] of fixtureTables)
 		if (rows.length > 0) await database.insert(table).values([...rows]);
 	const [days, minutes] = seededHistoryShift();
-	sqlite.run(
-		'UPDATE activity_events SET "occurredAt" = min(datetime("occurredAt", ?, ?), datetime(\'now\')), "lastUpdatedDate" = min(datetime("lastUpdatedDate", ?, ?), datetime(\'now\'))',
-		[days, minutes, days, minutes],
+	await database.run(
+		sql`UPDATE activity_events SET "occurredAt" = min(datetime("occurredAt", ${days}, ${minutes}), datetime('now')), "lastUpdatedDate" = min(datetime("lastUpdatedDate", ${days}, ${minutes}), datetime('now'))`,
 	);
 	return database;
 }

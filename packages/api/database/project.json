@@ -5,6 +5,7 @@
 	"sourceRoot": "packages/api/database/src",
 	"tags": ["scope:api", "type:database"],
 	"targets": {
-		"typecheck": {}
+		"typecheck": {},
+		"test": {}
 	}
 }
