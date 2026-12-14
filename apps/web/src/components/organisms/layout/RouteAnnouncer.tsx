@@ -16,15 +16,32 @@ export function RouteAnnouncer() {
 		if (showingPending) setMessage("Loading page");
 	}, [showingPending]);
 
-	useEffect(
-		() =>
-			router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
+	useEffect(() => {
+		let navigated = false;
+		const announceTitle = () =>
+			requestAnimationFrame(() => setMessage(document.title));
+		const titleChanges = new MutationObserver(() => {
+			if (navigated) announceTitle();
+		});
+		titleChanges.observe(document.head, {
+			childList: true,
+			subtree: true,
+			characterData: true,
+		});
+		const unsubscribe = router.subscribe(
+			"onRendered",
+			({ fromLocation, pathChanged }) => {
 				if (fromLocation && pathChanged) {
-					requestAnimationFrame(() => setMessage(document.title));
+					navigated = true;
+					announceTitle();
 				}
-			}),
-		[router],
-	);
+			},
+		);
+		return () => {
+			titleChanges.disconnect();
+			unsubscribe();
+		};
+	}, [router]);
 
 	return <LiveStatus message={message} />;
 }

@@ -10,6 +10,7 @@ import { Text } from "@hackerfeed/ui/atoms/Text";
 import { ThreadList } from "@hackerfeed/ui/atoms/ThreadItem";
 import { BackLink } from "@hackerfeed/ui/molecules/BackLink";
 import { StoryPageSkeleton } from "@hackerfeed/ui/molecules/StoryPageSkeleton";
+import { notFound } from "@tanstack/react-router";
 import {
 	ArrowLeft,
 	ArrowUpRight,
@@ -27,6 +28,7 @@ import {
 } from "#/hooks/useThreadExpansion";
 import { goBackIfReturningTo } from "#/lib/a11y/return-focus";
 import { getDiscussionUrl } from "#/lib/hacker-news/display";
+import { pageTitle } from "#/lib/page-title";
 
 type StoryPageProps = {
 	storyId: number;
@@ -35,7 +37,14 @@ type StoryPageProps = {
 /** Story detail screen: the story header card followed by its comment thread. */
 export function StoryPage({ storyId }: StoryPageProps) {
 	return (
-		<Suspense fallback={<StoryPageSkeleton />}>
+		<Suspense
+			fallback={
+				<>
+					<title>{pageTitle("Loading story")}</title>
+					<StoryPageSkeleton />
+				</>
+			}
+		>
 			<StoryContent storyId={storyId} />
 		</Suspense>
 	);
@@ -52,10 +61,11 @@ function StoryContent({ storyId }: StoryPageProps) {
 	const allExpanded = expansion.mode === "expand";
 	const hasReplies = commentQueries.some((q) => (q.data?.kids.length ?? 0) > 0);
 
-	if (!story) return null;
+	if (!story) throw notFound();
 
 	return (
 		<PageContainer>
+			<title>{pageTitle(story.title)}</title>
 			<BackLink
 				onClick={(event) => {
 					if (goBackIfReturningTo("/")) event.preventDefault();
