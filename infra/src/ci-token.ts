@@ -1,12 +1,10 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import type { Input } from "alchemy/Input";
 import * as Effect from "effect/Effect";
 
 const DAY = 86_400_000;
 const ROTATE_EVERY_DAYS = 30;
 const LIFETIME_DAYS = 90;
-
-export type PermissionGroup =
-	Cloudflare.ApiToken.Policy["permissionGroups"][number];
 
 export function rotation(now: Date) {
 	const period = Math.floor(now.getTime() / (ROTATE_EVERY_DAYS * DAY));
@@ -22,20 +20,17 @@ export function rotation(now: Date) {
 // reads it has been updated.
 export const ciToken = (
 	id: string,
-	props: { name: string; permissions: PermissionGroup[]; now?: Date },
+	props: {
+		name: string;
+		policies: Input<Cloudflare.ApiToken.Policy[]>;
+		now?: Date;
+	},
 ) =>
 	Effect.gen(function* () {
-		const { accountId } = yield* yield* Cloudflare.CloudflareEnvironment;
 		const { period, expiresOn } = rotation(props.now ?? new Date());
 		return yield* Cloudflare.ApiToken.AccountApiToken(`${id}-${period}`, {
 			name: props.name,
 			expiresOn,
-			policies: [
-				{
-					effect: "allow",
-					permissionGroups: props.permissions,
-					resources: { [`com.cloudflare.api.account.${accountId}`]: "*" },
-				},
-			],
+			policies: props.policies,
 		});
 	});

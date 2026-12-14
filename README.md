@@ -282,12 +282,13 @@ other token:
 | `hackerfeed-ci-deploy` | the stack's `deployToken` output, read in the production job | migrations and Worker deploys |
 | `hackerfeed-ci-preview` | the `preview` environment's `CLOUDFLARE_API_TOKEN`, written by Alchemy | PR version uploads |
 
-The preview token has only Workers Scripts Write. That still reaches every
-Worker script in the account, `hackerfeed-api` included, so same-repo PR code
-holds a credential that could deploy over production Workers; it cannot touch
-D1, tokens or state. Each token is replaced on the first production run of
-every 30-day period and expires 90 days after its period starts; the old one is
-deleted once its replacement and the preview secret are in place. See [Cloudflare CI tokens](docs/cloudflare-ci-deploy-token.md).
+The preview token holds Cloudflare's per-Worker **Editor** role on
+`hackerfeed-web` only. It can't touch `hackerfeed-api`, D1, tokens or the state
+store's Worker. Editor still lets same-repo PR code deploy or roll back
+`hackerfeed-web` itself: Cloudflare has no upload-only role. Each token is
+replaced on the first production run of every 30-day period and expires 90
+days after its period starts; the old one is deleted once its replacement and
+the preview secret are in place. See [Cloudflare CI tokens](docs/cloudflare-ci-deploy-token.md).
 
 Old preview databases and their state are left untouched. Retiring those live
 resources is a separate operation.

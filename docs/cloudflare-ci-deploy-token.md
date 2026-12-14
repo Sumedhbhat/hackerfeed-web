@@ -33,7 +33,9 @@ the only one that waits for approval:
 `.github/workflows/preview.yaml` uses the `preview` environment for same-repo,
 non-Dependabot pull requests. It builds a static fixture demo and uploads only
 `dist/client` as a version of `hackerfeed-web` with `wrangler.preview.jsonc`,
-using the preview token. The version is never deployed. Pull requests never
+using the preview token, which holds the per-Worker Editor role on
+`hackerfeed-web` and nothing else. The workflow never deploys the version,
+though Editor would allow it. Pull requests never
 read Alchemy state: its store has no read-only access.
 
 ## Create the Alchemy token
@@ -87,7 +89,10 @@ Do not commit any of these values to `.env*`, `.dev.vars` or the repository.
 2. Run the deploy workflow. The first run deploys the state store Worker
    (`alchemy-state-store`), adopts `hackerfeed` by name, mints new deploy and
    preview tokens and writes the preview secret.
-3. Check that the API still binds the same database UUID as before.
+3. Check that the API still binds the same database UUID as before, and open
+   a PR to check that its preview upload works with the per-Worker preview
+   token. Cloudflare documents `wrangler versions upload` with that role, but
+   not yet together with `--preview-alias`.
 4. Keep everything Terraform used until you are sure you won't revert: the
    older `hackerfeed-ci-deploy` and `hackerfeed-ci-preview` tokens, the state
    Worker `hackerfeed-terraform-state` and its D1 database. A revert runs
