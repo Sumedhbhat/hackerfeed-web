@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-for tool in node bun actionlint shellcheck terraform python3 openssl; do
+for tool in node bun actionlint shellcheck; do
   if ! command -v "$tool" >/dev/null; then
     printf 'Install %s and add it to PATH to run the Build checks.\n' "$tool" >&2
     exit 1
@@ -25,4 +25,3 @@ fi
 
 # Require Playwright to start its own demo server.
 CI=true bun run e2e
-bunx nx run-many -t fmt,validate

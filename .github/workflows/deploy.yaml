@@ -26,8 +26,8 @@ jobs:
           workflow: deploy.yaml
           job: deploy
 
-  # Read-only work runs without approval, so the run is checked and its
-  # infrastructure plan is in the summary before anyone approves.
+  # Read-only work runs without approval, so the run is checked before anyone
+  # approves.
   checks:
     runs-on: ubuntu-latest
     steps:
@@ -56,44 +56,13 @@ jobs:
       - name: Run tests
         run: bun run test
 
-  # The same read-only plan PRs get, from preview's read access to prod state.
-  plan:
-    runs-on: ubuntu-latest
-    environment: preview
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: 1.13.4
-          terraform_wrapper: false
-
-      - name: Read preview token
-        run: exec tools/infra-ci/cloudflare-token.sh prod preview_token
-
-      - name: Plan production infrastructure
-        run: |
-          source tools/infra-ci/ci-signals.sh
-          run tools/infra-ci/terraform.sh prod plan -input=false -lock=false -out=tfplan
-          {
-            echo '### Production infrastructure plan'
-            echo '```'
-            run tools/infra-ci/terraform.sh prod show -no-color tfplan
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  # The one job that changes production, and the one approval. Reconcile every
-  # run, including changes missed by failed or superseded runs and shared root
-  # dependency updates. The state server sits below Terraform, so wrangler
-  # deploys it first. CLOUDFLARE_API_TOKEN is the one stored Cloudflare token:
-  # it runs Terraform, which mints the others.
+  # The one job that changes production, and the one approval. Alchemy
+  # reconciles every run, including changes missed by failed or superseded
+  # runs. CLOUDFLARE_API_TOKEN is the one stored Cloudflare token: it runs
+  # Alchemy, which mints the others. Its plan is in the summary; PRs can't plan
+  # because reading Alchemy's state store needs write access to it.
   deploy:
-    needs: [checks, plan]
+    needs: [checks]
     runs-on: ubuntu-latest
     environment: production
     concurrency:
@@ -101,17 +70,11 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      id-token: write
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DO_NOT_TRACK: "1"
     steps:
       - uses: actions/checkout@v7
-
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: 1.13.4
-          terraform_wrapper: false
 
       - uses: actions/setup-node@v7
         with:
@@ -124,56 +87,55 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
-      - name: Deploy state server
-        run: |
-          bunx wrangler d1 migrations apply DB --remote -c apps/state-backend/wrangler.jsonc
-          bunx wrangler deploy -c apps/state-backend/wrangler.jsonc
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Writes the preview token into the preview environment's secrets.
+      - name: Mint GitHub token for Alchemy
+        id: github-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.ALCHEMY_GITHUB_APP_ID }}
+          private-key: ${{ secrets.ALCHEMY_GITHUB_APP_PRIVATE_KEY }}
+          permission-environments: write
 
       - name: Plan infrastructure
+        working-directory: infra
         run: |
-          source tools/infra-ci/ci-signals.sh
-          for stage in prod deploy; do
-            run tools/infra-ci/terraform.sh "$stage" plan -input=false -out=tfplan
-            {
-              echo "### Production infrastructure plan ($stage)"
-              echo '```'
-              run tools/infra-ci/terraform.sh "$stage" show -no-color tfplan
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          done
+          {
+            echo '### Production infrastructure plan'
+            echo '```'
+            bunx alchemy plan --stage prod --no-input
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.github-token.outputs.token }}
 
       - name: Apply infrastructure
-        run: |
-          source tools/infra-ci/ci-signals.sh
-          run tools/infra-ci/terraform.sh prod apply -input=false tfplan
-          run tools/infra-ci/terraform.sh deploy apply -input=false tfplan
+        working-directory: infra
+        run: bunx alchemy deploy --stage prod --yes --no-input
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.github-token.outputs.token }}
 
-      - name: Read production database
+      # Later steps get the Alchemy-minted deploy token, not the stored one.
+      - name: Read stack outputs
+        working-directory: infra
         run: |
-          source tools/infra-ci/ci-signals.sh
-          run tools/infra-ci/terraform.sh prod output -raw database_id > "$RUNNER_TEMP/database-id"
-          run tools/infra-ci/terraform.sh prod output -raw database_name > "$RUNNER_TEMP/database-name"
+          bunx alchemy state read hackerfeed/prod/output --no-input > "$RUNNER_TEMP/outputs.json"
+          token=$(jq -r '.deployToken.__redacted__' "$RUNNER_TEMP/outputs.json")
+          if ! [[ "$token" =~ ^[A-Za-z0-9_-]+$ ]]; then
+            echo "The stack output has no deploy token" >&2
+            exit 1
+          fi
+          echo "::add-mask::$token"
           {
-            echo "D1_DATABASE_ID=$(cat "$RUNNER_TEMP/database-id")"
-            echo "D1_DATABASE_NAME=$(cat "$RUNNER_TEMP/database-name")"
+            echo "D1_DATABASE_ID=$(jq -r .databaseId "$RUNNER_TEMP/outputs.json")"
+            echo "D1_DATABASE_NAME=$(jq -r .databaseName "$RUNNER_TEMP/outputs.json")"
+            echo "CLOUDFLARE_API_TOKEN=$token"
           } >> "$GITHUB_ENV"
-
-      - name: Preserve encrypted Terraform recovery state
-        if: ${{ !success() }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: terraform-recovery-prod
-          path: |
-            ${{ runner.temp }}/terraform-recovery/**/*.enc
-            ${{ runner.temp }}/terraform-recovery/**/*.hmac
-          retention-days: 1
-          if-no-files-found: ignore
+          rm "$RUNNER_TEMP/outputs.json"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.github-token.outputs.token }}
 
       - name: Build
         run: bun run build
@@ -184,7 +146,7 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_RELEASE: ${{ github.sha }}
 
-      # The API's config with Terraform's database, next to the original so its
+      # The API's config with Alchemy's database, next to the original so its
       # relative paths still resolve.
       - name: Write API config
         run: |
@@ -206,13 +168,9 @@ jobs:
           fi
           bound=$(jq -r '.d1_databases[] | select(.binding == "DB") | .database_id' apps/api/wrangler.production.json)
           if [ "$bound" != "$D1_DATABASE_ID" ]; then
-            echo "API binds DB to '${bound}', not Terraform's database" >&2
+            echo "API binds DB to '${bound}', not Alchemy's database" >&2
             exit 1
           fi
-
-      # Later steps get the Terraform-minted deploy token, not the stored one.
-      - name: Read deploy token
-        run: exec tools/infra-ci/cloudflare-token.sh deploy deploy_token
 
       - name: Apply database migrations
         run: bunx wrangler d1 migrations apply DB --remote --config apps/api/wrangler.production.json
