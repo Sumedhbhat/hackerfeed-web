@@ -20,7 +20,7 @@ Every feature should serve this goal.
 ### Priorities
 
 - **Security and privacy.** This is one of the most important things. A person's data is their own, and only they should be able to see or work with it. No one should ever get access to another user's data. Every feature you build must keep the user's data protected.
-- **Recoverable.** Every feature needs a way back if it goes wrong, and every merge should be revertable if I want to undo it. That is why the project uses database migrations and Terraform.
+- **Recoverable.** Every feature needs a way back if it goes wrong, and every merge should be revertable if I want to undo it. That is why the project uses database migrations and Alchemy.
 - **Fast.** The app should feel snappy. If a feature adds 1% convenience but costs 30% more time or compute, leave it out.
 - **Easy to use.** Finding, saving and reading an article/paper should be quick and obvious.
 - **Works as well on mobile as on desktop.** Neither is secondary; check UI changes at both sizes.
@@ -53,7 +53,7 @@ HackerFeed is a Bun + Nx monorepo deployed as two Cloudflare Workers.
 ### Deploys and recovery
 
 - Database changes go in migrations under `packages/api/database/migrations`, run as their own CI step.
-- Terraform in `infra/` manages Cloudflare resources only and runs only in CI. It doesn't deploy code or run migrations; Wrangler deploys the Workers.
+- The Alchemy stack in `infra/` manages Cloudflare resources and the GitHub secrets that hand CI its tokens, and runs only in CI. It doesn't deploy code or run migrations; Wrangler deploys the Workers.
 
 ## Commands
 

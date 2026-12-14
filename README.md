@@ -46,11 +46,7 @@ checks.
 | `api-database` | `packages/api/database` | The Drizzle client for D1 and the demo's SQLite, and the migrations |
 | `entity-state` | `packages/entity-state` | Every model the web app and the API share, one folder per domain: Zod schemas and types (`models.ts`), the API contract (`contract.ts`), Drizzle tables (`tables.ts`), feature-flag names |
 | `error-policy` | `packages/error-policy` | Turns any failure into a named kind, a message a reader can read and one log entry |
-| `state-backend` | `apps/state-backend` | The Terraform state Worker |
-| `infra-prod` | `infra/cloudflare-prod` | Terraform root for the `prod` state |
-| `infra-deploy` | `infra/deploy-access` | Terraform root for the production-only `deploy` state |
-| `tf-ci-token` | `infra/modules/ci-token` | The Terraform module that mints CI tokens |
-| `infra-ci` | `tools/infra-ci` | The OIDC state wrapper, cancellation and recovery tooling |
+| `infra` | `infra` | The Alchemy stack: the D1 database, CI's Cloudflare tokens and the preview environment's secret |
 | `workspace` | `tools/workspace` | Tests for the Biome layer rules |
 
 Packages import each other only through their `package.json` `exports`, for
@@ -73,7 +69,7 @@ its `typecheck` and `test` targets, so CI checks it without workflow changes.
 bun run dev              # Web app on port 3000 and API on port 8787
 bun run dev:api          # Only the API, on port 8787
 bun run build            # Production builds (apps/web/dist, apps/api/dist)
-gh workflow run deploy.yaml  # Deploy with Terraform outputs in CI
+gh workflow run deploy.yaml  # Deploy with Alchemy outputs in CI
 bun run test             # Every project's tests, through Nx
 bun run typecheck        # Every project's typecheck, through Nx
 bun run e2e              # End-to-end tests against the demo build, headless
@@ -114,8 +110,7 @@ push, so push from the checkout you want to check.
 
 The hook checks the frozen lockfile, then runs `bun run check:push` and blocks
 the push if a check fails. The command runs the same Build checks as CI. It
-needs Bun, Node.js 24, actionlint, ShellCheck, Terraform (CI uses 1.13.4),
-Python 3 and OpenSSL on `PATH`. `bun install` downloads the Chromium build the
+needs Bun, Node.js 24, actionlint and ShellCheck on `PATH`. `bun install` downloads the Chromium build the
 pinned Playwright drives, if it is missing. To use another Chromium, install
 with `--ignore-scripts` and set `PLAYWRIGHT_CHROMIUM_PATH` to it. On Linux, install the browser's system libraries if
 needed with `bun run --cwd apps/web-e2e playwright install-deps chromium`.
@@ -243,18 +238,19 @@ matching column.
 
 ## Infrastructure
 
-The Terraform roots in `infra/cloudflare-prod` (`prod` state) and
-`infra/deploy-access` (`deploy` state) create the Cloudflare resources the app
-runs on: today, the D1 database and CI's Cloudflare tokens. Both use the
-`infra/modules/ci-token` module. They create resources and nothing else.
+`infra/alchemy.run.ts` is an [Alchemy](https://alchemy.run) stack, `hackerfeed`,
+with one stage, `prod`. It declares the Cloudflare and GitHub resources the app
+runs on: the D1 database, CI's Cloudflare tokens and the secret that hands the
+preview token to pull requests. It creates resources and nothing else.
 Wrangler deploys the Workers and their settings from `apps/api/wrangler.jsonc`
 and `apps/web/wrangler.jsonc`, API first, and CI applies
 `packages/api/database/migrations/` in its own step.
 
-Terraform owns the production database `hackerfeed` in the `prod` state. The
-import block adopts the existing database on the first apply. Its UUID appears
-only there for bootstrap. CI reconciles it on every production run, reads
-`database_id` and `database_name`, and writes them into the `DB` binding of
+Alchemy adopts the production database `hackerfeed` by name, so no UUID is
+checked in, and `RemovalPolicy.protect()` makes any plan that would delete or
+replace it fail before anything is applied. CI reconciles the stack on every
+production run, reads `databaseId` and `databaseName` from the stack's
+outputs, and writes them into the `DB` binding of
 `apps/api/wrangler.production.json`, a copy of `apps/api/wrangler.jsonc` that
 migrations and the API deploy both use. CI also checks that the web Worker
 binds no database.
@@ -276,77 +272,34 @@ validate D1 itself or authentication. Run
 ### Cloudflare tokens
 
 GitHub stores one Cloudflare token, `CLOUDFLARE_API_TOKEN` in the `production`
-environment. It runs Terraform and deploys the state server, which Terraform
-needs first. Terraform mints, scopes and rotates every other token:
+environment. It runs Alchemy, which mints, scopes and rotates every other token:
 
-| Token | Root and state | Used by |
+| Token | Reaches CI through | Used by |
 |---|---|---|
-| `hackerfeed-ci-deploy` | `infra/deploy-access`, `deploy` | migrations and Worker deploys |
-| `hackerfeed-ci-preview` | `infra/cloudflare-prod`, `prod` | PR version uploads and PR plans |
+| `hackerfeed-ci-deploy` | the stack's `deployToken` output, read in the production job | migrations and Worker deploys |
+| `hackerfeed-ci-preview` | the `preview` environment's `CLOUDFLARE_API_TOKEN`, written by Alchemy | PR version uploads |
 
-Jobs read them from Terraform outputs with `tools/infra-ci/cloudflare-token.sh`, so the
-`preview` environment holds no Cloudflare token. Token values sit in plain text
-in state, and PR jobs can read `prod`; production-only tokens go in `deploy`,
-which only `production` can read. See
-[Cloudflare CI tokens](docs/cloudflare-ci-deploy-token.md).
+The preview token can only write Workers scripts. Each token is replaced on the
+first production run of every 30-day period and expires 90 days after its
+period starts. See [Cloudflare CI tokens](docs/cloudflare-ci-deploy-token.md).
 
 Old preview databases and their state are left untouched. Retiring those live
-resources is a separate operation; this change removes automatic creation and
-cleanup. PRs also show a read-only production Terraform plan.
+resources is a separate operation.
 
-### State and sign-in
+### State
 
-Terraform state lives in `apps/state-backend`, a small Worker on the free plan
-(`hackerfeed-terraform-state`) that stores state and locks in its own D1
-database. There is no stored password: each CI job requests a GitHub OIDC
-token, and the Worker verifies it against GitHub's keys and this repository's
-id. The job's GitHub environment decides what it may touch:
+Alchemy keeps state in its Cloudflare state store: a Worker with a Durable
+Object (`alchemy-state-store`) that encrypts state at rest. Its bearer token and
+encryption key live in the account's Secrets Store, so only a Cloudflare token
+that can write Secrets Store can read or write state: the stored production
+token. The store has no read-only access, which is why pull requests never read
+state or plan production; the deploy job prints its plan to the run summary
+before it applies. Run Alchemy in CI with **Run workflow** on the deploy
+workflow, not locally.
 
-| Environment | `prod` state | `deploy` state |
-|---|---|---|
-| `production` (master only) | read, write, lock | read, write, lock |
-| `preview` (pull requests) | read only, for PR plans | none |
-
-Every Terraform command that touches state goes through
-`tools/infra-ci/terraform.sh`, which maps each state name to its root directory
-(`fmt` and `validate` run `terraform` directly). A Python 3 loopback
-proxy requests and refreshes OIDC credentials while Terraform runs, so a long
-apply can still save state and release its lock. Each invocation has its own
-port and password; the proxy forwards only that stage to the fixed state
-server. GitHub only issues these tokens inside Actions, so Terraform runs in
-CI, not locally; use **Run workflow** on the deploy workflow for a manual apply.
-Each production run deploys the state server with wrangler before running
-Terraform. Its D1 database was created once with
-`wrangler d1 create hackerfeed-terraform-state`.
-
-The proxy owns HTTP retries: normally it makes up to three attempts with 1s/2s
-backoff, with a 60s total deadline per attempt. Terraform's separate HTTP retry
-loop is disabled. On step cancellation the proxy stops retries and shares a 3s
-network budget across state and OIDC requests, including requests already in
-flight. Terraform receives only one termination signal, allowing it to write
-`errored.tfstate` when remote persistence fails; the wrapper then encrypts that
-file locally before exiting. An abandoned request has an unknown remote outcome,
-so the proxy refuses further requests, including unlock. Reconcile the remote
-state and retained lock before recovering or running another apply.
-
-CI attempts to upload encrypted recovery files as an Actions artifact with one
-day retention, including after cancellation. Upload is not guaranteed on a
-cancelled job or runner loss; the bounded network wait protects local recovery,
-not artifact delivery. Providers must also finish graceful cancellation in time
-for state export and encryption before the runner's hard kill (normally 10s
-after the first signal). A hung provider, disk/encryption failure, or abrupt
-runner loss can still prevent recovery. Encryption uses OpenSSL
-AES-256-CBC with PBKDF2 and a separate HMAC-SHA256 check. The key is the job's
-existing `CLOUDFLARE_API_TOKEN`, so retain that credential until recovery is done.
-Download both `.enc` and `.hmac` files promptly. In a secure environment with the
-original credential set, run
-`python3 tools/infra-ci/recovery_state.py <file.tfstate.enc> <recovered.tfstate>`. Recover
-remote state through an authorized CI job before applying again. Do not paste
-state into logs, comments, or issues. Local regression tests run with
-`bunx nx run-many -t test -p infra-ci,state-backend`; they do not write live
-infrastructure. Put Terraform 1.13.4 on `PATH` to run the integration cases.
-`bunx nx run-many -t fmt,validate` checks every Terraform project without
-remote state or live infrastructure (the first run downloads providers).
+The stack and its token rotation are checked offline:
+`bunx nx run-many -t typecheck,test -p infra`. Nothing in those checks touches
+live infrastructure.
 
 ## Hugging Face Papers
 
@@ -414,8 +367,7 @@ Which package may import which is also the `dependencies` in each
 workspace package fails `tsc`. `tsc` also rejects subpaths missing from a
 package's `exports`. Review still has to catch relative imports into another
 project, the root's devDependencies (`nx`, `wrangler`, `vitest`...) resolving
-from any package, a Terraform `module` source without a matching
-`implicitDependencies` entry, and imports between domain folders inside
+from any package, and imports between domain folders inside
 `packages/api/features`. Nx's ESLint boundary rule isn't used:
 typescript-eslint needs the TypeScript JS API, and TypeScript 7 doesn't ship
 one.
@@ -440,7 +392,7 @@ lockfile, workflows, and Biome and lint rules count as inputs to every
 project, so a change there selects everything.
 
 Nx caches `typecheck` and Vitest `test` results locally. Biome lints the whole
-repo from the root. Builds, Terraform, migrations and deploys are never cached.
+repo from the root. Builds, Alchemy, migrations and deploys are never cached.
 There is no remote cache.
 
 ## Observability

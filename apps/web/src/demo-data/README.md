@@ -71,7 +71,7 @@ Production keeps SSR, WorkOS, and D1; production builds exclude demo fixtures.
 
 These previews check UI behavior with fixed data. They do not rehearse
 migrations, validate D1 queries, or test authentication and AI providers.
-Run the backend tests and review the production Terraform plan separately.
+Run the backend tests and review the production infrastructure plan in the deploy run separately.
 
 ## When the schema changes
 
