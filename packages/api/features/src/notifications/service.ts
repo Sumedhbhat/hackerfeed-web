@@ -38,7 +38,6 @@ const toNotification = (row: NotificationRow): Notification => ({
 
 const later = (a: string | null | undefined, b: string) => (a && a > b ? a : b);
 
-/** Recomputed only when the schedule changes, so saving the same settings keeps a digest that is due. */
 function nextDigestAt(
 	current: NotificationSettingsRow | null,
 	input: NotificationSettingsInput,
@@ -57,11 +56,6 @@ function nextDigestAt(
 	}).at.toISOString();
 }
 
-/**
- * The day of the last digest in the reader's new zone. It went out at about
- * the cursor, so moving west doesn't skip a day and moving east doesn't
- * send a second digest the same day.
- */
 function lastDigestDateIn(
 	current: NotificationSettingsRow | null,
 	timeZone: string,
@@ -72,7 +66,6 @@ function lastDigestDateIn(
 	return localDateAt(new Date(current.digestCursor), timeZone);
 }
 
-/** Where the next digest starts: papers since the last day, or since now if instant notifications already covered them. */
 function digestCursor(
 	current: NotificationSettingsRow | null,
 	input: NotificationSettingsInput,
@@ -85,11 +78,6 @@ function digestCursor(
 	return later(cursor, from.toISOString());
 }
 
-/**
- * The settings to store when a reader saves. Turning digests on covers the
- * last day's papers, never older ones, and turning instant notifications on
- * counts only editions ingested from now.
- */
 export function applySettings(
 	appUserId: string,
 	current: NotificationSettingsRow | null,
@@ -126,7 +114,6 @@ export function createNotificationService(
 			return toSettings(await repository.getSettings(appUserId));
 		},
 
-		/** Retries if a digest commits between reading and saving, so its progress is kept. */
 		async updateSettings(appUserId: string, input: NotificationSettingsInput) {
 			for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
 				const current = await repository.getSettings(appUserId);

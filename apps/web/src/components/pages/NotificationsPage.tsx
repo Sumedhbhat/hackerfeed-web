@@ -58,7 +58,6 @@ function NotificationItem({
 	);
 }
 
-/** The inbox. Opening it marks what it shows as read. */
 export function NotificationsPage() {
 	const { data, isPending, isError, refetch, markRead } =
 		useNotificationInbox();
@@ -66,7 +65,6 @@ export function NotificationsPage() {
 	const newest = data?.items[0]?.createdAt;
 	const hasUnread = (data?.unreadCount ?? 0) > 0;
 
-	// Once per newest notification: a failed write waits for a newer one or the next visit.
 	const markedThrough = useRef<string | null>(null);
 	useEffect(() => {
 		if (!newest || !hasUnread || markedThrough.current === newest) return;

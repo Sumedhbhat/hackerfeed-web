@@ -18,7 +18,6 @@ function sameKey(subscription: PushSubscription, key: Uint8Array): boolean {
 	);
 }
 
-/** The service worker that shows pushes is only registered in production builds. */
 function serverKey(): Uint8Array<ArrayBuffer> | null {
 	const key = env.VITE_VAPID_PUBLIC_KEY;
 	if (
@@ -39,7 +38,6 @@ async function existingSubscription() {
 	return (await registration?.pushManager.getSubscription()) ?? null;
 }
 
-/** Whether this browser gets pushes, re-registering it with the API if it does (a changed key re-subscribes it). Rejects if that registration fails. */
 export async function readPushState(): Promise<PushState> {
 	const key = serverKey();
 	if (!key) return "unsupported";
@@ -47,8 +45,6 @@ export async function readPushState(): Promise<PushState> {
 	const subscription = await existingSubscription();
 	if (!subscription || Notification.permission !== "granted") return "off";
 	if (!sameKey(subscription, key)) return enablePush();
-	// Fails rather than reporting "on": the API may never have stored this
-	// browser (enablePush can subscribe it and then fail to register it).
 	await getApiClient().notifications.subscribePush({
 		endpoint: subscription.endpoint,
 	});
@@ -57,7 +53,6 @@ export async function readPushState(): Promise<PushState> {
 
 const ACTIVATION_TIMEOUT_MS = 10_000;
 
-/** The active service worker, registering it again if that failed at startup. Gives up after 10 s. */
 async function activeRegistration(): Promise<ServiceWorkerRegistration> {
 	if (!(await navigator.serviceWorker.getRegistration()))
 		await navigator.serviceWorker.register("/sw.js", { scope: "/" });
@@ -109,11 +104,6 @@ export async function disablePush(): Promise<PushState> {
 
 const SIGN_OUT_WAIT_MS = 2_000;
 
-/**
- * Before signing out: stop pushes to this browser and drop its row, so the
- * next person on a shared device isn't nudged for this reader. Best effort,
- * and never holds up sign-out for more than 2 s.
- */
 export async function forgetThisDeviceForPush(): Promise<void> {
 	if (!serverKey()) return;
 	let timer: ReturnType<typeof setTimeout> | undefined;

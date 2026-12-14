@@ -77,7 +77,6 @@ function DevicePush() {
 	);
 }
 
-/** Settings section for paper notifications: none, one per new edition, or a daily digest at a local time. */
 export function NotificationSettings() {
 	const { settings, isError, refetch, timeZone, deviceTimeZone, save } =
 		useNotificationSettings();
@@ -96,8 +95,6 @@ export function NotificationSettings() {
 		});
 	}
 
-	// Saves follow the reader's edits only. A failed save puts the saved time
-	// back in the field, so a rollback can't start another save.
 	const latest = useRef({ settings, timeZone, save });
 	latest.current = { settings, timeZone, save };
 	useEffect(() => {

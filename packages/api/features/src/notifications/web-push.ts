@@ -1,19 +1,12 @@
 import { isPushServiceEndpoint } from "@hackerfeed/entity-state/notifications";
 import { logger } from "@hackerfeed/runtime/logger";
 
-/**
- * The application server's VAPID key pair, as `npx web-push
- * generate-vapid-keys` prints it: base64url, the public key an uncompressed
- * P-256 point (65 bytes), the private key its 32-byte scalar.
- */
 export type VapidConfig = {
 	publicKey: string;
 	privateKey: string;
-	/** `mailto:` or `https:` contact the push services can reach. */
 	subject: string;
 };
 
-/** `gone`: the browser unsubscribed (404 or 410); forget the endpoint. */
 export type PushResult = "sent" | "gone" | "failed";
 export type PushSender = (endpoint: string) => Promise<PushResult>;
 
@@ -57,7 +50,6 @@ function importVapidKey({ publicKey, privateKey }: VapidConfig) {
 	);
 }
 
-/** RFC 8292: an ES256 JWT naming the push service's origin as its audience. */
 export async function signVapidToken(
 	key: CryptoKey,
 	audience: string,
@@ -77,11 +69,6 @@ export async function signVapidToken(
 	return `${unsigned}.${bytesToBase64Url(new Uint8Array(signature))}`;
 }
 
-/**
- * Sends Web Push messages with no payload. The service worker shows a fixed
- * "new papers" notification, so nothing about the reader passes through the
- * push service and no message encryption is needed.
- */
 export function createWebPushSender(
 	config: VapidConfig,
 	{ now = () => new Date() }: { now?: () => Date } = {},
@@ -111,10 +98,7 @@ export function createWebPushSender(
 			redirect: "manual",
 		});
 		if (response.ok) return "sent";
-		// RFC 8030: only 404 and 410 mean the subscription is gone. A 403 can be
-		// our own bad VAPID key or token; forgetting on it would drop every
-		// browser after one misconfigured deploy. The browser re-subscribes
-		// itself when the key really changes.
+		// Not 403: a bad VAPID deploy would otherwise forget every browser.
 		if (response.status === 404 || response.status === 410) return "gone";
 		logger.warn("Web push service refused a push", {
 			status: response.status,

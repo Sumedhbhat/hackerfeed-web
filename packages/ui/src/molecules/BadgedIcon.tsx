@@ -1,10 +1,5 @@
 import type { ReactNode } from "react";
 
-/**
- * A count over the corner of an icon button or link, e.g. unread
- * notifications. The count is only drawn: put it in the control's accessible
- * name too.
- */
 export function BadgedIcon({
 	count,
 	children,

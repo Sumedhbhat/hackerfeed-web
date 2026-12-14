@@ -52,14 +52,12 @@ export function createFakeHuggingFace() {
 	};
 }
 
-/** A browser push service (FCM, Mozilla, Apple, WNS). Accepts every push unless told otherwise. */
 export function createFakePushService() {
 	const requests: Request[] = [];
 	const statuses = new Map<string, number>();
 
 	return {
 		requests,
-		/** Every later push to `endpoint` gets `status`, e.g. 410 once the browser unsubscribed. */
 		respondTo(endpoint: string, status: number) {
 			statuses.set(endpoint, status);
 		},
@@ -74,7 +72,6 @@ export function createFakePushService() {
 export const pushEndpoint = (id: string) =>
 	`https://fcm.googleapis.com/fcm/send/${id}`;
 
-/** A fresh VAPID key pair in the format `npx web-push generate-vapid-keys` prints. */
 export async function createVapidKeys() {
 	const pair = await crypto.subtle.generateKey(
 		{ name: "ECDSA", namedCurve: "P-256" },

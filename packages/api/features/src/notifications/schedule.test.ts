@@ -33,24 +33,20 @@ describe("a local time on a date, in UTC", () => {
 	});
 
 	test("a time skipped when clocks go forward moves on by the gap", () => {
-		// New York skips 02:00–03:00 on 8 March 2026.
 		const at = zonedTimeToUtc("2026-03-08", "02:30", "America/New_York");
 		expect(at.toISOString()).toBe("2026-03-08T07:30:00.000Z");
 		expect(wallClock(at, "America/New_York")).toBe("2026-03-08 03:30");
 	});
 
 	test("a time skipped by a half-hour shift moves on by half an hour", () => {
-		// Lord Howe Island skips 02:00–02:30 on 4 October 2026.
 		const at = zonedTimeToUtc("2026-10-04", "02:15", "Australia/Lord_Howe");
 		expect(wallClock(at, "Australia/Lord_Howe")).toBe("2026-10-04 02:45");
 	});
 
 	test("a time that happens twice when clocks go back is the first one", () => {
-		// New York runs 01:00–02:00 twice on 1 November 2026, first in EDT.
 		expect(
 			zonedTimeToUtc("2026-11-01", "01:30", "America/New_York").toISOString(),
 		).toBe("2026-11-01T05:30:00.000Z");
-		// London runs 01:00–02:00 twice on 25 October 2026, first in BST.
 		expect(
 			zonedTimeToUtc("2026-10-25", "01:30", "Europe/London").toISOString(),
 		).toBe("2026-10-25T00:30:00.000Z");
@@ -109,7 +105,6 @@ describe("the next daily digest", () => {
 	});
 
 	test("uses the reader's date, not UTC's, near midnight", () => {
-		// 23:00 UTC on the 13th is already 04:30 on the 14th in India.
 		expect(
 			nextDigestOccurrence(utc("2026-12-13T23:00:00Z"), {
 				digestTime: "08:00",

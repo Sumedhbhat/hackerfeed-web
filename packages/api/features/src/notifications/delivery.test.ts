@@ -16,7 +16,6 @@ import { createNotificationRepository } from "./repository";
 import { applySettings, createNotificationService } from "./service";
 import { createWebPushSender } from "./web-push";
 
-/** Ingested by the nightly job at 2026-06-21T00:00Z (05:30 in India). */
 const EDITION = "2026-06-20";
 const NEXT_EDITION = "2026-06-21";
 
@@ -182,7 +181,6 @@ describe("daily digests", () => {
 				database,
 				"2026-06-20T12:00:00Z",
 			).updateSettings(reader, INDIA_DIGEST);
-			// 08:00 on the 21st in India.
 			expect(saved.nextDigestAt).toBe("2026-06-21T02:30:00.000Z");
 
 			await ingestEdition({ database, huggingFace }, EDITION);
@@ -262,7 +260,6 @@ describe("daily digests", () => {
 				dailyPapersEntry({ arxivId: "2606.00003" }),
 			]);
 
-			// Nothing ran on the 21st or 22nd; the job is back at 12:00 UTC on the 23rd.
 			await deliverAt(database, "2026-06-23T12:00:00Z");
 
 			expect(await inboxOf(database, reader)).toMatchObject([
@@ -288,7 +285,6 @@ describe("daily digests", () => {
 				dailyPapersEntry({ arxivId: "2606.00003" }),
 			]);
 
-			// The 21st's digest was missed; the job is back at 06:30 on the 22nd in India.
 			await deliverAt(database, "2026-06-22T01:00:00Z");
 			await deliverAt(database, "2026-06-22T02:30:00Z");
 
@@ -466,7 +462,6 @@ describe("daily digests", () => {
 		async ({ database, huggingFace }) => {
 			const reader = await appUserIdOf(database, "user_reader");
 			const tokyo = { ...INDIA_DIGEST, timeZone: "Asia/Tokyo" };
-			// 08:00 on the 21st in Tokyo is 23:00 UTC on the 20th.
 			await settingsAt(database, "2026-06-20T12:00:00Z").updateSettings(
 				reader,
 				tokyo,
@@ -474,7 +469,6 @@ describe("daily digests", () => {
 			await ingestEdition({ database, huggingFace }, "2026-06-19");
 			await deliverAt(database, "2026-06-20T23:00:00Z");
 
-			// Now 17:00 on the 20th in Los Angeles.
 			const moved = await settingsAt(
 				database,
 				"2026-06-21T00:00:00Z",
@@ -482,7 +476,6 @@ describe("daily digests", () => {
 			await ingestEdition({ database, huggingFace }, EDITION);
 			await deliverAt(database, "2026-06-21T15:00:00Z");
 
-			// 08:00 on the 21st in Los Angeles, the day after its last digest there.
 			expect(moved.nextDigestAt).toBe("2026-06-21T15:00:00.000Z");
 			expect(await inboxOf(database, reader)).toHaveLength(2);
 		},
@@ -551,7 +544,6 @@ describe("daily digests", () => {
 				"2026-06-21T03:00:00Z",
 			).updateSettings(reader, { ...INDIA_DIGEST, digestTime: "20:00" });
 
-			// 20:00 on the 22nd in India, not 20:00 today.
 			expect(moved.nextDigestAt).toBe("2026-06-22T14:30:00.000Z");
 		},
 	);
@@ -566,7 +558,6 @@ describe("daily digests", () => {
 			timeZone: "America/New_York",
 		});
 
-		// 08:00 EDT on the 21st.
 		expect(moved).toMatchObject({
 			timeZone: "America/New_York",
 			nextDigestAt: "2026-06-21T12:00:00.000Z",

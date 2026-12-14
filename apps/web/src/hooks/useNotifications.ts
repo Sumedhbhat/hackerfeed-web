@@ -22,7 +22,6 @@ const settingsKey = (userId: string | undefined) =>
 
 const INBOX_REFRESH_MS = 5 * 60_000;
 
-/** The reader's notifications, refreshed every few minutes while the tab is open. */
 export function useNotificationInbox() {
 	const { user } = useAuthSession();
 	const queryClient = useQueryClient();
@@ -56,7 +55,6 @@ export function useNotificationInbox() {
 	return { ...query, markRead: markRead.mutate };
 }
 
-/** Notification settings, with the zone they use: the saved one, else this device's. */
 export function useNotificationSettings() {
 	const { user } = useAuthSession();
 	const queryClient = useQueryClient();
@@ -111,7 +109,6 @@ export function useNotificationSettings() {
 
 const checkPush = () => readPushState().catch(() => "error" as const);
 
-/** Push notifications on this browser. `error` means its state couldn't be read; `recheck` tries again. */
 export function usePushNotifications() {
 	const { user } = useAuthSession();
 	const [state, setState] = useState<PushState | "checking" | "error">(

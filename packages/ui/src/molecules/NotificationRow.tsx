@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { IconBadge } from "../atoms/IconBadge";
 import { readingCardClassName } from "../atoms/ReadingList";
 
-/** One notification in the inbox. Put it in a `ReadingList`; a `card` link in `title` makes the whole row clickable. */
 export function NotificationRow({
 	icon,
 	title,

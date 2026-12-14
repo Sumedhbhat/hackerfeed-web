@@ -50,13 +50,11 @@ function wallClockAsUtc(clock: WallClock): number {
 	);
 }
 
-/** The zone's offset from UTC at that instant, in ms (east is positive). */
 function offsetAt(instant: number, timeZone: string): number {
 	const wholeSecond = Math.floor(instant / 1000) * 1000;
 	return wallClockAsUtc(wallClockAt(wholeSecond, timeZone)) - wholeSecond;
 }
 
-/** `YYYY-MM-DD`: the calendar date in that zone at that instant. */
 export function localDateAt(instant: Date, timeZone: string): string {
 	const { year, month, day } = wallClockAt(instant.getTime(), timeZone);
 	return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
@@ -68,16 +66,6 @@ function addDays(date: string, days: number): string {
 		.slice(0, 10);
 }
 
-/**
- * The UTC instant when the clocks in `timeZone` read `time` on `date`.
- *
- * Daylight saving makes two cases ambiguous; both resolve the way calendar
- * apps (and Temporal's "compatible" option) do:
- * - a time skipped when clocks go forward (02:30 in New York in March)
- *   moves forward by the gap, to 03:30;
- * - a time that happens twice when clocks go back (01:30 in November)
- *   is the first of the two.
- */
 export function zonedTimeToUtc(
 	date: string,
 	time: string,
@@ -98,17 +86,14 @@ export function zonedTimeToUtc(
 export type DigestSchedule = {
 	digestTime: string;
 	timeZone: string;
-	/** The local date of the last digest sent; the next one is on a later day. */
 	lastDigestDate?: string | null;
 };
 
 export type DigestOccurrence = {
 	at: Date;
-	/** The reader's calendar date for this digest, `YYYY-MM-DD`. */
 	localDate: string;
 };
 
-/** The first digest strictly after `after`, on a local day after the last one sent. */
 export function nextDigestOccurrence(
 	after: Date,
 	{ digestTime, timeZone, lastDigestDate }: DigestSchedule,

@@ -85,7 +85,6 @@ describe("notification settings", () => {
 			const next = new Date(saved.nextDigestAt ?? "");
 			expect(next.getTime()).toBeGreaterThan(Date.now());
 			expect(next.getTime() - Date.now()).toBeLessThanOrEqual(86_400_000);
-			// 08:00 in India is 02:30 UTC.
 			expect(next.toISOString().slice(11)).toBe("02:30:00.000Z");
 			expect(await reader.notifications.settings()).toEqual(saved);
 		},

@@ -25,12 +25,10 @@ import type { BatchItem } from "drizzle-orm/batch";
 export type NotificationSettingsRow = typeof notificationSettings.$inferSelect;
 export type NotificationRow = typeof notifications.$inferSelect;
 
-/** A random v4 UUID, the same format `uuidPrimaryKey` gives rows inserted from code. */
 const UUID_V4 = sql.raw(
 	`lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`,
 );
 
-/** D1 binds at most 100 parameters per statement. */
 const IDS_PER_QUERY = 90;
 
 function chunks<T>(items: T[], size: number): T[][] {
@@ -41,7 +39,6 @@ function chunks<T>(items: T[], size: number): T[][] {
 }
 
 export function createNotificationRepository(database: DatabaseContext) {
-	/** `selection` gives every column in table order; a reader's existing dedupe key wins. */
 	const insertNotifications = (selection: SQL) =>
 		database
 			.insert(notifications)
@@ -63,11 +60,6 @@ export function createNotificationRepository(database: DatabaseContext) {
 			return row ?? null;
 		},
 
-		/**
-		 * Writes the reader's change only if the row is still `expected` (or
-		 * still missing), so a digest that committed after `expected` was read
-		 * keeps its progress. Returns false when the caller should re-read and retry.
-		 */
 		async saveSettings(
 			row: NotificationSettingsRow,
 			expected: NotificationSettingsRow | null,
@@ -136,7 +128,6 @@ export function createNotificationRepository(database: DatabaseContext) {
 				.run();
 		},
 
-		/** The endpoint moves to this reader if another account on the browser had it. Keeps the newest `keep`. */
 		async addPushSubscription(
 			appUserId: string,
 			endpoint: string,
@@ -180,12 +171,6 @@ export function createNotificationRepository(database: DatabaseContext) {
 				.run();
 		},
 
-		/**
-		 * One `new_papers` notification per reader with instant notifications
-		 * and per edition ingested since they turned them on. The unique
-		 * dedupe key makes a rerun, or a second run of the same edition, a no-op.
-		 * Returns the readers who got one.
-		 */
 		async fanOutNewPapers(now: string, since: string): Promise<string[]> {
 			const rows = await insertNotifications(sql`
 				SELECT ${UUID_V4}, s."appUserId", 'new_papers', 'new_papers:' || r."editionDate", r."editionDate", r."upsertedDailyEntryCount", ${now}, NULL
@@ -219,10 +204,6 @@ export function createNotificationRepository(database: DatabaseContext) {
 				.all();
 		},
 
-		/**
-		 * For each reader, the papers first stored after their cursor and up to
-		 * `through`: one grouped query, not one per reader.
-		 */
 		async digestContents(appUserIds: string[], through: string) {
 			const contents = new Map<
 				string,
@@ -255,13 +236,6 @@ export function createNotificationRepository(database: DatabaseContext) {
 			return contents;
 		},
 
-		/**
-		 * The statements that finish one reader's digest, for `completeDigests`.
-		 * They only apply while the reader's schedule is still the one that was
-		 * due, so a concurrent run or a settings change since makes them no-ops.
-		 * The cursor and last digest day move on only if this run's notification
-		 * was inserted: a dedupe-key clash leaves the papers for the next digest.
-		 */
 		digestStatements({
 			appUserId,
 			dueAt,
@@ -312,7 +286,6 @@ export function createNotificationRepository(database: DatabaseContext) {
 			];
 		},
 
-		/** Puts a due digest off until `until`, if the schedule is still the one that was due. */
 		postponeDigest(appUserId: string, dueAt: string, until: string) {
 			return database
 				.update(notificationSettings)
@@ -325,13 +298,11 @@ export function createNotificationRepository(database: DatabaseContext) {
 				);
 		},
 
-		/** Runs every reader's digest statements in one D1 batch (one transaction). */
 		async completeDigests(statements: BatchItem<"sqlite">[]) {
 			const [first, ...rest] = statements;
 			if (first) await database.batch([first, ...rest]);
 		},
 
-		/** Which of these notification ids exist, after `completeDigests`. */
 		async existingNotificationIds(ids: string[]): Promise<Set<string>> {
 			const found = new Set<string>();
 			for (const batch of chunks(ids, IDS_PER_QUERY)) {

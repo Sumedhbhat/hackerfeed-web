@@ -31,7 +31,6 @@ type WorkerEnv = {
 	VAPID_PRIVATE_KEY?: string;
 };
 
-/** Matches wrangler.jsonc's triggers; every other trigger only delivers notifications. */
 const INGESTION_CRON = "30 23 * * *";
 
 function getSentrySampleRate(value: string | undefined, fallback: number) {

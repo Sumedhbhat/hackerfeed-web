@@ -39,8 +39,6 @@ export function HeaderBar({
 			ref={headerRef}
 			className="sticky top-0 z-50 [@media(max-height:500px)]:static border-b border-line bg-header backdrop-blur-md"
 		>
-			{/* Below 30rem the brand and actions can't share a row with the links,
-			    so the links get the second row to themselves. */}
 			<div className="page-wrap grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 gap-y-1 px-3 py-1.5 min-[30rem]:py-0 sm:gap-x-6 sm:px-6">
 				{brand}
 				<nav

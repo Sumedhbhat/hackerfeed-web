@@ -11,11 +11,6 @@ import { uuidPrimaryKey } from "../columns";
 import { appUsers } from "../users/tables";
 import { notificationKinds, notificationModes } from "./models";
 
-/**
- * One row per reader, created on their first save; no row means notifications
- * are off. Times are UTC ISO strings; `digestTime` is the reader's wall-clock
- * time in `timeZone`, so 08:00 stays 08:00 across daylight saving.
- */
 export const notificationSettings = sqliteTable(
 	"notification_settings",
 	{
@@ -26,11 +21,8 @@ export const notificationSettings = sqliteTable(
 		digestTime: text().notNull(),
 		timeZone: text().notNull(),
 		nextDigestAt: text(),
-		/** The local date of the last digest sent, so a day never gets two. */
 		lastDigestDate: text(),
-		/** Papers first stored after this go in the next digest. */
 		digestCursor: text(),
-		/** Only papers ingested after the reader turned on instant notifications count. */
 		instantSince: text(),
 		updatedAt: text().notNull(),
 	},
@@ -50,10 +42,6 @@ export const notificationSettings = sqliteTable(
 	],
 );
 
-/**
- * A reader's in-app inbox. `dedupeKey` (one edition, or one local day's digest)
- * is unique per reader, so a retried job never sends the same thing twice.
- */
 export const notifications = sqliteTable(
 	"notifications",
 	{
@@ -82,10 +70,6 @@ export const notifications = sqliteTable(
 	],
 );
 
-/**
- * A browser that asked for push notifications. Only the endpoint is kept:
- * pushes carry no payload, so the encryption keys are never needed.
- */
 export const pushSubscriptions = sqliteTable(
 	"push_subscriptions",
 	{

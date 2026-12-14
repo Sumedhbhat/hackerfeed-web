@@ -1,7 +1,6 @@
 import { forgetThisDeviceForPush } from "#/lib/notifications/push";
 import { signOut, useAuthSession } from "./useAuthSession";
 
-/** Signs out after this browser stops getting the reader's pushes. */
 function signOutOfDevice() {
 	void forgetThisDeviceForPush().finally(signOut);
 }

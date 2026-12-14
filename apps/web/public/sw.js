@@ -68,8 +68,6 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// Pushes carry no payload, so nothing about the reader passes through the
-// browser's push service. The inbox has the details.
 self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification('HackerFeed', {

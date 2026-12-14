@@ -7,7 +7,6 @@ export type NotificationMode = z.infer<typeof notificationModeSchema>;
 export const notificationKinds = ["new_papers", "daily_digest"] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 
-/** A wall-clock time in the reader's own time zone, 24-hour `HH:MM`. */
 export const digestTimeSchema = z
 	.string()
 	.regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 08:00");
@@ -21,10 +20,6 @@ export function isTimeZone(value: string): boolean {
 	}
 }
 
-/**
- * An IANA time zone such as `Europe/London`, kept as the browser spelled it
- * (ICU would rename `Asia/Kolkata` to its legacy `Asia/Calcutta`).
- */
 export const timeZoneSchema = z
 	.string()
 	.min(1)
@@ -36,9 +31,7 @@ export const DEFAULT_DIGEST_TIME = "08:00";
 export const notificationSettingsSchema = z.object({
 	mode: notificationModeSchema,
 	digestTime: digestTimeSchema,
-	/** Null until the reader first saves; the browser's zone is used until then. */
 	timeZone: z.string().nullable(),
-	/** When the next digest is due, in UTC. Null unless the mode is `digest`. */
 	nextDigestAt: z.iso.datetime().nullable(),
 });
 export type NotificationSettings = z.infer<typeof notificationSettingsSchema>;
@@ -57,10 +50,8 @@ export type NotificationSettingsInput = z.infer<
 export const notificationSchema = z.object({
 	id: z.string(),
 	kind: z.enum(notificationKinds),
-	/** The newest paper edition it covers, `YYYY-MM-DD`. */
 	editionDate: z.string(),
 	paperCount: z.number().int().nonnegative(),
-	/** UTC. */
 	createdAt: z.iso.datetime(),
 	read: z.boolean(),
 });
@@ -76,10 +67,6 @@ export const markNotificationsReadInputSchema = z
 	.object({ through: z.iso.datetime() })
 	.strict();
 
-/**
- * The push services of Chrome, Edge, Firefox and Safari. HackerFeed only ever
- * sends a push to one of these, so a reader can't point the API at any other host.
- */
 export const PUSH_SERVICE_HOSTS = [
 	"fcm.googleapis.com",
 	".push.services.mozilla.com",

@@ -16,27 +16,12 @@ import {
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 
-/** Ingestion runs older than this no longer notify (the job was down that long). */
 const INSTANT_WINDOW_MS = 2 * DAY_MS;
-/**
- * A digest covers papers stored at least this long ago, so an ingestion still
- * committing as the digest goes out lands in the next digest, not in neither.
- */
 const SETTLE_MS = 2 * MINUTE_MS;
 const RETENTION_MS = 90 * DAY_MS;
-/** Later than this, the job was down and a digest is a catch-up. */
 const CATCH_UP_AFTER_MS = 60 * MINUTE_MS;
-/**
- * Due digests handled per run; the rest wait for the next run, oldest first.
- * A run takes a constant number of D1 calls however many it handles.
- */
 export const DIGESTS_PER_RUN = 100;
-/** How long a digest that couldn't be scheduled waits before it is tried again. */
 const RETRY_AFTER_MS = 60 * MINUTE_MS;
-/**
- * Pushes are a best-effort nudge: browsers past this cap in a run get no push
- * for that notification (it is still in their inbox) and are not retried.
- */
 export const PUSHES_PER_RUN = 40;
 
 export type DeliveryOptions = {
@@ -53,7 +38,6 @@ export type DeliveryResult = {
 
 type DueDigest = NotificationSettingsRow & { nextDigestAt: string };
 
-/** The digest's notification id, if one is sent, and the statements that record it. */
 function planDigest(
 	repository: NotificationRepository,
 	settings: DueDigest,
@@ -61,8 +45,6 @@ function planDigest(
 	now: Date,
 ) {
 	const dueAt = settings.nextDigestAt;
-	// A catch-up counts as the day it is sent, so that day's own digest
-	// doesn't follow an hour later. A few minutes late, it is still its own day's.
 	const catchUp = now.getTime() - Date.parse(dueAt) > CATCH_UP_AFTER_MS;
 	const localDate = localDateAt(
 		catchUp ? now : new Date(dueAt),
@@ -98,12 +80,6 @@ function planDigest(
 const windowEndAt = (now: Date) =>
 	new Date(now.getTime() - SETTLE_MS).toISOString();
 
-/**
- * Sends every due digest with a constant number of queries: one grouped count
- * and one batch of writes. A reader whose digest can't be planned (say, a
- * time zone the runtime no longer knows) is put off an hour, so it never
- * holds the front of the queue. Returns the readers who got a digest.
- */
 async function deliverDigests(
 	repository: NotificationRepository,
 	now: Date,
@@ -178,16 +154,6 @@ async function sendPushes(
 	return sent;
 }
 
-/**
- * The notification job, run every few minutes by the API Worker's cron and
- * right after each ingestion. Safe to run any number of times, or
- * concurrently: every notification has a per-reader dedupe key, and a
- * digest is claimed by moving its reader's schedule on in the same
- * transaction. A run that fails or never happens is caught up by the next.
- *
- * In-app notifications are the record; a push to the reader's browsers is a
- * best-effort nudge and is not retried.
- */
 export async function runNotificationDelivery(
 	database: DatabaseContext,
 	{
@@ -223,7 +189,6 @@ export async function runNotificationDelivery(
 	return { instant: new Set(instant).size, digests: digested.length, pushes };
 }
 
-/** A push sender when all three VAPID values are set; otherwise in-app only. */
 export function pushSenderFrom(
 	config: Partial<VapidConfig>,
 ): PushSender | undefined {
