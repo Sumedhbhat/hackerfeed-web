@@ -5,6 +5,9 @@ export default defineConfig({
 		tsconfigPaths: true,
 	},
 	test: {
+		// Tests that take well under a second alone run several times slower
+		// beside every other project in the pre-push and CI runs.
+		testTimeout: 15_000,
 		projects: [
 			{
 				extends: true,
