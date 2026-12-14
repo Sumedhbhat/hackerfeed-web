@@ -52,8 +52,9 @@ HackerFeed is a Bun + Nx monorepo deployed as two Cloudflare Workers.
 
 ### Deploys and recovery
 
-- Database changes go in migrations under `packages/api/database/migrations`, run as their own CI step.
-- The Alchemy stack in `infra/` manages Cloudflare resources and the GitHub secrets that hand CI its tokens, and runs only in CI. It doesn't deploy code or run migrations; Wrangler deploys the Workers.
+- Database changes go in migrations under `packages/api/database/migrations`; Alchemy applies them to each stage's database on deploy.
+- Everything deployed is code in `infra/`, applied only by CI with Alchemy: the `dev` and `prod` stages (`infra/app.run.ts`: D1, both Workers, WorkOS sign-in URLs, configured in `infra/src/stages.ts`), the repository (`infra/repo.run.ts`: GitHub environments, master ruleset, collaborators from `infra/people.json`) and PR previews (`infra/preview.run.ts`). `apps/*/wrangler.jsonc` configure local development only. Master deploys dev, then prod after approval. See `docs/infrastructure-runbook.md`.
+- Files stay under 500 lines (Biome enforces it). Split by meaning, not by line count.
 
 ## Commands
 

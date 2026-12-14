@@ -9,5 +9,7 @@
 /apps/web/vite.config.ts @Sumedhbhat
 /apps/web/wrangler.jsonc @Sumedhbhat
 /apps/web/wrangler.preview.jsonc @Sumedhbhat
+/apps/web/.env.dev @Sumedhbhat
+/apps/web/.env.production @Sumedhbhat
 /nx.json @Sumedhbhat
 /bunfig.toml @Sumedhbhat

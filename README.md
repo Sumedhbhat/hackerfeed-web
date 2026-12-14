@@ -68,8 +68,9 @@ its `typecheck` and `test` targets, so CI checks it without workflow changes.
 ```bash
 bun run dev              # Web app on port 3000 and API on port 8787
 bun run dev:api          # Only the API, on port 8787
-bun run build            # Production builds (apps/web/dist, apps/api/dist)
-gh workflow run deploy.yaml  # Deploy with Alchemy outputs in CI
+bun run build            # Production builds (apps/web/dist, apps/api/dist, migrations)
+bun run build:dev        # The same for the dev stage
+gh workflow run deploy.yaml  # Deploy dev, then prod after approval
 bun run test             # Every project's tests, through Nx
 bun run typecheck        # Every project's typecheck, through Nx
 bun run e2e              # End-to-end tests against the demo build, headless
@@ -126,14 +127,16 @@ once upstream resolves a fixed version without it.
 
 ## Environment
 
-The web app validates its environment in `apps/web/src/env.ts`; its Worker
-settings live in `apps/web/wrangler.jsonc`. The API reads its bindings and
-variables from `apps/api/wrangler.jsonc` and passes what the API needs to
+The web app validates its environment in `apps/web/src/env.ts`. Locally, the
+Workers' settings come from `apps/web/wrangler.jsonc` and
+`apps/api/wrangler.jsonc`; deployed, from `infra/src/cloudflare/workers.ts`.
+The API reads its bindings and variables from its Worker environment and passes what the API needs to
 `createHttpApi` in `apps/api/src/index.ts`; packages never read env
 themselves. `VITE_API_URL` tells the web app where the API is
 (`apps/web/.env.development` and `.env.production` set it), and the API's
 `ALLOWED_ORIGIN` names the only origin it answers. `bun run dev` sets that to
 `http://localhost:3000`.
+Deployed builds take theirs from `.env.dev` and `.env.production`.
 
 For local development, put values in each app's directory:
 
@@ -170,10 +173,11 @@ bun run cf:typegen
 
 ## Database
 
-Persistent data uses Cloudflare D1 through the `DB` binding in
-`apps/api/wrangler.jsonc`; the web Worker has no database. Tables are defined in
-`packages/entity-state/src/<domain>/tables.ts`, SQL migrations live in
-`packages/api/database/migrations/`, and Wrangler applies them.
+Persistent data uses Cloudflare D1 through the API Worker's `DB` binding; the
+web Worker has no database. Tables are defined in
+`packages/entity-state/src/<domain>/tables.ts` and SQL migrations live in
+`packages/api/database/migrations/`. Wrangler applies them locally; Alchemy
+applies them to each stage's database when it deploys.
 
 ```bash
 # After changing the Drizzle schema
@@ -238,86 +242,102 @@ matching column.
 
 ## Infrastructure
 
-`infra/alchemy.run.ts` is an [Alchemy](https://alchemy.run) stack, `hackerfeed`,
-with one stage, `prod`. It declares the Cloudflare and GitHub resources the app
-runs on: the D1 database, CI's Cloudflare tokens and the secret that hands the
-preview token to pull requests. It creates resources and nothing else.
-Wrangler deploys the Workers and their settings from `apps/api/wrangler.jsonc`
-and `apps/web/wrangler.jsonc`, API first, and CI applies
-`packages/api/database/migrations/` in its own step.
+Everything HackerFeed runs on is declared in `infra/` with
+[Alchemy](https://alchemy.run) and applied only by CI. Three stacks:
 
-Alchemy adopts the production database `hackerfeed` by name, so no UUID is
-checked in, and `RemovalPolicy.protect()` makes any plan that would delete or
-replace it fail before anything is applied. If the database were deleted
-outside Alchemy, the next run would create an empty one, as Terraform would
-have; restore it from D1 Time Travel instead. CI reconciles the stack on every
-production run, reads `databaseId` and `databaseName` from the stack's
-outputs, and writes them into the `DB` binding of
-`apps/api/wrangler.production.json`, a copy of `apps/api/wrangler.jsonc` that
-migrations and the API deploy both use. CI also checks that the web Worker
-binds no database.
-The checked-in Wrangler binding uses `local-hackerfeed` for local development;
-it is not a remote database identity. Run remote migrations through CI.
+| Stack | File | Stages | Declares |
+|---|---|---|---|
+| `hackerfeed` | `infra/app.run.ts` | `dev`, `prod` | D1 database and its migrations, API and web Workers, WorkOS redirect URIs and CORS origins |
+| `hackerfeed-repo` | `infra/repo.run.ts` | `main` | GitHub environments, the master ruleset, collaborators from `infra/people.json`, the preview token |
+| `hackerfeed-preview` | `infra/preview.run.ts` | `pr-<number>` | one pull request's preview version |
 
-PR previews are static fixture demos uploaded as versions of `hackerfeed-web`
-using `apps/web/wrangler.preview.jsonc`, without deploying them. Branch aliases and
-immutable commit URLs are reported on the PR. Because those uploads are newer
-than the last release, roll back from the dashboard's deployment list or with
-`wrangler rollback <version-id>`: a bare `wrangler rollback` targets the
-previous upload, which may be a PR demo. Every browser page gets a fixed demo session; favorites
-and views reset on refresh. The API's own routes run in the browser over an
-in-memory SQLite built from every migration; no D1, WorkOS, AI connections, or
-production secrets are used, and the API Worker isn't called. Previews do not
-validate D1 itself or authentication. Run
+Each stage's names, URLs and sign-in settings live in `infra/src/stages.ts`:
+
+| Stage | Workers | Database | GitHub environment | WorkOS |
+|---|---|---|---|---|
+| `dev` | `hackerfeed-api-dev`, `hackerfeed-web-dev` | `hackerfeed-dev` | `dev` | staging; also allows `localhost:3000` |
+| `prod` | `hackerfeed-api`, `hackerfeed-web` | `hackerfeed` | `production` | production |
+
+Every push to master deploys `dev` without approval, then `prod` once an admin
+approves (`.github/workflows/deploy.yaml`, which calls `deploy-stage.yaml`
+for each). A stage's job builds first, without any token, then Alchemy
+applies migrations, uploads the API and then the web Worker, and syncs
+WorkOS. The prod job also applies the repository stack. Workers are uploaded
+from their builds (`apps/api/dist`, `apps/web/dist`), so the code that runs is
+what Wrangler and Vite built; `apps/*/wrangler.jsonc` only configure local
+development. The web app reads its build-time URLs from
+`apps/web/.env.dev` and `.env.production`, which the infra tests check against
+`stages.ts`.
+
+Databases are adopted by name and protected: a plan that would delete or
+replace one fails before anything is applied. Alchemy applies the `.sql`
+files from `packages/api/database/migrations` in order and records them in
+`__alchemy_migrations`. On its first run against a database Wrangler
+migrated, it copies Wrangler's `d1_migrations` history instead of re-running
+it; Wrangler's table is left frozen. Run remote migrations only through CI.
+
+PR previews are static fixture demos uploaded as versions of
+`hackerfeed-web-dev`, never production, without deploying them. Branch aliases
+and immutable commit URLs are reported on the PR. Every browser page gets a
+fixed demo session; favorites and views reset on refresh. The API's own routes
+run in the browser over an in-memory SQLite built from every migration; no
+D1, WorkOS, AI connections, or production secrets are used. Run
 `bun run dev:demo` locally, or see [private previews](docs/private-preview.md).
 
-### Cloudflare tokens
+### Access
 
-One Cloudflare token is stored by hand: `CLOUDFLARE_API_TOKEN` in the GitHub
-`production` environment. It runs Alchemy, which mints, scopes and rotates every
-other token:
+`infra/people.json` lists who can work on the repository: `contributors` can
+push branches and open pull requests, and `admins` can also approve production
+deploys. To change it, run **Manage access** from the Actions tab with a GitHub
+username, a role and add or remove. Only the owner can run it, and it waits for
+production approval. It commits the change to `people.json` and applies the
+repository stack, which invites the person (they accept GitHub's email) or
+removes their access. Editing `people.json` in a pull request works too; the
+next production deploy applies it.
 
-| Token | Reaches CI through | Used by |
+This is a personal repository, so GitHub offers no teams or finer roles: every
+collaborator can push. Teams need the repository to move to an organization.
+WorkOS dashboard members, and app roles, are not managed here; see the
+[runbook](docs/infrastructure-runbook.md#what-stays-manual).
+
+### Credentials
+
+Each GitHub environment is limited to master, so a branch or pull request
+can't read its secrets. Stored by hand, per the [runbook](docs/infrastructure-runbook.md):
+
+| Secret | Environment | Can |
 |---|---|---|
-| `hackerfeed-ci-deploy` | the stack's `deployToken` output, read in the production job | migrations and Worker deploys |
-| `hackerfeed-ci-preview` | the `preview` environment's `CLOUDFLARE_API_TOKEN`, written by Alchemy | PR version uploads |
+| `CLOUDFLARE_API_TOKEN` | `dev` | deploy Workers and D1, read state; no token minting |
+| `CLOUDFLARE_API_TOKEN` | `production` | the same, plus mint the preview token |
+| `WORKOS_API_KEY` | `dev` (staging key), `production` (live key) | manage that WorkOS environment |
+| `ALCHEMY_GITHUB_APP_PRIVATE_KEY` | `production` | the app that applies repository settings |
 
-The preview token holds Cloudflare's per-Worker **Editor** role on
-`hackerfeed-web` only. It can't touch `hackerfeed-api`, D1, tokens or the state
-store's Worker. Editor still lets same-repo PR code deploy or roll back
-`hackerfeed-web` itself: Cloudflare has no upload-only role. Each token is
-replaced on the first production run of every 30-day period and expires 90
-days after its period starts; the old one is deleted once its replacement and
-the preview secret are in place. See [Cloudflare CI tokens](docs/cloudflare-ci-deploy-token.md).
-
-Old preview databases and their state are left untouched. Retiring those live
-resources is a separate operation.
+Alchemy mints one token itself: `hackerfeed-ci-preview`, Cloudflare's
+per-Worker **Editor** role on `hackerfeed-web-dev` only, written to the
+`preview` environment. Pull requests get nothing else. It is replaced every 30
+days and expires 90 days after its period starts.
 
 ### State
 
 Alchemy keeps state in its Cloudflare state store: a Worker with a Durable
 Object (`alchemy-state-store`) that encrypts state at rest. Its bearer token and
-encryption key live in the account's Secrets Store, so only a Cloudflare token
-that can write Secrets Store can read or write state: the stored production
-token. The store has no read-only access, which is why pull requests never read
-state or plan production. The deploy job prints its plan to the run summary
-before it applies, but only after approval: unlike the Terraform setup, there
-is no plan to read before approving, so review infrastructure changes in the
-PR diff. Run Alchemy in CI with **Run workflow** on the deploy
-workflow, not locally.
+encryption key live in the account's Secrets Store, so only a token that can
+write Secrets Store can read state. There is no read-only access, so pull
+requests never plan. Each deploy job writes its plan to the run summary before
+applying; for prod that is after approval, so review infrastructure changes in
+the PR diff and on the dev deploy, which runs first.
 
-`bunx nx run-many -t typecheck,test -p infra` checks the stack offline. The
-tests plan the real stack against in-memory state with fake Cloudflare and
-GitHub providers, and assert what matters: the database is protected, the
-preview token reaches only the web Worker, the deploy token's permissions and
-expiry, and that the preview secret carries the preview token. Nothing in
-those checks touches live infrastructure.
+`bunx nx run-many -t typecheck,test -p infra` checks every stack offline. The
+tests plan each stack and stage against in-memory state with fake Cloudflare,
+GitHub and WorkOS providers, run the WorkOS provider against an in-memory
+WorkOS, and run Alchemy's migration code against SQLite migrated the way
+Wrangler migrates production. Nothing touches live infrastructure.
 
 ## Hugging Face Papers
 
 The `/papers` route serves the latest successful Hugging Face Daily Papers
 edition from D1. The API Worker runs ingestion from the Cloudflare cron
-configured in `apps/api/wrangler.jsonc`:
+configured in `infra/src/cloudflare/workers.ts`:
 
 ```text
 30 23 * * *  # 23:30 UTC / 05:00 Asia/Kolkata
