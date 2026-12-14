@@ -9,9 +9,11 @@ import {
 } from "@hackerfeed/api-features/testing";
 import type {
 	PaletteInput,
-	PreferencesUpdateInput,
+	ThemeMode,
 } from "@hackerfeed/entity-state/appearance";
+import type { ChatProviderId } from "@hackerfeed/entity-state/chat-providers";
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
+import type { SettingChange } from "@hackerfeed/entity-state/settings";
 import type { TestApi } from "./api";
 
 export const WORLD_EDITION_DATE = "2026-06-20";
@@ -52,8 +54,22 @@ export type ReaderSeed = {
 	readPapers: string[];
 	/** Created and picked as the reader's palette. */
 	palette: PaletteInput | null;
-	preferences: PreferencesUpdateInput;
+	settings: SeedSettings;
 };
+
+type SeedSettings = {
+	theme?: ThemeMode;
+	palette?: string;
+	chatProvider?: ChatProviderId;
+};
+
+function settingChanges({ theme, palette, chatProvider }: SeedSettings) {
+	const changes: SettingChange[] = [];
+	if (theme) changes.push({ name: "theme", value: theme });
+	if (palette) changes.push({ name: "palette", value: palette });
+	if (chatProvider) changes.push({ name: "chatProvider", value: chatProvider });
+	return changes;
+}
 
 const NEW_READER: ReaderSeed = {
 	savedStories: [],
@@ -61,7 +77,7 @@ const NEW_READER: ReaderSeed = {
 	readStories: [],
 	readPapers: [],
 	palette: null,
-	preferences: {},
+	settings: {},
 };
 
 const DEFAULT_READERS = {
@@ -71,7 +87,7 @@ const DEFAULT_READERS = {
 		readStories: [101],
 		readPapers: ["2606.00001"],
 		palette: SUNSET,
-		preferences: { mode: "dark", chatProvider: "claude" },
+		settings: { theme: "dark", chatProvider: "claude" },
 	},
 	bob: {
 		savedStories: [102, 103],
@@ -79,7 +95,7 @@ const DEFAULT_READERS = {
 		readStories: [103],
 		readPapers: [],
 		palette: null,
-		preferences: { mode: "light", paletteId: "ember" },
+		settings: { theme: "light", palette: "ember" },
 	},
 } satisfies Record<string, ReaderSeed>;
 
@@ -155,11 +171,11 @@ export async function seedWorld<Extra extends string = never>(
 		const paletteId = seed.palette
 			? (await client.palettes.create(seed.palette)).id
 			: null;
-		const preferences = paletteId
-			? { ...seed.preferences, paletteId }
-			: seed.preferences;
-		if (Object.keys(preferences).length > 0) {
-			await client.preferences.update(preferences);
+		const changes = settingChanges(
+			paletteId ? { ...seed.settings, palette: paletteId } : seed.settings,
+		);
+		if (changes.length > 0) {
+			await client.settings.update({ changes });
 		}
 		const reader: WorldReader = {
 			...seed,

@@ -1,8 +1,8 @@
 import {
-	type Account,
 	BUILT_IN_PALETTES,
 	DEFAULT_PALETTE,
 } from "@hackerfeed/entity-state/appearance";
+import type { Settings } from "@hackerfeed/entity-state/settings";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -30,19 +30,19 @@ const apiMock = vi.hoisted(() => ({ me: vi.fn(), update: vi.fn() }));
 vi.mock("#/hooks/useAuthSession", () => ({ useAuthSession: () => authMock }));
 vi.mock("#/lib/rpc/client", () => ({
 	getApiClient: () => ({
-		account: { me: apiMock.me },
-		preferences: { update: apiMock.update },
+		settings: { get: apiMock.me, update: apiMock.update },
 	}),
 }));
 
-const account = (preferences: Partial<Account["preferences"]>): Account => ({
-	preferences: {
-		mode: "auto",
-		palette: DEFAULT_PALETTE,
-		chatProvider: "chatgpt",
-		saved: true,
-		...preferences,
-	},
+const account = (settings: Partial<Settings>): Settings => ({
+	theme: "auto",
+	palette: DEFAULT_PALETTE,
+	chatProvider: "chatgpt",
+	paperNotifications: "off",
+	digestTime: "08:00",
+	timeZone: null,
+	saved: true,
+	...settings,
 });
 
 function renderWithQueries<T>(hook: () => T) {
@@ -63,8 +63,8 @@ const renderAppearance = () =>
 	});
 
 function deferredAccount() {
-	let resolve: (account: Account) => void = () => {};
-	const promise = new Promise<Account>((done) => {
+	let resolve: (account: Settings) => void = () => {};
+	const promise = new Promise<Settings>((done) => {
 		resolve = done;
 	});
 	return { promise, resolve };
@@ -86,7 +86,7 @@ describe("useAppearanceSync", () => {
 	it("shows this device's cached look first, then the account's, which wins", async () => {
 		showAppearance({ mode: "light", palette: DEFAULT_PALETTE });
 		appearanceStore.setState(() => DEFAULT_APPEARANCE);
-		apiMock.me.mockResolvedValue(account({ mode: "dark", palette: ember }));
+		apiMock.me.mockResolvedValue(account({ theme: "dark", palette: ember }));
 
 		const { result } = renderAppearance();
 
@@ -109,18 +109,20 @@ describe("useAppearanceSync", () => {
 	it("moves this browser's old mode to an account with no preferences, once", async () => {
 		window.localStorage.setItem(LEGACY_MODE_KEY, "dark");
 		apiMock.me.mockResolvedValue(account({ saved: false }));
-		apiMock.update.mockResolvedValue(account({ mode: "dark" }));
+		apiMock.update.mockResolvedValue(account({ theme: "dark" }));
 
 		const { result } = renderAppearance();
 
 		await waitFor(() => expect(result.current.mode).toBe("dark"));
-		expect(apiMock.update).toHaveBeenCalledExactlyOnceWith({ mode: "dark" });
+		expect(apiMock.update).toHaveBeenCalledExactlyOnceWith({
+			changes: [{ name: "theme", value: "dark" }],
+		});
 		expect(window.localStorage.getItem(LEGACY_MODE_KEY)).toBeNull();
 	});
 
 	it("drops the old mode when the account already has preferences", async () => {
 		window.localStorage.setItem(LEGACY_MODE_KEY, "dark");
-		apiMock.me.mockResolvedValue(account({ mode: "light" }));
+		apiMock.me.mockResolvedValue(account({ theme: "light" }));
 
 		const { result } = renderAppearance();
 
@@ -142,7 +144,9 @@ describe("useAppearance", () => {
 
 		expect(result.current.palette).toEqual(ember);
 		await waitFor(() =>
-			expect(apiMock.update).toHaveBeenCalledWith({ paletteId: "ember" }),
+			expect(apiMock.update).toHaveBeenCalledWith({
+				changes: [{ name: "palette", value: "ember" }],
+			}),
 		);
 	});
 
@@ -162,17 +166,19 @@ describe("useAppearance", () => {
 		const first = deferredAccount();
 		apiMock.update
 			.mockReturnValueOnce(first.promise)
-			.mockResolvedValueOnce(account({ mode: "light" }));
+			.mockResolvedValueOnce(account({ theme: "light" }));
 		const { result } = renderAppearance();
 		await waitFor(() => expect(apiMock.me).toHaveBeenCalled());
 
 		act(() => result.current.setMode("dark"));
 		act(() => result.current.setMode("light"));
 		await waitFor(() => expect(apiMock.update).toHaveBeenCalledTimes(1));
-		first.resolve(account({ mode: "dark" }));
+		first.resolve(account({ theme: "dark" }));
 
 		await waitFor(() => expect(apiMock.update).toHaveBeenCalledTimes(2));
-		expect(apiMock.update).toHaveBeenLastCalledWith({ mode: "light" });
+		expect(apiMock.update).toHaveBeenLastCalledWith({
+			changes: [{ name: "theme", value: "light" }],
+		});
 		await waitFor(() => expect(shownMode()).toBe("light"));
 		expect(result.current.mode).toBe("light");
 	});
@@ -187,8 +193,8 @@ describe("useAppearance", () => {
 
 		act(() => result.current.setMode("dark"));
 		await waitFor(() => expect(apiMock.update).toHaveBeenCalled());
-		await act(async () => saved.resolve(account({ mode: "dark" })));
-		await act(async () => stale.resolve(account({ mode: "light" })));
+		await act(async () => saved.resolve(account({ theme: "dark" })));
+		await act(async () => stale.resolve(account({ theme: "light" })));
 
 		expect(result.current.mode).toBe("dark");
 		expect(shownMode()).toBe("dark");
@@ -231,7 +237,9 @@ describe("useChatProvider", () => {
 
 		expect(result.current.chatProvider).toBe("claude");
 		await waitFor(() =>
-			expect(apiMock.update).toHaveBeenCalledWith({ chatProvider: "claude" }),
+			expect(apiMock.update).toHaveBeenCalledWith({
+				changes: [{ name: "chatProvider", value: "claude" }],
+			}),
 		);
 		await act(async () => saved.resolve(account({ chatProvider: "claude" })));
 		expect(result.current.chatProvider).toBe("claude");

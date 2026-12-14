@@ -18,6 +18,7 @@ vi.mock("#/hooks/useFavorites", () => ({
 vi.mock("#/hooks/usePaperFavorites", () => ({
 	usePaperFavorites: () => ({ count: state.paperCount }),
 }));
+vi.mock("./NotificationBell", () => ({ default: () => null }));
 vi.mock("./ThemeToggle", () => ({ default: () => null }));
 vi.mock("./UserMenu", () => ({ default: () => null }));
 vi.mock("@tanstack/react-router", async () => ({

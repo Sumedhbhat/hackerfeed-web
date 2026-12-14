@@ -12,7 +12,7 @@ test("unsaving shows a toast with Undo, keeps focus in the list, and Undo puts i
 	await saved.first().focus();
 	await page.keyboard.press("Enter");
 
-	const toast = ui.region({ name: "Notifications" });
+	const toast = ui.region({ name: "Notifications", exact: true });
 	await expect(toast).toContainText(
 		`Removed “${name.replace(/^Saved /, "")}” from Saved`,
 	);

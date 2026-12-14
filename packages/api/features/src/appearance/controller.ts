@@ -1,23 +1,6 @@
 import { authed } from "@hackerfeed/api-auth";
 import { createAppearanceService } from "./service";
 
-export const accountController = {
-	me: authed.account.me.handler(({ context }) =>
-		createAppearanceService(context.database).getAccount(
-			context.principal.appUserId,
-		),
-	),
-};
-
-export const preferencesController = {
-	update: authed.preferences.update.handler(({ context, input }) =>
-		createAppearanceService(context.database).updatePreferences(
-			context.principal.appUserId,
-			input,
-		),
-	),
-};
-
 export const palettesController = {
 	list: authed.palettes.list.handler(({ context }) =>
 		createAppearanceService(context.database).listPalettes(

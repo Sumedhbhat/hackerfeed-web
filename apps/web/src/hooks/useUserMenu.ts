@@ -1,4 +1,9 @@
+import { forgetThisDeviceForPush } from "#/lib/notifications/push";
 import { signOut, useAuthSession } from "./useAuthSession";
+
+function signOutOfDevice() {
+	void forgetThisDeviceForPush().finally(signOut);
+}
 
 function getInitials(
 	firstName: string | null,
@@ -32,7 +37,7 @@ export function useUserMenu(): UseUserMenuReturn {
 	return {
 		user,
 		isLoading,
-		signOut,
+		signOut: signOutOfDevice,
 		initials,
 		displayName,
 	};

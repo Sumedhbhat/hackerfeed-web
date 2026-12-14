@@ -71,6 +71,13 @@
       "when": 1795368981554,
       "tag": "20261122173621_chat_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797242631827,
+      "tag": "20261214100351_notifications",
+      "breakpoints": true
     }
   ]
 }

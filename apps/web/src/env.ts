@@ -26,6 +26,7 @@ export const env = createEnv({
 		VITE_WORKOS_CLIENT_ID: z.string().min(1),
 		VITE_WORKOS_API_HOSTNAME: z.string().optional(),
 		VITE_WORKOS_REDIRECT_URI: z.url(),
+		VITE_VAPID_PUBLIC_KEY: z.string().min(1).optional(),
 	},
 
 	runtimeEnv,

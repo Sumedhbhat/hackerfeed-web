@@ -5,14 +5,18 @@ import * as authors from "./authors";
 import * as dailyPaperEntries from "./daily-paper-entries";
 import * as favorites from "./favorites";
 import * as ingestionRuns from "./ingestion-runs";
+import * as notificationSchedules from "./notification-schedules";
+import * as notifications from "./notifications";
 import * as organizations from "./organizations";
 import * as palettes from "./palettes";
 import * as paperAuthors from "./paper-authors";
 import * as paperFavorites from "./paper-favorites";
 import * as paperKeywords from "./paper-keywords";
 import * as papers from "./papers";
+import * as pushSubscriptions from "./push-subscriptions";
 import * as stories from "./stories";
 import * as userPreferences from "./user-preferences";
+import * as userSettings from "./user-settings";
 
 export type FixtureRow = Record<string, unknown>;
 
@@ -26,10 +30,14 @@ export const fixtureTables = [
 	[schema.paperFavorites, paperFavorites.rows],
 	[schema.palettes, palettes.rows],
 	[schema.userPreferences, userPreferences.rows],
+	[schema.userSettings, userSettings.rows],
 	[schema.activityEvents, activityEvents.rows],
 	[schema.hfAuthors, authors.rows],
 	[schema.hfPaperAuthors, paperAuthors.rows],
 	[schema.hfPaperKeywords, paperKeywords.rows],
 	[schema.hfDailyPaperEntries, dailyPaperEntries.rows],
 	[schema.hfIngestionRuns, ingestionRuns.rows],
+	[schema.notificationSchedules, notificationSchedules.rows],
+	[schema.notifications, notifications.rows],
+	[schema.pushSubscriptions, pushSubscriptions.rows],
 ] as const;
