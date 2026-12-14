@@ -67,9 +67,9 @@ vi.mock("#/lib/hacker-news/queries", () => ({
 	}),
 }));
 
-vi.mock("#/components/pages/StoryPage", () => ({
-	StoryPage: ({ storyId }: { storyId: number }) => (
-		<h1>Discussion for {storyId}</h1>
+vi.mock("#/components/organisms/story/StoryArticle", () => ({
+	StoryArticle: ({ story }: { story: HackerNewsStoryRecord }) => (
+		<h1>{story.title}</h1>
 	),
 }));
 
@@ -148,9 +148,7 @@ describe("opening a story", () => {
 
 		slowStory.resolve(story);
 
-		expect(
-			await ui.find.heading({ name: `Discussion for ${story.id}` }),
-		).toBeTruthy();
+		expect(await ui.find.heading({ name: title })).toBeTruthy();
 		expect(ui.query.status({ name: "Loading story" })).toBeNull();
 	});
 
@@ -177,19 +175,37 @@ describe("opening a story", () => {
 
 		fireEvent.click(await ui.find.link({ name: title }));
 
-		await waitFor(() => expect(announcement()).toBe("Loading page"));
+		await waitFor(() =>
+			expect(announcement()).toBe("Loading story · HackerFeed"),
+		);
 
 		slowStory.resolve(story);
 
 		await waitFor(() => expect(announcement()).toBe(`${title} · HackerFeed`));
 	});
 
-	it("does not flash the loading indicator when the reader opens the story again", async () => {
+	it("names the story in the page title once it opens", async () => {
 		network.story = Promise.resolve(story);
-		const router = renderApp(queryClient);
+		renderApp(queryClient);
+
 		fireEvent.click(await ui.find.link({ name: title }));
-		await ui.find.heading({ name: `Discussion for ${story.id}` });
-		router.history.back();
+
+		await waitFor(() => expect(document.title).toBe(`${title} · HackerFeed`));
+	});
+
+	it("tells the reader when the story does not exist", async () => {
+		network.story = Promise.resolve(null);
+		renderApp(queryClient);
+
+		fireEvent.click(await ui.find.link({ name: title }));
+
+		expect(await ui.find.heading({ name: "Story not found." })).toBeTruthy();
+	});
+
+	it("opens an already loaded story without a loading indicator", async () => {
+		queryClient.setQueryData(["story", story.id], story);
+		queryClient.setQueryData(["comment", comment.id], comment);
+		renderApp(queryClient);
 		const link = await ui.find.link({ name: title });
 		let flashed = false;
 		const observer = new MutationObserver(() => {
@@ -201,9 +217,7 @@ describe("opening a story", () => {
 
 		fireEvent.click(link);
 
-		expect(
-			await ui.find.heading({ name: `Discussion for ${story.id}` }),
-		).toBeTruthy();
+		expect(await ui.find.heading({ name: title })).toBeTruthy();
 		observer.disconnect();
 		expect(flashed).toBe(false);
 	});
