@@ -8,12 +8,6 @@ import { ORPCError } from "@orpc/client";
 import { describe, expect } from "vitest";
 import { INTEGRATION, test } from "./support/test";
 
-const INDIA_DIGEST = {
-	mode: "digest",
-	digestTime: "08:00",
-	timeZone: "Asia/Kolkata",
-} as const;
-
 function notify(
 	database: DatabaseContext,
 	appUserId: string,
@@ -44,9 +38,8 @@ describe("notification access", () => {
 		async ({ api }) => {
 			for (const [path, method] of [
 				["list", "GET"],
-				["settings", "GET"],
+				["schedule", "GET"],
 				["markRead", "POST"],
-				["updateSettings", "POST"],
 				["subscribePush", "POST"],
 				["unsubscribePush", "POST"],
 			]) {
@@ -59,81 +52,13 @@ describe("notification access", () => {
 	);
 });
 
-describe("notification settings", () => {
+describe("the digest schedule", () => {
 	test(
-		"are off, at 08:00 in no zone yet, for a reader who never chose",
+		"has no next digest for a reader who never chose",
 		INTEGRATION,
 		async ({ api }) => {
-			expect(await api.as("user_reader").notifications.settings()).toEqual({
-				mode: "off",
-				digestTime: "08:00",
-				timeZone: null,
+			expect(await api.as("user_reader").notifications.schedule()).toEqual({
 				nextDigestAt: null,
-			});
-		},
-	);
-
-	test(
-		"schedule the next digest in UTC from the reader's local time and zone",
-		INTEGRATION,
-		async ({ api }) => {
-			const reader = api.as("user_reader");
-
-			const saved = await reader.notifications.updateSettings(INDIA_DIGEST);
-
-			expect(saved).toMatchObject({ mode: "digest", timeZone: "Asia/Kolkata" });
-			const next = new Date(saved.nextDigestAt ?? "");
-			expect(next.getTime()).toBeGreaterThan(Date.now());
-			expect(next.getTime() - Date.now()).toBeLessThanOrEqual(86_400_000);
-			expect(next.toISOString().slice(11)).toBe("02:30:00.000Z");
-			expect(await reader.notifications.settings()).toEqual(saved);
-		},
-	);
-
-	test(
-		"have no next digest unless digests are on",
-		INTEGRATION,
-		async ({ api }) => {
-			const reader = api.as("user_reader");
-			await reader.notifications.updateSettings(INDIA_DIGEST);
-
-			expect(
-				await reader.notifications.updateSettings({
-					...INDIA_DIGEST,
-					mode: "instant",
-				}),
-			).toMatchObject({ mode: "instant", nextDigestAt: null });
-		},
-	);
-
-	test.for([
-		{ ...INDIA_DIGEST, timeZone: "Mars/Olympus_Mons" },
-		{ ...INDIA_DIGEST, timeZone: "" },
-		{ ...INDIA_DIGEST, digestTime: "24:00" },
-		{ ...INDIA_DIGEST, digestTime: "8:00" },
-		{ ...INDIA_DIGEST, mode: "hourly" },
-	])(
-		"refuse $mode at $digestTime in '$timeZone'",
-		INTEGRATION,
-		async (input, { api }) => {
-			await expect(
-				api
-					.as("user_reader")
-					// @ts-expect-error: invalid on purpose
-					.notifications.updateSettings(input),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
-		},
-	);
-
-	test(
-		"are each reader's own",
-		INTEGRATION,
-		async ({ world: { alice, bob } }) => {
-			await alice.client.notifications.updateSettings(INDIA_DIGEST);
-
-			expect(await bob.client.notifications.settings()).toMatchObject({
-				mode: "off",
-				timeZone: null,
 			});
 		},
 	);

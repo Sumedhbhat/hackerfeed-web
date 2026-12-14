@@ -139,8 +139,8 @@ describe("signed-in requests", () => {
 			expect((await api.request("/api/feature-flags", { token })).status).toBe(
 				200,
 			);
-			expect(await api.as("user_reader").account.me()).toMatchObject({
-				preferences: { saved: false },
+			expect(await api.as("user_reader").settings.get()).toMatchObject({
+				saved: false,
 			});
 		},
 	);

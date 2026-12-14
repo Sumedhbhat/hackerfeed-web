@@ -9,17 +9,14 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { uuidPrimaryKey } from "../columns";
 import { appUsers } from "../users/tables";
-import { notificationKinds, notificationModes } from "./models";
+import { notificationKinds } from "./models";
 
-export const notificationSettings = sqliteTable(
-	"notification_settings",
+export const notificationSchedules = sqliteTable(
+	"notification_schedules",
 	{
 		appUserId: text()
 			.primaryKey()
 			.references(() => appUsers.id, { onDelete: "cascade" }),
-		mode: text({ enum: notificationModes }).notNull(),
-		digestTime: text().notNull(),
-		timeZone: text().notNull(),
 		nextDigestAt: text(),
 		lastDigestDate: text(),
 		digestCursor: text(),
@@ -27,18 +24,7 @@ export const notificationSettings = sqliteTable(
 		updatedAt: text().notNull(),
 	},
 	(table) => [
-		index("notification_settings_mode_next_digest_at_idx").on(
-			table.mode,
-			table.nextDigestAt,
-		),
-		check(
-			"notification_settings_mode_check",
-			sql`${table.mode} in ('off', 'instant', 'digest')`,
-		),
-		check(
-			"notification_settings_digest_time_check",
-			sql`(${table.digestTime} glob '[01][0-9]:[0-5][0-9]' or ${table.digestTime} glob '2[0-3]:[0-5][0-9]')`,
-		),
+		index("notification_schedules_next_digest_at_idx").on(table.nextDigestAt),
 	],
 );
 

@@ -20,11 +20,12 @@ import { env } from "#/env";
 import { ErrorNotifications } from "../components/organisms/layout/ErrorNotifications";
 import { RouteAnnouncer } from "../components/organisms/layout/RouteAnnouncer";
 import SiteHeader from "../components/organisms/layout/SiteHeader";
-import { useAccount, useAppearanceSync } from "../hooks/useAppearance";
+import { useAppearanceSync } from "../hooks/useAppearance";
 import { signIn, useAuthSession } from "../hooks/useAuthSession";
 import { useErrorReport } from "../hooks/useErrorReport";
 import { useFeatureFlags } from "../hooks/useFeatureFlags";
 import { useLocalFavoritesMigration } from "../hooks/useLocalFavoritesMigration";
+import { useSettings } from "../hooks/useSettings";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import TanStackQueryProvider from "../integrations/tanstack-query/root-provider";
 import { AuthProvider } from "../integrations/workos/provider";
@@ -193,14 +194,14 @@ function SessionGate({ children }: { children: ReactNode }) {
 	const { pathname } = useLocation();
 	const { isLoading, user } = useAuthSession();
 	const { isPending: flagsPending } = useFeatureFlags();
-	const { isPending: accountPending } = useAccount();
+	const { isPending: settingsPending } = useSettings();
 	const isPublic = isPublicPath(pathname);
 
 	useEffect(() => {
 		if (!isPublic && !isLoading && !user) signIn();
 	}, [isPublic, isLoading, user]);
 
-	if (isPublic || (user && !flagsPending && !accountPending)) return children;
+	if (isPublic || (user && !flagsPending && !settingsPending)) return children;
 
 	return <LoadingScreen />;
 }

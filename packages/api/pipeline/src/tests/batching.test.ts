@@ -33,16 +33,16 @@ describe("calls sent together in one request", () => {
 			const batch = { requests: [] as Request[] };
 			const client = api.as(alice.workosUserId, { batch });
 
-			const [account, favorites, missing] = await Promise.allSettled([
-				client.account.me(),
+			const [settings, favorites, missing] = await Promise.allSettled([
+				client.settings.get(),
 				client.favorites.list(),
 				client.palettes.update({ id: crypto.randomUUID(), ...SUNSET }),
 			]);
 
 			expect(batch.requests).toHaveLength(1);
-			expect(account).toMatchObject({
+			expect(settings).toMatchObject({
 				status: "fulfilled",
-				value: { preferences: { mode: "dark" } },
+				value: { theme: "dark" },
 			});
 			expect(favorites).toMatchObject({ status: "fulfilled" });
 			expect(
@@ -68,7 +68,7 @@ describe("calls sent together in one request", () => {
 					"x-orpc-batch": "buffered",
 				},
 				body: JSON.stringify([
-					rpcItem("account/me", undefined, {
+					rpcItem("settings/get", undefined, {
 						authorization: `Bearer ${await workos.accessToken(bob.workosUserId)}`,
 					}),
 					rpcItem("palettes/update", { id: crypto.randomUUID(), ...SUNSET }),
@@ -78,9 +78,7 @@ describe("calls sent together in one request", () => {
 			const byIndex = (index: number) =>
 				items.find((item) => item.index === index);
 
-			expect(byIndex(0)?.body.json).toMatchObject({
-				preferences: { mode: "dark" },
-			});
+			expect(byIndex(0)?.body.json).toMatchObject({ theme: "dark" });
 			expect(byIndex(1)).toMatchObject({
 				status: 404,
 				body: { json: { code: "NOT_FOUND" } },
@@ -100,7 +98,7 @@ describe("calls sent together in one request", () => {
 					"Content-Type": "application/json",
 					"x-orpc-batch": "buffered",
 				},
-				body: JSON.stringify([rpcItem("account/me", undefined)]),
+				body: JSON.stringify([rpcItem("settings/get", undefined)]),
 			});
 
 			expect(response.status).toBe(401);

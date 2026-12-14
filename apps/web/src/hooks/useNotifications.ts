@@ -1,8 +1,12 @@
 import type {
 	NotificationList,
-	NotificationSettings,
-	NotificationSettingsInput,
+	NotificationMode,
+	NotificationSchedule,
 } from "@hackerfeed/entity-state/notifications";
+import type {
+	SettingChange,
+	Settings,
+} from "@hackerfeed/entity-state/settings";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
@@ -14,11 +18,39 @@ import {
 import { deviceTimeZone } from "#/lib/notifications/time";
 import { getApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
+import {
+	saveSettingsOptions,
+	settingsQueryKey,
+	useSettings,
+} from "./useSettings";
 
 const inboxKey = (userId: string | undefined) =>
 	["notifications", userId ?? null] as const;
-const settingsKey = (userId: string | undefined) =>
-	["notification-settings", userId ?? null] as const;
+const scheduleKey = (userId: string | undefined) =>
+	["notification-schedule", userId ?? null] as const;
+
+export type NotificationChange = Extract<
+	SettingChange,
+	{ name: "paperNotifications" | "digestTime" | "timeZone" }
+>;
+
+export type NotificationSettings = {
+	mode: NotificationMode;
+	digestTime: string;
+	timeZone: string | null;
+	nextDigestAt: string | null;
+};
+
+function withChanges(settings: Settings, changes: SettingChange[]) {
+	const next = { ...settings };
+	for (const change of changes) {
+		if (change.name === "paperNotifications")
+			next.paperNotifications = change.value;
+		else if (change.name === "digestTime") next.digestTime = change.value;
+		else if (change.name === "timeZone") next.timeZone = change.value;
+	}
+	return next;
+}
 
 const INBOX_REFRESH_MS = 5 * 60_000;
 
@@ -58,52 +90,69 @@ export function useNotificationInbox() {
 export function useNotificationSettings() {
 	const { user } = useAuthSession();
 	const queryClient = useQueryClient();
-	const queryKey = settingsKey(user?.id);
-	const query = useQuery({
-		queryKey,
-		queryFn: () => getApiClient().notifications.settings(),
-		enabled: Boolean(user),
+	const settingsKey = settingsQueryKey(user?.id);
+	const nextDigestKey = scheduleKey(user?.id);
+	const query = useSettings();
+	const digest = query.data?.paperNotifications === "digest";
+	const schedule = useQuery({
+		queryKey: nextDigestKey,
+		queryFn: () => getApiClient().notifications.schedule(),
+		enabled: Boolean(user) && digest,
 	});
 	const save = useMutation({
-		mutationKey: ["notification-settings", "update"],
-		scope: { id: "notification-settings" },
-		mutationFn: (input: NotificationSettingsInput) =>
-			getApiClient().notifications.updateSettings(input),
-		onMutate: async (input) => {
-			await queryClient.cancelQueries({ queryKey });
-			const previous = queryClient.getQueryData<NotificationSettings>(queryKey);
+		...saveSettingsOptions,
+		onMutate: async (changes) => {
+			await queryClient.cancelQueries({ queryKey: settingsKey });
+			const previous = queryClient.getQueryData<Settings>(settingsKey);
 			if (previous)
-				queryClient.setQueryData<NotificationSettings>(queryKey, {
-					...previous,
-					...input,
-					nextDigestAt:
-						input.mode === "digest" &&
-						input.digestTime === previous.digestTime &&
-						input.timeZone === previous.timeZone
-							? previous.nextDigestAt
-							: null,
-				});
+				queryClient.setQueryData<Settings>(
+					settingsKey,
+					withChanges(previous, changes),
+				);
+			queryClient.setQueryData<NotificationSchedule>(nextDigestKey, {
+				nextDigestAt: null,
+			});
 			return { previous };
 		},
-		onSuccess: (settings) =>
-			queryClient.setQueryData<NotificationSettings>(queryKey, settings),
-		onError: (_error, _input, context) => {
+		onSuccess: (settings) => {
+			queryClient.setQueryData<Settings>(settingsKey, settings);
+			return queryClient.invalidateQueries({ queryKey: nextDigestKey });
+		},
+		onError: (_error, _changes, context) => {
 			if (context?.previous)
-				queryClient.setQueryData(queryKey, context.previous);
-			return queryClient.invalidateQueries({ queryKey });
+				queryClient.setQueryData(settingsKey, context.previous);
+			return Promise.all([
+				queryClient.invalidateQueries({ queryKey: settingsKey }),
+				queryClient.invalidateQueries({ queryKey: nextDigestKey }),
+			]);
 		},
 	});
 	const [device] = useState(deviceTimeZone);
+	const data = query.data;
+	const timeZone = data?.timeZone ?? device;
 
 	return {
-		settings: query.data,
+		settings: data
+			? ({
+					mode: data.paperNotifications,
+					digestTime: data.digestTime,
+					timeZone: data.timeZone,
+					nextDigestAt: schedule.data?.nextDigestAt ?? null,
+				} satisfies NotificationSettings)
+			: undefined,
 		isPending: query.isPending,
 		isError: query.isError,
 		refetch: query.refetch,
 		deviceTimeZone: device,
-		timeZone: query.data?.timeZone ?? device,
+		timeZone,
 		saving: save.isPending,
-		save: save.mutate,
+		save: (changes: NotificationChange[], options?: { onError?: () => void }) =>
+			save.mutate(
+				data?.timeZone || changes.some((change) => change.name === "timeZone")
+					? changes
+					: [...changes, { name: "timeZone", value: timeZone }],
+				options,
+			),
 	};
 }
 

@@ -2,7 +2,6 @@ import {
 	DEFAULT_DIGEST_TIME,
 	digestTimeSchema,
 	type NotificationMode,
-	type NotificationSettingsInput,
 	notificationModeSchema,
 } from "@hackerfeed/entity-state/notifications";
 import { Button } from "@hackerfeed/ui/atoms/Button";
@@ -22,6 +21,7 @@ import { InlineNotice } from "@hackerfeed/ui/molecules/InlineNotice";
 import { Bell, BellRing } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
+	type NotificationChange,
 	useNotificationSettings,
 	usePushNotifications,
 } from "#/hooks/useNotifications";
@@ -85,33 +85,22 @@ export function NotificationSettings() {
 	const time = draftTime ?? savedTime;
 	const timeValid = digestTimeSchema.safeParse(time).success;
 
-	function change(changes: Partial<NotificationSettingsInput>) {
-		if (!settings) return;
-		save({
-			mode: settings.mode,
-			digestTime: savedTime,
-			timeZone,
-			...changes,
-		});
+	function change(changes: NotificationChange[]) {
+		if (settings) save(changes);
 	}
 
-	const latest = useRef({ settings, timeZone, save });
-	latest.current = { settings, timeZone, save };
+	const latest = useRef({ settings, save });
+	latest.current = { settings, save };
 	useEffect(() => {
 		const { settings: saved } = latest.current;
 		if (!saved || draftTime === null || draftTime === saved.digestTime) return;
 		if (!digestTimeSchema.safeParse(draftTime).success) return;
 		const timer = setTimeout(() => {
-			const {
-				settings: current,
-				timeZone: zone,
-				save: commit,
-			} = latest.current;
+			const { settings: current, save: commit } = latest.current;
 			if (!current) return;
-			commit(
-				{ mode: current.mode, digestTime: draftTime, timeZone: zone },
-				{ onError: () => setDraftTime(null) },
-			);
+			commit([{ name: "digestTime", value: draftTime }], {
+				onError: () => setDraftTime(null),
+			});
 		}, TIME_SAVE_DELAY_MS);
 		return () => clearTimeout(timer);
 	}, [draftTime]);
@@ -151,7 +140,9 @@ export function NotificationSettings() {
 					<>
 						<ToggleGroup
 							value={mode}
-							onValueChange={(next) => change({ mode: next })}
+							onValueChange={(next) =>
+								change([{ name: "paperNotifications", value: next }])
+							}
 							layout="segmented"
 							aria-labelledby="notifications-heading"
 						>
@@ -195,7 +186,9 @@ export function NotificationSettings() {
 								action={
 									<Button
 										variant="secondary"
-										onClick={() => change({ timeZone: deviceTimeZone })}
+										onClick={() =>
+											change([{ name: "timeZone", value: deviceTimeZone }])
+										}
 									>
 										Use {deviceTimeZone.replaceAll("_", " ")}
 									</Button>

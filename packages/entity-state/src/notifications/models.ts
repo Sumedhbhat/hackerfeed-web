@@ -28,24 +28,10 @@ export const timeZoneSchema = z
 
 export const DEFAULT_DIGEST_TIME = "08:00";
 
-export const notificationSettingsSchema = z.object({
-	mode: notificationModeSchema,
-	digestTime: digestTimeSchema,
-	timeZone: z.string().nullable(),
+export const notificationScheduleSchema = z.object({
 	nextDigestAt: z.iso.datetime().nullable(),
 });
-export type NotificationSettings = z.infer<typeof notificationSettingsSchema>;
-
-export const notificationSettingsInputSchema = z
-	.object({
-		mode: notificationModeSchema,
-		digestTime: digestTimeSchema,
-		timeZone: timeZoneSchema,
-	})
-	.strict();
-export type NotificationSettingsInput = z.infer<
-	typeof notificationSettingsInputSchema
->;
+export type NotificationSchedule = z.infer<typeof notificationScheduleSchema>;
 
 export const notificationSchema = z.object({
 	id: z.string(),

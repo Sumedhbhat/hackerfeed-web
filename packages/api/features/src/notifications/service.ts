@@ -1,31 +1,27 @@
 import type { DatabaseContext } from "@hackerfeed/api-database/client";
-import {
-	DEFAULT_DIGEST_TIME,
-	type Notification,
-	type NotificationList,
-	type NotificationSettings,
-	type NotificationSettingsInput,
+import type {
+	Notification,
+	NotificationList,
+	NotificationMode,
+	NotificationSchedule,
 } from "@hackerfeed/entity-state/notifications";
 import {
 	createNotificationRepository,
 	type NotificationRow,
-	type NotificationSettingsRow,
+	type NotificationScheduleRow,
+	type ScheduleState,
 } from "./repository";
 import { localDateAt, nextDigestOccurrence } from "./schedule";
 
 const DAY_MS = 86_400_000;
 const LIST_LIMIT = 30;
 export const MAX_PUSH_SUBSCRIPTIONS_PER_USER = 10;
-const SAVE_ATTEMPTS = 3;
 
-const toSettings = (
-	row: NotificationSettingsRow | null,
-): NotificationSettings => ({
-	mode: row?.mode ?? "off",
-	digestTime: row?.digestTime ?? DEFAULT_DIGEST_TIME,
-	timeZone: row?.timeZone ?? null,
-	nextDigestAt: row?.mode === "digest" ? row.nextDigestAt : null,
-});
+export type NotificationPreferences = {
+	mode: NotificationMode;
+	digestTime: string;
+	timeZone: string | null;
+};
 
 const toNotification = (row: NotificationRow): Notification => ({
 	id: row.id,
@@ -38,68 +34,65 @@ const toNotification = (row: NotificationRow): Notification => ({
 
 const later = (a: string | null | undefined, b: string) => (a && a > b ? a : b);
 
+function lastDigestDateIn(
+	previous: NotificationPreferences,
+	schedule: NotificationScheduleRow | null,
+	timeZone: string | null,
+): string | null {
+	if (!schedule?.lastDigestDate) return null;
+	if (!timeZone || previous.timeZone === timeZone || !schedule.digestCursor)
+		return schedule.lastDigestDate;
+	return localDateAt(new Date(schedule.digestCursor), timeZone);
+}
+
+function digestCursor(
+	previous: NotificationPreferences,
+	schedule: NotificationScheduleRow | null,
+	next: NotificationPreferences,
+	now: Date,
+): string | null {
+	const cursor = schedule?.digestCursor ?? null;
+	if (next.mode !== "digest" || previous.mode === "digest") return cursor;
+	const from =
+		previous.mode === "instant" ? now : new Date(now.getTime() - DAY_MS);
+	return later(cursor, from.toISOString());
+}
+
 function nextDigestAt(
-	current: NotificationSettingsRow | null,
-	input: NotificationSettingsInput,
+	previous: NotificationPreferences,
+	schedule: NotificationScheduleRow | null,
+	next: NotificationPreferences,
 	lastDigestDate: string | null,
 	now: Date,
 ): string | null {
-	if (input.mode !== "digest") return null;
+	if (next.mode !== "digest" || !next.timeZone) return null;
 	const unchanged =
-		current?.mode === "digest" &&
-		current.digestTime === input.digestTime &&
-		current.timeZone === input.timeZone;
-	if (unchanged && current.nextDigestAt) return current.nextDigestAt;
+		previous.mode === "digest" &&
+		previous.digestTime === next.digestTime &&
+		previous.timeZone === next.timeZone;
+	if (unchanged && schedule?.nextDigestAt) return schedule.nextDigestAt;
 	return nextDigestOccurrence(now, {
-		...input,
+		digestTime: next.digestTime,
+		timeZone: next.timeZone,
 		lastDigestDate,
 	}).at.toISOString();
 }
 
-function lastDigestDateIn(
-	current: NotificationSettingsRow | null,
-	timeZone: string,
-): string | null {
-	if (!current?.lastDigestDate) return null;
-	if (current.timeZone === timeZone || !current.digestCursor)
-		return current.lastDigestDate;
-	return localDateAt(new Date(current.digestCursor), timeZone);
-}
-
-function digestCursor(
-	current: NotificationSettingsRow | null,
-	input: NotificationSettingsInput,
+export function reschedule(
+	previous: NotificationPreferences,
+	schedule: NotificationScheduleRow | null,
+	next: NotificationPreferences,
 	now: Date,
-): string | null {
-	const cursor = current?.digestCursor ?? null;
-	if (input.mode !== "digest" || current?.mode === "digest") return cursor;
-	const from =
-		current?.mode === "instant" ? now : new Date(now.getTime() - DAY_MS);
-	return later(cursor, from.toISOString());
-}
-
-export function applySettings(
-	appUserId: string,
-	current: NotificationSettingsRow | null,
-	input: NotificationSettingsInput,
-	now: Date,
-): NotificationSettingsRow {
-	const nowIso = now.toISOString();
-	const lastDigestDate = lastDigestDateIn(current, input.timeZone);
-
+): ScheduleState {
+	const lastDigestDate = lastDigestDateIn(previous, schedule, next.timeZone);
 	return {
-		appUserId,
-		mode: input.mode,
-		digestTime: input.digestTime,
-		timeZone: input.timeZone,
 		lastDigestDate,
-		digestCursor: digestCursor(current, input, now),
+		digestCursor: digestCursor(previous, schedule, next, now),
 		instantSince:
-			input.mode === "instant" && current?.mode !== "instant"
-				? nowIso
-				: (current?.instantSince ?? null),
-		nextDigestAt: nextDigestAt(current, input, lastDigestDate, now),
-		updatedAt: nowIso,
+			next.mode === "instant" && previous.mode !== "instant"
+				? now.toISOString()
+				: (schedule?.instantSince ?? null),
+		nextDigestAt: nextDigestAt(previous, schedule, next, lastDigestDate, now),
 	};
 }
 
@@ -110,17 +103,26 @@ export function createNotificationService(
 	const repository = createNotificationRepository(database);
 
 	return {
-		async getSettings(appUserId: string) {
-			return toSettings(await repository.getSettings(appUserId));
+		async schedule(appUserId: string): Promise<NotificationSchedule> {
+			const row = await repository.getSchedule(appUserId);
+			return { nextDigestAt: row?.nextDigestAt ?? null };
 		},
 
-		async updateSettings(appUserId: string, input: NotificationSettingsInput) {
-			for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
-				const current = await repository.getSettings(appUserId);
-				const row = applySettings(appUserId, current, input, now());
-				if (await repository.saveSettings(row, current)) return toSettings(row);
-			}
-			throw new Error("Notification settings kept changing while saving");
+		async scheduleWrite(
+			appUserId: string,
+			previous: NotificationPreferences,
+			next: NotificationPreferences,
+		) {
+			const schedule = await repository.getSchedule(appUserId);
+			const at = now();
+			return {
+				write: repository.saveSchedule(
+					appUserId,
+					reschedule(previous, schedule, next, at),
+					schedule,
+					at.toISOString(),
+				),
+			};
 		},
 
 		async list(appUserId: string): Promise<NotificationList> {

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "92389f7a-2efd-4bdf-90ed-a2a2685dbbcf",
+  "id": "f125cfa5-adc7-4f3f-bdd5-88933cbfa4ae",
   "prevId": "ec9e7a75-1c04-4d35-b0c9-e98d812acb6c",
   "tables": {
     "activity_events": {
@@ -507,34 +507,13 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "notification_settings": {
-      "name": "notification_settings",
+    "notification_schedules": {
+      "name": "notification_schedules",
       "columns": {
         "appUserId": {
           "name": "appUserId",
           "type": "text",
           "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "digestTime": {
-          "name": "digestTime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "timeZone": {
-          "name": "timeZone",
-          "type": "text",
-          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
@@ -575,19 +554,18 @@
         }
       },
       "indexes": {
-        "notification_settings_mode_next_digest_at_idx": {
-          "name": "notification_settings_mode_next_digest_at_idx",
+        "notification_schedules_next_digest_at_idx": {
+          "name": "notification_schedules_next_digest_at_idx",
           "columns": [
-            "mode",
             "nextDigestAt"
           ],
           "isUnique": false
         }
       },
       "foreignKeys": {
-        "notification_settings_appUserId_app_users_id_fk": {
-          "name": "notification_settings_appUserId_app_users_id_fk",
-          "tableFrom": "notification_settings",
+        "notification_schedules_appUserId_app_users_id_fk": {
+          "name": "notification_schedules_appUserId_app_users_id_fk",
+          "tableFrom": "notification_schedules",
           "tableTo": "app_users",
           "columnsFrom": [
             "appUserId"
@@ -601,16 +579,7 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {
-        "notification_settings_mode_check": {
-          "name": "notification_settings_mode_check",
-          "value": "\"notification_settings\".\"mode\" in ('off', 'instant', 'digest')"
-        },
-        "notification_settings_digest_time_check": {
-          "name": "notification_settings_digest_time_check",
-          "value": "(\"notification_settings\".\"digestTime\" glob '[01][0-9]:[0-5][0-9]' or \"notification_settings\".\"digestTime\" glob '2[0-3]:[0-5][0-9]')"
-        }
-      }
+      "checkConstraints": {}
     },
     "notifications": {
       "name": "notifications",
@@ -1649,6 +1618,112 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "user_settings": {
+      "name": "user_settings",
+      "columns": {
+        "appUserId": {
+          "name": "appUserId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "theme": {
+          "name": "theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "paletteId": {
+          "name": "paletteId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "chatProvider": {
+          "name": "chatProvider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "paperNotifications": {
+          "name": "paperNotifications",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "digestTime": {
+          "name": "digestTime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "timeZone": {
+          "name": "timeZone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "user_settings_paper_notifications_idx": {
+          "name": "user_settings_paper_notifications_idx",
+          "columns": [
+            "paperNotifications"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "user_settings_appUserId_app_users_id_fk": {
+          "name": "user_settings_appUserId_app_users_id_fk",
+          "tableFrom": "user_settings",
+          "tableTo": "app_users",
+          "columnsFrom": [
+            "appUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "user_settings_theme_check": {
+          "name": "user_settings_theme_check",
+          "value": "\"user_settings\".\"theme\" in ('light', 'dark', 'auto')"
+        },
+        "user_settings_chat_provider_check": {
+          "name": "user_settings_chat_provider_check",
+          "value": "\"user_settings\".\"chatProvider\" in ('chatgpt', 'claude', 'perplexity', 'grok')"
+        },
+        "user_settings_paper_notifications_check": {
+          "name": "user_settings_paper_notifications_check",
+          "value": "\"user_settings\".\"paperNotifications\" in ('off', 'instant', 'digest')"
+        },
+        "user_settings_digest_time_check": {
+          "name": "user_settings_digest_time_check",
+          "value": "(\"user_settings\".\"digestTime\" glob '[01][0-9]:[0-5][0-9]' or \"user_settings\".\"digestTime\" glob '2[0-3]:[0-5][0-9]')"
+        }
+      }
     },
     "app_users": {
       "name": "app_users",

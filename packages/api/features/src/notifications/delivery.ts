@@ -1,10 +1,10 @@
 import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import { DEFAULT_DIGEST_TIME } from "@hackerfeed/entity-state/notifications";
 import { logger } from "@hackerfeed/runtime/logger";
 import type { BatchItem } from "drizzle-orm/batch";
 import {
 	createNotificationRepository,
 	type NotificationRepository,
-	type NotificationSettingsRow,
 } from "./repository";
 import { localDateAt, nextDigestOccurrence } from "./schedule";
 import {
@@ -36,7 +36,8 @@ export type DeliveryResult = {
 	pushes: number;
 };
 
-type DueDigest = NotificationSettingsRow & { nextDigestAt: string };
+type DueRow = Awaited<ReturnType<NotificationRepository["dueDigests"]>>[number];
+type DueDigest = DueRow & { nextDigestAt: string; timeZone: string };
 
 function planDigest(
 	repository: NotificationRepository,
@@ -52,7 +53,7 @@ function planDigest(
 	);
 	const sending = Boolean(papers && papers.total > 0 && papers.latestEdition);
 	const next = nextDigestOccurrence(now, {
-		digestTime: settings.digestTime,
+		digestTime: settings.digestTime ?? DEFAULT_DIGEST_TIME,
 		timeZone: settings.timeZone,
 		lastDigestDate: sending ? localDate : settings.lastDigestDate,
 	});
@@ -86,7 +87,8 @@ async function deliverDigests(
 	limit: number,
 ): Promise<string[]> {
 	const due = (await repository.dueDigests(now.toISOString(), limit)).filter(
-		(row): row is DueDigest => row.nextDigestAt !== null,
+		(row): row is DueDigest =>
+			row.nextDigestAt !== null && row.timeZone !== null,
 	);
 	if (due.length === 0) return [];
 	if (due.length === limit)

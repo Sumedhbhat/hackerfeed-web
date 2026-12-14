@@ -13,17 +13,10 @@ export const notificationsController = {
 			input.through,
 		),
 	),
-	settings: authed.notifications.settings.handler(({ context }) =>
-		createNotificationService(context.database).getSettings(
+	schedule: authed.notifications.schedule.handler(({ context }) =>
+		createNotificationService(context.database).schedule(
 			context.principal.appUserId,
 		),
-	),
-	updateSettings: authed.notifications.updateSettings.handler(
-		({ context, input }) =>
-			createNotificationService(context.database).updateSettings(
-				context.principal.appUserId,
-				input,
-			),
 	),
 	subscribePush: authed.notifications.subscribePush.handler(
 		({ context, input }) =>

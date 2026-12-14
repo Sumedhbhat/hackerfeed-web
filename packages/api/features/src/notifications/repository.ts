@@ -1,9 +1,10 @@
 import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	hfDailyPaperEntries,
-	notificationSettings,
+	notificationSchedules,
 	notifications,
 	pushSubscriptions,
+	userSettings,
 } from "@hackerfeed/entity-state/tables";
 import {
 	and,
@@ -12,6 +13,7 @@ import {
 	eq,
 	gt,
 	inArray,
+	isNotNull,
 	isNull,
 	lt,
 	lte,
@@ -22,7 +24,11 @@ import {
 } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-export type NotificationSettingsRow = typeof notificationSettings.$inferSelect;
+export type NotificationScheduleRow = typeof notificationSchedules.$inferSelect;
+export type ScheduleState = Omit<
+	NotificationScheduleRow,
+	"appUserId" | "updatedAt"
+>;
 export type NotificationRow = typeof notifications.$inferSelect;
 
 const UUID_V4 = sql.raw(
@@ -48,46 +54,42 @@ export function createNotificationRepository(database: DatabaseContext) {
 			});
 
 	return {
-		async getSettings(
+		async getSchedule(
 			appUserId: string,
-		): Promise<NotificationSettingsRow | null> {
+		): Promise<NotificationScheduleRow | null> {
 			const [row] = await database
 				.select()
-				.from(notificationSettings)
-				.where(eq(notificationSettings.appUserId, appUserId))
+				.from(notificationSchedules)
+				.where(eq(notificationSchedules.appUserId, appUserId))
 				.limit(1)
 				.all();
 			return row ?? null;
 		},
 
-		async saveSettings(
-			row: NotificationSettingsRow,
-			expected: NotificationSettingsRow | null,
-		): Promise<boolean> {
-			if (!expected) {
-				const inserted = await database
-					.insert(notificationSettings)
-					.values(row)
+		saveSchedule(
+			appUserId: string,
+			state: ScheduleState,
+			expected: NotificationScheduleRow | null,
+			updatedAt: string,
+		) {
+			if (!expected)
+				return database
+					.insert(notificationSchedules)
+					.values({ appUserId, ...state, updatedAt })
 					.onConflictDoNothing()
-					.returning({ appUserId: notificationSettings.appUserId })
-					.all();
-				return inserted.length > 0;
-			}
-			const { appUserId, ...changes } = row;
-			const updated = await database
-				.update(notificationSettings)
-				.set(changes)
+					.returning({ appUserId: notificationSchedules.appUserId });
+			return database
+				.update(notificationSchedules)
+				.set({ ...state, updatedAt })
 				.where(
 					and(
-						eq(notificationSettings.appUserId, appUserId),
-						sql`${notificationSettings.nextDigestAt} IS ${expected.nextDigestAt}`,
-						sql`${notificationSettings.lastDigestDate} IS ${expected.lastDigestDate}`,
-						sql`${notificationSettings.digestCursor} IS ${expected.digestCursor}`,
+						eq(notificationSchedules.appUserId, appUserId),
+						sql`${notificationSchedules.nextDigestAt} IS ${expected.nextDigestAt}`,
+						sql`${notificationSchedules.lastDigestDate} IS ${expected.lastDigestDate}`,
+						sql`${notificationSchedules.digestCursor} IS ${expected.digestCursor}`,
 					),
 				)
-				.returning({ appUserId: notificationSettings.appUserId })
-				.all();
-			return updated.length > 0;
+				.returning({ appUserId: notificationSchedules.appUserId });
 		},
 
 		listNotifications(appUserId: string, limit: number) {
@@ -174,14 +176,16 @@ export function createNotificationRepository(database: DatabaseContext) {
 		async fanOutNewPapers(now: string, since: string): Promise<string[]> {
 			const rows = await insertNotifications(sql`
 				SELECT ${UUID_V4}, s."appUserId", 'new_papers', 'new_papers:' || r."editionDate", r."editionDate", r."upsertedDailyEntryCount", ${now}, NULL
-				FROM "notification_settings" s
+				FROM "notification_schedules" s
+				JOIN "user_settings" u
+					ON u."appUserId" = s."appUserId"
+					AND u."paperNotifications" = 'instant'
 				JOIN "hf_ingestion_runs" r
 					ON r."status" = 'success'
 					AND r."upsertedDailyEntryCount" > 0
 					AND r."finishedAt" > s."instantSince"
 					AND r."finishedAt" > ${since}
 					AND r."finishedAt" <= ${now}
-				WHERE s."mode" = 'instant'
 				ORDER BY r."finishedAt"
 			`)
 				.returning({ appUserId: notifications.appUserId })
@@ -191,15 +195,26 @@ export function createNotificationRepository(database: DatabaseContext) {
 
 		dueDigests(now: string, limit: number) {
 			return database
-				.select()
-				.from(notificationSettings)
+				.select({
+					appUserId: notificationSchedules.appUserId,
+					nextDigestAt: notificationSchedules.nextDigestAt,
+					lastDigestDate: notificationSchedules.lastDigestDate,
+					digestTime: userSettings.digestTime,
+					timeZone: userSettings.timeZone,
+				})
+				.from(notificationSchedules)
+				.innerJoin(
+					userSettings,
+					eq(userSettings.appUserId, notificationSchedules.appUserId),
+				)
 				.where(
 					and(
-						eq(notificationSettings.mode, "digest"),
-						lte(notificationSettings.nextDigestAt, now),
+						eq(userSettings.paperNotifications, "digest"),
+						isNotNull(userSettings.timeZone),
+						lte(notificationSchedules.nextDigestAt, now),
 					),
 				)
-				.orderBy(notificationSettings.nextDigestAt)
+				.orderBy(notificationSchedules.nextDigestAt)
 				.limit(limit)
 				.all();
 		},
@@ -212,23 +227,23 @@ export function createNotificationRepository(database: DatabaseContext) {
 			for (const ids of chunks(appUserIds, IDS_PER_QUERY)) {
 				const rows = await database
 					.select({
-						appUserId: notificationSettings.appUserId,
+						appUserId: notificationSchedules.appUserId,
 						total: count(hfDailyPaperEntries.id),
 						latestEdition: max(hfDailyPaperEntries.editionDate),
 					})
-					.from(notificationSettings)
+					.from(notificationSchedules)
 					.leftJoin(
 						hfDailyPaperEntries,
 						and(
 							gt(
 								hfDailyPaperEntries.createdAt,
-								notificationSettings.digestCursor,
+								notificationSchedules.digestCursor,
 							),
 							lte(hfDailyPaperEntries.createdAt, through),
 						),
 					)
-					.where(inArray(notificationSettings.appUserId, ids))
-					.groupBy(notificationSettings.appUserId)
+					.where(inArray(notificationSchedules.appUserId, ids))
+					.groupBy(notificationSchedules.appUserId)
 					.all();
 				for (const { appUserId, total, latestEdition } of rows)
 					contents.set(appUserId, { total, latestEdition });
@@ -256,14 +271,13 @@ export function createNotificationRepository(database: DatabaseContext) {
 			} | null;
 		}) {
 			const stillDue = and(
-				eq(notificationSettings.appUserId, appUserId),
-				eq(notificationSettings.mode, "digest"),
-				eq(notificationSettings.nextDigestAt, dueAt),
+				eq(notificationSchedules.appUserId, appUserId),
+				eq(notificationSchedules.nextDigestAt, dueAt),
 			);
 			if (!digest)
 				return [
 					database
-						.update(notificationSettings)
+						.update(notificationSchedules)
 						.set({ nextDigestAt })
 						.where(stillDue),
 				];
@@ -272,11 +286,11 @@ export function createNotificationRepository(database: DatabaseContext) {
 			return [
 				insertNotifications(sql`
 					SELECT ${digest.id}, "appUserId", 'daily_digest', ${digest.dedupeKey}, ${digest.editionDate}, ${digest.paperCount}, ${digest.createdAt}, NULL
-					FROM "notification_settings"
-					WHERE "appUserId" = ${appUserId} AND "mode" = 'digest' AND "nextDigestAt" = ${dueAt}
+					FROM "notification_schedules"
+					WHERE "appUserId" = ${appUserId} AND "nextDigestAt" = ${dueAt}
 				`),
 				database
-					.update(notificationSettings)
+					.update(notificationSchedules)
 					.set({
 						nextDigestAt,
 						lastDigestDate: sql`CASE WHEN ${inserted} THEN ${digest.localDate} ELSE "lastDigestDate" END`,
@@ -288,12 +302,12 @@ export function createNotificationRepository(database: DatabaseContext) {
 
 		postponeDigest(appUserId: string, dueAt: string, until: string) {
 			return database
-				.update(notificationSettings)
+				.update(notificationSchedules)
 				.set({ nextDigestAt: until })
 				.where(
 					and(
-						eq(notificationSettings.appUserId, appUserId),
-						eq(notificationSettings.nextDigestAt, dueAt),
+						eq(notificationSchedules.appUserId, appUserId),
+						eq(notificationSchedules.nextDigestAt, dueAt),
 					),
 				);
 		},

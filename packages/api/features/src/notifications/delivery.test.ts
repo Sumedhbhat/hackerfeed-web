@@ -1,32 +1,56 @@
 import type { DatabaseContext } from "@hackerfeed/api-database/client";
-import type { NotificationSettingsInput } from "@hackerfeed/entity-state/notifications";
+import type { NotificationMode } from "@hackerfeed/entity-state/notifications";
 import {
-	notificationSettings,
+	notificationSchedules,
 	notifications,
 	pushSubscriptions,
+	userSettings,
 } from "@hackerfeed/entity-state/tables";
 import { eq } from "drizzle-orm";
 import { describe, expect } from "vitest";
+import { createSettingsService } from "../settings/service";
 import { INTEGRATION, test } from "../test";
 import { dailyPapersEntry } from "../testing/data";
 import { createVapidKeys, pushEndpoint } from "../testing/external-services";
 import { appUserIdOf, ingestEdition } from "../testing/seed";
 import { runNotificationDelivery } from "./delivery";
 import { createNotificationRepository } from "./repository";
-import { applySettings, createNotificationService } from "./service";
+import { createNotificationService, reschedule } from "./service";
 import { createWebPushSender } from "./web-push";
 
 const EDITION = "2026-06-20";
 const NEXT_EDITION = "2026-06-21";
 
-const INDIA_DIGEST: NotificationSettingsInput = {
+type NotificationChoice = {
+	mode: NotificationMode;
+	digestTime: string;
+	timeZone: string;
+};
+
+const INDIA_DIGEST: NotificationChoice = {
 	mode: "digest",
 	digestTime: "08:00",
 	timeZone: "Asia/Kolkata",
 };
 
 function settingsAt(database: DatabaseContext, iso: string) {
-	return createNotificationService(database, { now: () => new Date(iso) });
+	const now = () => new Date(iso);
+	const settings = createSettingsService(database, { now });
+	const notificationService = createNotificationService(database, { now });
+	return {
+		subscribePush: notificationService.subscribePush,
+		async updateSettings(
+			appUserId: string,
+			{ mode, digestTime, timeZone }: NotificationChoice,
+		) {
+			const saved = await settings.update(appUserId, [
+				{ name: "paperNotifications", value: mode },
+				{ name: "digestTime", value: digestTime },
+				{ name: "timeZone", value: timeZone },
+			]);
+			return { ...saved, ...(await notificationService.schedule(appUserId)) };
+		},
+	};
 }
 
 function deliverAt(
@@ -44,8 +68,8 @@ async function inboxOf(database: DatabaseContext, appUserId: string) {
 async function scheduleOf(database: DatabaseContext, appUserId: string) {
 	const [row] = await database
 		.select()
-		.from(notificationSettings)
-		.where(eq(notificationSettings.appUserId, appUserId));
+		.from(notificationSchedules)
+		.where(eq(notificationSchedules.appUserId, appUserId));
 	return row;
 }
 
@@ -350,21 +374,26 @@ describe("daily digests", () => {
 			);
 			await ingestEdition({ database, huggingFace }, EDITION);
 			const repository = createNotificationRepository(database);
-			const stale = await repository.getSettings(reader);
+			const stale = await repository.getSchedule(reader);
 
 			await deliverAt(database, "2026-06-21T02:30:00Z");
 			const delivered = await scheduleOf(database, reader);
-			const saved = await repository.saveSettings(
-				applySettings(
+			const at = new Date("2026-06-21T02:31:00Z");
+			const written = await repository
+				.saveSchedule(
 					reader,
+					reschedule(
+						INDIA_DIGEST,
+						stale,
+						{ ...INDIA_DIGEST, digestTime: "09:00" },
+						at,
+					),
 					stale,
-					{ ...INDIA_DIGEST, digestTime: "09:00" },
-					new Date("2026-06-21T02:31:00Z"),
-				),
-				stale,
-			);
+					at.toISOString(),
+				)
+				.all();
 
-			expect(saved).toBe(false);
+			expect(written).toEqual([]);
 			expect(await scheduleOf(database, reader)).toEqual(delivered);
 		},
 	);
@@ -402,11 +431,14 @@ describe("daily digests", () => {
 		async ({ database, huggingFace }) => {
 			const broken = await appUserIdOf(database, "user_broken");
 			const reader = await appUserIdOf(database, "user_reader");
-			await database.insert(notificationSettings).values({
+			await database.insert(userSettings).values({
 				appUserId: broken,
-				mode: "digest",
+				paperNotifications: "digest",
 				digestTime: "08:00",
 				timeZone: "Not/A_Zone",
+			});
+			await database.insert(notificationSchedules).values({
+				appUserId: broken,
 				nextDigestAt: "2026-06-21T00:00:00.000Z",
 				digestCursor: "2026-06-19T12:00:00.000Z",
 				updatedAt: "2026-06-20T12:00:00.000Z",
@@ -735,12 +767,11 @@ test(
 		const reader = await appUserIdOf(database, "user_reader");
 
 		await expect(
-			database.insert(notificationSettings).values({
+			database.insert(userSettings).values({
 				appUserId: reader,
-				mode: "digest",
+				paperNotifications: "digest",
 				digestTime: "24:30",
 				timeZone: "UTC",
-				updatedAt: "2026-06-20T12:00:00.000Z",
 			}),
 		).rejects.toThrow();
 	},
