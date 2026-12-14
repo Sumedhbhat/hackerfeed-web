@@ -306,9 +306,12 @@ is no plan to read before approving, so review infrastructure changes in the
 PR diff. Run Alchemy in CI with **Run workflow** on the deploy
 workflow, not locally.
 
-The stack and its token rotation are checked offline:
-`bunx nx run-many -t typecheck,test -p infra`. Nothing in those checks touches
-live infrastructure.
+`bunx nx run-many -t typecheck,test -p infra` checks the stack offline. The
+tests plan the real stack against in-memory state with fake Cloudflare and
+GitHub providers, and assert what matters: the database is protected, the
+preview token reaches only the web Worker, the deploy token's permissions and
+expiry, and that the preview secret carries the preview token. Nothing in
+those checks touches live infrastructure.
 
 ## Hugging Face Papers
 
