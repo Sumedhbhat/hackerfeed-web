@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rotation } from "../src/ci-token.ts";
+import { rotation } from "../src/cloudflare/ci-token.ts";
 
 const day = 86_400_000;
 
