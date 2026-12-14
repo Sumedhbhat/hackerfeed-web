@@ -2,8 +2,8 @@ import * as schema from "@hackerfeed/entity-state/tables";
 import { getTableColumns, getTableName, is } from "drizzle-orm";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { describe, expect, it, vi } from "vitest";
-import { type FixtureRow, fixtureTables } from "./database";
-import { type DemoItem, feeds, items } from "./hacker-news";
+import { type FixtureRow, fixtureTables } from "./entities";
+import { feeds, items } from "./hacker-news";
 
 const tables: SQLiteTable[] = Object.values(schema).filter((value) =>
 	is(value, SQLiteTable),
@@ -110,7 +110,7 @@ describe("demo database rows", () => {
 
 describe("demo Hacker News items", () => {
 	const byId = new Map(items.map((item) => [item.id, item]));
-	const countDescendants = (item: DemoItem): number =>
+	const countDescendants = (item: (typeof items)[number]): number =>
 		(item.kids ?? []).reduce((total, kid) => {
 			const child = byId.get(kid);
 			return child ? total + 1 + countDescendants(child) : total;
@@ -123,7 +123,7 @@ describe("demo Hacker News items", () => {
 		}
 	});
 
-	it("links comments to existing parents and never counts fewer than it has", () => {
+	it("links comments to existing parents and counts every comment", () => {
 		for (const item of items) {
 			for (const kid of item.kids ?? []) {
 				const child = byId.get(kid);
@@ -132,10 +132,8 @@ describe("demo Hacker News items", () => {
 					`comment ${kid}`,
 				).toBe(item.id);
 			}
-			// The snapshot keeps a sample of each thread, while `descendants` is
-			// Hacker News's real count, so it may be larger, never smaller.
 			if (item.type === "story") {
-				expect(item.descendants, `story ${item.id}`).toBeGreaterThanOrEqual(
+				expect(item.descendants, `story ${item.id}`).toBe(
 					countDescendants(item),
 				);
 			}
@@ -148,13 +146,14 @@ describe("demo Hacker News items", () => {
 			await import("#/lib/hacker-news/queries");
 
 		expect(await fetchFeedStoryIds(HackerNewsFeedKey.Top)).toEqual(feeds.top);
-		for (const item of items) {
-			const fetched =
-				item.type === "story"
-					? await fetchStory(item.id)
-					: await fetchComment(item.id);
-			expect(fetched?.id, `item ${item.id}`).toBe(item.id);
+		const fetched = await Promise.all(
+			items.map((item) =>
+				item.type === "story" ? fetchStory(item.id) : fetchComment(item.id),
+			),
+		);
+		for (const [index, item] of items.entries()) {
+			expect(fetched[index]?.id, `item ${item.id}`).toBe(item.id);
 		}
 		vi.unstubAllEnvs();
-	});
+	}, 15_000);
 });

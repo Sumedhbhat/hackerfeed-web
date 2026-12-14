@@ -1,11 +1,7 @@
-import papersSnapshot from "./snapshot/papers.json";
+export const DEMO_DATE = "2026-11-06";
 
-export const DEMO_DATE: string = papersSnapshot.editionDate;
-
-/** `time` ("HH:MM:SS") on the demo day, as the ISO string ingestion writes. */
 export const isoAt = (time: string) => `${DEMO_DATE}T${time}.000Z`;
 
-/** `time` on the demo day, in SQLite's CURRENT_TIMESTAMP format. */
 export const sqliteAt = (time: string) => `${DEMO_DATE} ${time}`;
 
 export const INGESTED_AT = isoAt("00:30:00");
@@ -14,3 +10,9 @@ export const ingestedTimestamps = {
 	createdAt: INGESTED_AT,
 	updatedAt: INGESTED_AT,
 };
+
+export const unixAt = (time: string) => Date.parse(isoAt(time)) / 1000;
+
+let lastHnItemId = 0;
+
+export const nextHnItemId = () => ++lastHnItemId;

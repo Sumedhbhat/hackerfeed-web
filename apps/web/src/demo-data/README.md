@@ -1,31 +1,53 @@
 # Demo data
 
-What previews show: a snapshot of real public data, so the UI is judged on
-what readers actually see. Nothing here comes from production (no user data);
-the content is public Hacker News and Hugging Face data.
+What previews and tests show. Nothing here comes from production (no user
+data); the stories, comments and papers keep real public Hacker News and
+Hugging Face titles, links and text, so the UI is judged on what readers
+actually see.
 
-- `snapshot/hacker-news.json`: the first 20 top, new and best stories, with a
-  sample of each top story's comments (up to 4 top-level comments and 2
-  replies each). `descendants` is Hacker News's real count, so a story can
-  show more comments than the snapshot holds.
-- `snapshot/papers.json`: one day's 20 most upvoted Hugging Face daily papers,
-  validated with production ingestion's own validator
-  (`packages/entity-state/src/papers/huggingface.ts`), keeping what the app
-  shows: titles, summaries, AI summaries, author names, organizations and
-  keywords.
-- `hacker-news.ts` serves the Hacker News snapshot in the API's response
-  shape; preview builds (`VITE_DEMO_DATA=true`) answer Hacker News requests
-  from it (`src/lib/hacker-news/demo-api.ts`).
-- `database/<table>.ts`: every row of every D1 table, typed from
-  `@hackerfeed/entity-state/tables` and built from the snapshots
-  (papers, authors, organizations, keywords, the day's edition) plus the demo
-  reader's own rows (saved stories and papers, activity). `database/index.ts`
-  lists them all. `defaults.ts` dates everything on the snapshot's edition day.
+## Entities
 
-## Refreshing
+`entities/` has one file per entity. Each file has:
 
-`bun run demo-data:refresh` (from `apps/web`) fetches the live APIs and
-rewrites both snapshot files. Commit the result; previews then show it.
+- the entity's type,
+- its demo defaults (`demoStories`, `demoPaper`, `demoUser`, ...), which hold
+  every field that doesn't matter to what the UI shows (ids, authors, times,
+  scores),
+- `createFrom`, which builds one from only the fields that matter. An entity
+  stored from another one is created from it: `stories.createFrom(thread)`
+  makes the saved copy of a Hacker News story, `favorites.createFrom(story)`
+  a favorite of it, and `papers.createFrom(dailyPaper)` the stored paper,
+- `rows` (or the feed lists), the instances previews use.
+
+```ts
+createFrom({
+	kind: "showHn",
+	title: "Tidepool",
+	text: "...",
+	comments: [{ text: "Love it.", replies: [{ text: "Thanks!" }] }],
+});
+```
+
+- `hn-stories.ts` and `hn-comments.ts`: the Top, New and Best feeds, each an
+  array of `createFrom` calls in the order the feed shows, as
+  `HackerNewsStoryRecord` and `HackerNewsCommentRecord` from
+  `@hackerfeed/entity-state/hacker-news`. Show HN and Ask HN
+  posts are the same story type made from the `showHn` or `askHn` template.
+  A story in two feeds is declared once above the lists. Every story and
+  comment arrives after a simulated network delay (`DEMO_ITEM_LATENCY_MS` in
+  `src/lib/hacker-news/demo-api.ts`), so previews and e2e tests show the same
+  loading states readers see.
+- `daily-papers.ts`: the demo day's Hugging Face papers, in ranking order, as
+  `HuggingFaceDailyPaper` (what ingestion validates and stores).
+- The other files are the D1 tables, typed from
+  `@hackerfeed/entity-state/tables` and derived from those (papers, authors,
+  organizations, keywords, the day's edition) plus the demo reader's own rows
+  (saved stories and papers, activity, a palette). `entities/index.ts` lists
+  every table with its rows.
+- `hacker-news.ts` serves the feeds as those records, which the app's
+  normalization of API responses leaves unchanged; preview builds (`VITE_DEMO_DATA=true`) answer Hacker News requests from it
+  (`src/lib/hacker-news/demo-api.ts`). `defaults.ts` holds the demo day
+  everything is dated on.
 
 ## Where it is used
 
@@ -62,11 +84,10 @@ and fails, naming the table, row and column, when:
 - a value has the wrong type, is not one of an enum's values, or is not a
   date in a `...At` / `...Date` column,
 - a row references a row that does not exist,
-- a table is missing from `database/index.ts`.
+- a table is missing from `entities/index.ts`.
 
-So adding a column usually means mapping it in that table's builder (from the
-snapshot where the data has it, otherwise a default), and refreshing the
-snapshot if ingestion now stores a new Hugging Face field.
+So adding a column usually means adding it to that entity's `createFrom`
+(from its source entity where that has it, otherwise a default).
 
 ## Checking against the live APIs
 

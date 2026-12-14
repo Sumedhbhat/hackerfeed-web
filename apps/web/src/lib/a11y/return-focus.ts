@@ -1,5 +1,8 @@
-// The router restores scroll on Back but not focus; this returns focus to the
-// control the reader left from.
+import { historyEntryKey, historyIndex } from "#/lib/history-entry";
+
+// Returns focus, and the scroll position, to the control the reader left from
+// on Back. The router restores scroll too, but records the page that was
+// still on screen, which is the loading state when Back cancels a load.
 const STORAGE_KEY = "hackerfeed:return-focus";
 
 type ReturnFocus = {
@@ -7,6 +10,8 @@ type ReturnFocus = {
 	label: string;
 	index: number;
 	path: string;
+	scrollX: number;
+	scrollY: number;
 };
 
 // Identifies the control again after the page re-renders.
@@ -16,16 +21,6 @@ function controlLabel(control: Element): string {
 		control.textContent?.replace(/\s+/g, " ").trim() ??
 		""
 	);
-}
-
-type RouterHistoryState = { __TSR_key?: string; __TSR_index?: number } | null;
-
-function historyEntryKey(): string | undefined {
-	return (window.history.state as RouterHistoryState)?.__TSR_key;
-}
-
-function historyIndex(): number | undefined {
-	return (window.history.state as RouterHistoryState)?.__TSR_index;
 }
 
 function readSaved(): ReturnFocus | null {
@@ -45,7 +40,14 @@ export function rememberReturnFocus(control: Element) {
 	try {
 		sessionStorage.setItem(
 			STORAGE_KEY,
-			JSON.stringify({ entry, label, index, path } satisfies ReturnFocus),
+			JSON.stringify({
+				entry,
+				label,
+				index,
+				path,
+				scrollX: window.scrollX,
+				scrollY: window.scrollY,
+			} satisfies ReturnFocus),
 		);
 	} catch {
 		// Storage can be unavailable (private mode); focus just isn't restored.
@@ -62,6 +64,10 @@ export function restoreReturnFocus(): boolean {
 	try {
 		sessionStorage.removeItem(STORAGE_KEY);
 	} catch {}
+	window.scrollTo(
+		saved.scrollX ?? window.scrollX,
+		saved.scrollY ?? window.scrollY,
+	);
 	control.focus({ preventScroll: true });
 	return true;
 }

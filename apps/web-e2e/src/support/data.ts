@@ -1,40 +1,35 @@
-import hackerNews from "../../../web/src/demo-data/snapshot/hacker-news.json" with {
-	type: "json",
-};
-import papers from "../../../web/src/demo-data/snapshot/papers.json" with {
-	type: "json",
-};
+import { dailyPapers } from "../../../web/src/demo-data/entities/daily-papers";
+import { feeds, items, threads } from "../../../web/src/demo-data/hacker-news";
 
-type Item = {
-	id: number;
-	type: string;
-	title?: string;
-	url?: string;
-	kids?: number[];
-};
+type Story = (typeof threads)[number]["story"];
 
-const items = new Map(
-	(hackerNews.items as Item[]).map((item) => [item.id, item]),
-);
-const topStories = hackerNews.feeds.top.map((id) => items.get(id) as Item);
+const stories = new Map(threads.map(({ story }) => [story.id, story]));
+const kids = new Map(items.map((item) => [item.id, item.kids]));
+const feed = (name: string) =>
+	feeds[name].map((id) => stories.get(id) as Story);
+const topStories = feed("top");
 
 export const threadStory = topStories.find((story) =>
-	story.kids?.some((kid) => items.get(kid)?.kids?.length),
-) as Item;
+	story.kids.some((kid) => kids.get(kid)?.length),
+) as Story;
 
 // An https link, because Chrome upgrades some http ones before the page opens.
 export const articleStory = topStories.find(
 	(story) =>
 		story.url?.startsWith("https://") &&
 		!/^(Ask|Show) HN:/.test(story.title ?? ""),
-) as Item;
+) as Story;
 
-export const discussionStory = [...items.values()].find(
-	(item) =>
-		item.type === "story" &&
-		(!item.url || /^(Ask|Show) HN:/.test(item.title ?? "")),
+export const discussionStory = [...stories.values()].find(
+	(story) => !story.url || /^(Ask|Show) HN:/.test(story.title ?? ""),
+) as Story;
+
+export const bestStories = feed("best");
+
+export const showHnStories = topStories.filter((story) =>
+	/^Show HN:/.test(story.title ?? ""),
 );
 
-export const firstPaper = papers.papers[0];
+export const firstPaper = dailyPapers[0].paper;
 
-export const newestStory = items.get(hackerNews.feeds.new[0]) as Item;
+export const newestStory = feed("new")[0];

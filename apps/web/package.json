@@ -13,8 +13,7 @@
     "preview": "vite preview",
     "preview:private": "scripts/private-preview.sh",
     "demo-data:compare": "bun scripts/compare-demo-data.ts",
-    "cf:typegen": "wrangler types",
-    "demo-data:refresh": "bun scripts/refresh-demo-data.ts"
+    "cf:typegen": "wrangler types"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -5,7 +5,9 @@ import { roles } from "./roles";
 export async function open(page: Page, path: string) {
 	await page.goto(path);
 	await page.waitForLoadState("networkidle");
-	await expect(roles(page).main()).toBeVisible();
+	const ui = roles(page);
+	await expect(ui.main()).toBeVisible();
+	await expect(ui.status({ name: /^Loading/ })).toHaveCount(0);
 }
 
 export async function axeViolations(page: Page) {

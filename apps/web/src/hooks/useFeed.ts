@@ -1,5 +1,6 @@
 import { useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
+import { useHistoryEntryState } from "#/hooks/useHistoryEntryState";
 import {
 	feedStoryIdsQueryOptions,
 	type HackerNewsFeedKey,
@@ -27,7 +28,10 @@ export type UseFeedReturn = {
 };
 
 export function useFeed(feed: HackerNewsFeedKey): UseFeedReturn {
-	const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
+	const [loadedCount, setLoadedCount] = useHistoryEntryState(
+		`feed:${feed}:loaded`,
+		PAGE_SIZE,
+	);
 	const [isPending, startTransition] = useTransition();
 
 	const idsQuery = useSuspenseQuery(feedStoryIdsQueryOptions(feed));
