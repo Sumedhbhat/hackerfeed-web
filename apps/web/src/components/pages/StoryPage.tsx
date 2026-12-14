@@ -1,3 +1,8 @@
+import { fake, Skeleton } from "@autoskeleton/react";
+import type {
+	HackerNewsCommentRecord,
+	HackerNewsStoryRecord,
+} from "@hackerfeed/entity-state/hacker-news";
 import { Button } from "@hackerfeed/ui/atoms/Button";
 import { Heading } from "@hackerfeed/ui/atoms/Heading";
 import { Icon } from "@hackerfeed/ui/atoms/Icon";
@@ -9,7 +14,6 @@ import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { Text } from "@hackerfeed/ui/atoms/Text";
 import { ThreadList } from "@hackerfeed/ui/atoms/ThreadItem";
 import { BackLink } from "@hackerfeed/ui/molecules/BackLink";
-import { StoryPageSkeleton } from "@hackerfeed/ui/molecules/StoryPageSkeleton";
 import { notFound } from "@tanstack/react-router";
 import {
 	ArrowLeft,
@@ -34,38 +38,89 @@ type StoryPageProps = {
 	storyId: number;
 };
 
+const COMMENT_PLACEHOLDERS: HackerNewsCommentRecord[] = fake.list(3, (i) => ({
+	id: fake.id(i, "number"),
+	by: fake.text(8, i),
+	text: fake.sentence(18 + i * 11, i),
+	time: null,
+	kids: [],
+	parent: 0,
+	type: "comment",
+	deleted: false,
+	dead: false,
+}));
+
+const STORY_PAGE_PLACEHOLDER = {
+	story: {
+		id: fake.id(0, "number"),
+		by: fake.text(8),
+		descendants: 88,
+		kids: COMMENT_PLACEHOLDERS.map((comment) => comment.id),
+		score: 888,
+		text: null,
+		time: null,
+		title: fake.sentence(9),
+		type: "story",
+		url: "https://example.com/",
+	} satisfies HackerNewsStoryRecord,
+	comments: COMMENT_PLACEHOLDERS,
+};
+
 /** Story detail screen: the story header card followed by its comment thread. */
 export function StoryPage({ storyId }: StoryPageProps) {
 	return (
-		<Suspense
-			fallback={
-				<>
-					<title>{pageTitle("Loading story")}</title>
-					<StoryPageSkeleton />
-				</>
-			}
-		>
+		<Suspense fallback={<StoryPagePending />}>
 			<StoryContent storyId={storyId} />
 		</Suspense>
 	);
 }
 
-// Separate component so useStoryPage's suspense queries sit under the Suspense above.
+export function StoryPagePending() {
+	return (
+		<>
+			<title>{pageTitle("Loading story")}</title>
+			<Skeleton placeholder={STORY_PAGE_PLACEHOLDER} label="Loading story">
+				{({ story, comments }) => (
+					<StoryView story={story} comments={comments} />
+				)}
+			</Skeleton>
+		</>
+	);
+}
+
 function StoryContent({ storyId }: StoryPageProps) {
 	const { story, commentQueries } = useStoryPage(storyId);
 	useRestoreReturnFocus(Boolean(story));
+
+	if (!story) throw notFound();
+
+	return (
+		<>
+			<title>{pageTitle(story.title)}</title>
+			<StoryView
+				story={story}
+				comments={commentQueries.flatMap((q) => (q.data ? [q.data] : []))}
+			/>
+		</>
+	);
+}
+
+function StoryView({
+	story,
+	comments,
+}: {
+	story: HackerNewsStoryRecord;
+	comments: HackerNewsCommentRecord[];
+}) {
 	const [expansion, setExpansion] = useState<ThreadExpansion>({
 		mode: null,
 		revision: 0,
 	});
 	const allExpanded = expansion.mode === "expand";
-	const hasReplies = commentQueries.some((q) => (q.data?.kids.length ?? 0) > 0);
-
-	if (!story) throw notFound();
+	const hasReplies = comments.some((comment) => comment.kids.length > 0);
 
 	return (
 		<PageContainer>
-			<title>{pageTitle(story.title)}</title>
 			<BackLink
 				onClick={(event) => {
 					if (goBackIfReturningTo("/")) event.preventDefault();
@@ -122,10 +177,9 @@ function StoryContent({ storyId }: StoryPageProps) {
 					) : (
 						<ThreadExpansionProvider value={expansion}>
 							<ThreadList divided aria-label="Comments">
-								{commentQueries.map((q) => {
-									if (!q.data) return null;
-									return <Comment key={q.data.id} comment={q.data} depth={0} />;
-								})}
+								{comments.map((comment) => (
+									<Comment key={comment.id} comment={comment} depth={0} />
+								))}
 							</ThreadList>
 						</ThreadExpansionProvider>
 					)}

@@ -134,6 +134,11 @@ afterEach(() => {
 	queryClient.clear();
 });
 
+const loadingStory = () =>
+	ui.queryAll
+		.status()
+		.find((status) => status.textContent === "Loading story") ?? null;
+
 describe("opening a story", () => {
 	it("shows a loading indicator in place of the page until the story loads", async () => {
 		const slowStory = deferred<HackerNewsStoryRecord>();
@@ -142,14 +147,16 @@ describe("opening a story", () => {
 
 		fireEvent.click(await ui.find.link({ name: title }));
 
-		const loading = await ui.find.status({ name: "Loading story" });
-		expect(loading.getAttribute("aria-busy")).toBe("true");
+		await waitFor(() => expect(loadingStory()).not.toBeNull());
+		expect(
+			document.querySelector('[data-autoskeleton][aria-busy="true"]'),
+		).not.toBeNull();
 		expect(ui.query.link({ name: title })).toBeNull();
 
 		slowStory.resolve(story);
 
 		expect(await ui.find.heading({ name: title })).toBeTruthy();
-		expect(ui.query.status({ name: "Loading story" })).toBeNull();
+		expect(loadingStory()).toBeNull();
 	});
 
 	it("replaces the page with the loading indicator as soon as the link is followed", async () => {
@@ -162,7 +169,7 @@ describe("opening a story", () => {
 			fireEvent.click(link);
 		});
 
-		expect(ui.query.status({ name: "Loading story" })).not.toBeNull();
+		expect(loadingStory()).not.toBeNull();
 		expect(ui.query.link({ name: title })).toBeNull();
 	});
 
@@ -209,7 +216,7 @@ describe("opening a story", () => {
 		const link = await ui.find.link({ name: title });
 		let flashed = false;
 		const observer = new MutationObserver(() => {
-			if (document.querySelector('[aria-label="Loading story"]')) {
+			if (loadingStory()) {
 				flashed = true;
 			}
 		});
