@@ -2,6 +2,11 @@ name: Deploy to Cloudflare
 
 on:
   workflow_dispatch:
+    inputs:
+      force:
+        description: Reconcile every resource, e.g. to re-mint a token deleted by hand
+        type: boolean
+        default: false
   push:
     branches: [master]
 
@@ -90,11 +95,20 @@ jobs:
       # Writes the preview token into the preview environment's secrets.
       - name: Mint GitHub token for Alchemy
         id: github-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.ALCHEMY_GITHUB_APP_ID }}
+          client-id: ${{ vars.ALCHEMY_GITHUB_APP_CLIENT_ID }}
           private-key: ${{ secrets.ALCHEMY_GITHUB_APP_PRIVATE_KEY }}
           permission-environments: write
+
+      # Deploys the state store on the first run and upgrades it when Alchemy
+      # changes; otherwise only signs in. CI never does either implicitly.
+      - name: Prepare state store
+        working-directory: infra
+        run: bunx alchemy state bootstrap --no-input
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.github-token.outputs.token }}
 
       - name: Plan infrastructure
         working-directory: infra
@@ -111,31 +125,11 @@ jobs:
 
       - name: Apply infrastructure
         working-directory: infra
-        run: bunx alchemy deploy --stage prod --yes --no-input
+        run: bunx alchemy deploy --stage prod --yes --no-input ${FORCE:+--force}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GITHUB_TOKEN: ${{ steps.github-token.outputs.token }}
-
-      # Later steps get the Alchemy-minted deploy token, not the stored one.
-      - name: Read stack outputs
-        working-directory: infra
-        run: |
-          bunx alchemy state read hackerfeed/prod/output --no-input > "$RUNNER_TEMP/outputs.json"
-          token=$(jq -r '.deployToken.__redacted__' "$RUNNER_TEMP/outputs.json")
-          if ! [[ "$token" =~ ^[A-Za-z0-9_-]+$ ]]; then
-            echo "The stack output has no deploy token" >&2
-            exit 1
-          fi
-          echo "::add-mask::$token"
-          {
-            echo "D1_DATABASE_ID=$(jq -r .databaseId "$RUNNER_TEMP/outputs.json")"
-            echo "D1_DATABASE_NAME=$(jq -r .databaseName "$RUNNER_TEMP/outputs.json")"
-            echo "CLOUDFLARE_API_TOKEN=$token"
-          } >> "$GITHUB_ENV"
-          rm "$RUNNER_TEMP/outputs.json"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          GITHUB_TOKEN: ${{ steps.github-token.outputs.token }}
+          FORCE: ${{ inputs.force && '1' || '' }}
 
       - name: Build
         run: bun run build
@@ -145,6 +139,35 @@ jobs:
           VITE_WORKOS_CLIENT_ID: ${{ secrets.VITE_WORKOS_CLIENT_ID }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_RELEASE: ${{ github.sha }}
+
+      # Later steps get the Alchemy-minted deploy token, not the stored one. The
+      # build runs before this, without it.
+      - name: Read stack outputs
+        working-directory: infra
+        run: |
+          outputs="$RUNNER_TEMP/outputs.json"
+          trap 'rm -f "$outputs"' EXIT
+          bunx alchemy state read hackerfeed/prod/output --no-input --log-level none > "$outputs"
+          token=$(jq -er '.deployToken.__redacted__ | strings' "$outputs")
+          database_id=$(jq -er '.databaseId | strings' "$outputs")
+          database_name=$(jq -er '.databaseName | strings' "$outputs")
+          echo "::add-mask::$token"
+          if ! [[ "$token" =~ ^[A-Za-z0-9_-]{20,}$ ]]; then
+            echo "The stack's deployToken output is not a token" >&2
+            exit 1
+          fi
+          if ! [[ "$database_id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+            echo "The stack's databaseId output is not a D1 UUID" >&2
+            exit 1
+          fi
+          {
+            echo "D1_DATABASE_ID=$database_id"
+            echo "D1_DATABASE_NAME=$database_name"
+            echo "CLOUDFLARE_API_TOKEN=$token"
+          } >> "$GITHUB_ENV"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.github-token.outputs.token }}
 
       # The API's config with Alchemy's database, next to the original so its
       # relative paths still resolve.

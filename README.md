@@ -248,7 +248,9 @@ and `apps/web/wrangler.jsonc`, API first, and CI applies
 
 Alchemy adopts the production database `hackerfeed` by name, so no UUID is
 checked in, and `RemovalPolicy.protect()` makes any plan that would delete or
-replace it fail before anything is applied. CI reconciles the stack on every
+replace it fail before anything is applied. If the database were deleted
+outside Alchemy, the next run would create an empty one, as Terraform would
+have; restore it from D1 Time Travel instead. CI reconciles the stack on every
 production run, reads `databaseId` and `databaseName` from the stack's
 outputs, and writes them into the `DB` binding of
 `apps/api/wrangler.production.json`, a copy of `apps/api/wrangler.jsonc` that
@@ -271,17 +273,21 @@ validate D1 itself or authentication. Run
 
 ### Cloudflare tokens
 
-GitHub stores one Cloudflare token, `CLOUDFLARE_API_TOKEN` in the `production`
-environment. It runs Alchemy, which mints, scopes and rotates every other token:
+One Cloudflare token is stored by hand: `CLOUDFLARE_API_TOKEN` in the GitHub
+`production` environment. It runs Alchemy, which mints, scopes and rotates every
+other token:
 
 | Token | Reaches CI through | Used by |
 |---|---|---|
 | `hackerfeed-ci-deploy` | the stack's `deployToken` output, read in the production job | migrations and Worker deploys |
 | `hackerfeed-ci-preview` | the `preview` environment's `CLOUDFLARE_API_TOKEN`, written by Alchemy | PR version uploads |
 
-The preview token can only write Workers scripts. Each token is replaced on the
-first production run of every 30-day period and expires 90 days after its
-period starts. See [Cloudflare CI tokens](docs/cloudflare-ci-deploy-token.md).
+The preview token has only Workers Scripts Write. That still reaches every
+Worker script in the account, `hackerfeed-api` included, so same-repo PR code
+holds a credential that could deploy over production Workers; it cannot touch
+D1, tokens or state. Each token is replaced on the first production run of
+every 30-day period and expires 90 days after its period starts; the old one is
+deleted once its replacement and the preview secret are in place. See [Cloudflare CI tokens](docs/cloudflare-ci-deploy-token.md).
 
 Old preview databases and their state are left untouched. Retiring those live
 resources is a separate operation.
@@ -293,8 +299,10 @@ Object (`alchemy-state-store`) that encrypts state at rest. Its bearer token and
 encryption key live in the account's Secrets Store, so only a Cloudflare token
 that can write Secrets Store can read or write state: the stored production
 token. The store has no read-only access, which is why pull requests never read
-state or plan production; the deploy job prints its plan to the run summary
-before it applies. Run Alchemy in CI with **Run workflow** on the deploy
+state or plan production. The deploy job prints its plan to the run summary
+before it applies, but only after approval: unlike the Terraform setup, there
+is no plan to read before approving, so review infrastructure changes in the
+PR diff. Run Alchemy in CI with **Run workflow** on the deploy
 workflow, not locally.
 
 The stack and its token rotation are checked offline:

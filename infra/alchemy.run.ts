@@ -20,19 +20,6 @@ export default Alchemy.Stack(
 			readReplication: { mode: "disabled" },
 		}).pipe(Alchemy.RemovalPolicy.protect());
 
-		// Holds the one stored Cloudflare token, which runs this stack.
-		yield* GitHub.Environment("ProductionEnvironment", {
-			...repository,
-			name: "production",
-			reviewers: { users: ["Sumedhbhat"] },
-			deploymentBranchPolicy: { customBranchPolicies: ["master"] },
-		}).pipe(Alchemy.RemovalPolicy.protect());
-
-		const preview = yield* GitHub.Environment("PreviewEnvironment", {
-			...repository,
-			name: "preview",
-		}).pipe(Alchemy.RemovalPolicy.protect());
-
 		// Every same-repo PR can read this one, so it only uploads Worker
 		// versions. PRs never read state.
 		const previewToken = yield* ciToken("PreviewToken", {
@@ -41,7 +28,7 @@ export default Alchemy.Stack(
 		});
 		yield* GitHub.Secret("PreviewTokenSecret", {
 			...repository,
-			environment: preview,
+			environment: "preview",
 			name: "CLOUDFLARE_API_TOKEN",
 			value: previewToken.value,
 		});

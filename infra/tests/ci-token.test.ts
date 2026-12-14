@@ -17,7 +17,7 @@ describe("rotation", () => {
 		expect(Date.parse(expiresOn) - period * 30 * day).toBe(90 * day);
 	});
 
-	it("leaves a token valid for at least 60 days after it is replaced", () => {
+	it("leaves 60 days between a token's scheduled replacement and its expiry", () => {
 		const now = new Date("2026-12-14T10:00:00Z");
 		const { period, expiresOn } = rotation(now);
 		const replacedAt = (period + 1) * 30 * day;

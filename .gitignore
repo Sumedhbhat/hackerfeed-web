@@ -22,6 +22,11 @@ docs/internal/
 # Alchemy local state, logs and version checks
 .alchemy
 
+# Terraform state from before Alchemy holds plaintext tokens
+.terraform
+*.tfstate
+*.tfstate.*
+
 # Nx
 .nx/cache
 .nx/workspace-data
