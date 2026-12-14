@@ -79,7 +79,9 @@ export const listAll = <T>(path: string) =>
 		return items;
 	});
 
-export const ignoreNotFound = <A, R>(effect: Effect.Effect<A, WorkOSError, R>) =>
+export const ignoreNotFound = <A, R>(
+	effect: Effect.Effect<A, WorkOSError, R>,
+) =>
 	effect.pipe(
 		Effect.catchIf(
 			(error) => error.status === 404,

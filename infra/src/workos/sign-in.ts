@@ -57,14 +57,16 @@ const RedirectUriProvider = Provider.effect(
 			uri: item.uri,
 		});
 		return {
-			diff: Effect.fn(function* ({ news, olds }) {
-				if (!isResolved(news) || olds === undefined) return;
-				if (news.uri !== olds.uri) {
-					return { action: "replace" as const };
-				}
-			}),
+			diff: ({ news, olds }) =>
+				Effect.sync(() =>
+					isResolved(news) && olds !== undefined && news.uri !== olds.uri
+						? { action: "replace" as const }
+						: undefined,
+				),
 			read: Effect.fn(function* ({ olds }) {
-				const found = yield* provide(findRedirectUri((olds as RedirectUri["Props"]).uri));
+				const found = yield* provide(
+					findRedirectUri((olds as RedirectUri["Props"]).uri),
+				);
 				return found && attributes(found);
 			}),
 			reconcile: Effect.fn(function* ({ news }) {
@@ -99,14 +101,16 @@ const CorsOriginProvider = Provider.effect(
 			origin: item.origin,
 		});
 		return {
-			diff: Effect.fn(function* ({ news, olds }) {
-				if (!isResolved(news) || olds === undefined) return;
-				if (news.origin !== olds.origin) {
-					return { action: "replace" as const };
-				}
-			}),
+			diff: ({ news, olds }) =>
+				Effect.sync(() =>
+					isResolved(news) && olds !== undefined && news.origin !== olds.origin
+						? { action: "replace" as const }
+						: undefined,
+				),
 			read: Effect.fn(function* ({ olds }) {
-				const found = yield* provide(findCorsOrigin((olds as CorsOrigin["Props"]).origin));
+				const found = yield* provide(
+					findCorsOrigin((olds as CorsOrigin["Props"]).origin),
+				);
 				return found && attributes(found);
 			}),
 			reconcile: Effect.fn(function* ({ news }) {
@@ -126,13 +130,18 @@ const CorsOriginProvider = Provider.effect(
 	}),
 );
 
-export const signInProviders = Layer.mergeAll(RedirectUriProvider, CorsOriginProvider);
+export const signInProviders = Layer.mergeAll(
+	RedirectUriProvider,
+	CorsOriginProvider,
+);
 
-export const providers = () => signInProviders.pipe(Layer.provide(WorkOSApiLive));
+export const providers = () =>
+	signInProviders.pipe(Layer.provide(WorkOSApiLive));
 
 // The first redirect URI is the default. Each URI and origin is its own
 // resource, so removing one from the list removes it from WorkOS.
-const slug = (url: string) => url.replace(/^https?:\/\//, "").replace(/[^a-z0-9]+/gi, "-");
+const slug = (url: string) =>
+	url.replace(/^https?:\/\//, "").replace(/[^a-z0-9]+/gi, "-");
 
 export const signIn = (props: {
 	redirectUris: string[];
@@ -140,7 +149,10 @@ export const signIn = (props: {
 }) =>
 	Effect.gen(function* () {
 		for (const [index, uri] of props.redirectUris.entries()) {
-			yield* RedirectUri(`RedirectUri-${slug(uri)}`, { uri, default: index === 0 });
+			yield* RedirectUri(`RedirectUri-${slug(uri)}`, {
+				uri,
+				default: index === 0,
+			});
 		}
 		for (const origin of props.corsOrigins) {
 			yield* CorsOrigin(`CorsOrigin-${slug(origin)}`, { origin });

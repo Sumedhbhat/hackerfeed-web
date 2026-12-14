@@ -21,7 +21,8 @@ function setup() {
 		Effect.runPromise(
 			Effect.gen(function* () {
 				return yield* use({
-					redirectUri: yield* Provider.Provider<RedirectUri>("WorkOS.RedirectUri"),
+					redirectUri:
+						yield* Provider.Provider<RedirectUri>("WorkOS.RedirectUri"),
 					corsOrigin: yield* Provider.Provider<CorsOrigin>("WorkOS.CorsOrigin"),
 				});
 			}).pipe(
@@ -48,10 +49,16 @@ it("creates a redirect URI once and makes it the default", async () => {
 it("finds a URI created in the dashboard past the first page", async () => {
 	const { tables, run } = setup();
 	tables["/user_management/redirect_uris"].push(
-		...["a", "b", "c"].map((name) => ({ id: name, uri: `https://${name}.example/cb`, default: false })),
+		...["a", "b", "c"].map((name) => ({
+			id: name,
+			uri: `https://${name}.example/cb`,
+			default: false,
+		})),
 	);
-	const found = await run(({ redirectUri }) =>
-		redirectUri.read?.(input({ uri: "https://c.example/cb" })) ?? Effect.undefined,
+	const found = await run(
+		({ redirectUri }) =>
+			redirectUri.read?.(input({ uri: "https://c.example/cb" })) ??
+			Effect.undefined,
 	);
 	expect(found).toEqual({ redirectUriId: "c", uri: "https://c.example/cb" });
 });
@@ -61,18 +68,23 @@ it("removes a redirect URI and tolerates one already gone", async () => {
 	const created = await run(({ redirectUri }) =>
 		redirectUri.reconcile(input({ uri: CALLBACK })),
 	);
-	await run(({ redirectUri }) => redirectUri.delete(input({ uri: CALLBACK }, created)));
-	await run(({ redirectUri }) => redirectUri.delete(input({ uri: CALLBACK }, created)));
+	await run(({ redirectUri }) =>
+		redirectUri.delete(input({ uri: CALLBACK }, created)),
+	);
+	await run(({ redirectUri }) =>
+		redirectUri.delete(input({ uri: CALLBACK }, created)),
+	);
 	expect(tables["/user_management/redirect_uris"]).toEqual([]);
 });
 
 it("replaces a redirect URI whose address changes", async () => {
 	const { run } = setup();
-	const diff = await run(({ redirectUri }) =>
-		redirectUri.diff?.({
-			news: { uri: "https://new.example/cb" },
-			olds: { uri: CALLBACK },
-		} as never) ?? Effect.undefined,
+	const diff = await run(
+		({ redirectUri }) =>
+			redirectUri.diff?.({
+				news: { uri: "https://new.example/cb" },
+				olds: { uri: CALLBACK },
+			} as never) ?? Effect.undefined,
 	);
 	expect(diff).toEqual({ action: "replace" });
 });

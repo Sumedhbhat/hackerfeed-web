@@ -21,7 +21,9 @@ export const previewToken = (environment: GitHub.Environment) =>
 						effect: "allow" as const,
 						permissionGroups: ["Individual Workers Editor" as const],
 						resources: {
-							[account]: { [`com.cloudflare.edge.worker.script.${workerId}`]: "*" },
+							[account]: {
+								[`com.cloudflare.edge.worker.script.${workerId}`]: "*",
+							},
 						},
 					},
 				]),

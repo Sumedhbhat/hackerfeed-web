@@ -19,15 +19,24 @@ export async function plan(
 	const planned = await Effect.runPromise(
 		Effect.gen(function* () {
 			const compiled = yield* stack;
-			return yield* Plan.make(compiled).pipe(Effect.provideContext(compiled.services));
-		}).pipe(Effect.provideService(Stage, stage), Effect.scoped) as Effect.Effect<
-			Plan.Plan<unknown>
-		>,
+			return yield* Plan.make(compiled).pipe(
+				Effect.provideContext(compiled.services),
+			);
+		}).pipe(
+			Effect.provideService(Stage, stage),
+			Effect.scoped,
+		) as Effect.Effect<Plan.Plan<unknown>>,
 	);
 	const resources = planned.resources as Record<string, Planned>;
-	return Object.assign((id: string) => {
-		const found = resources[id];
-		if (!found) throw new Error(`${id} is not planned; planned: ${Object.keys(resources).join(", ")}`);
-		return found;
-	}, { ids: Object.keys(resources) });
+	return Object.assign(
+		(id: string) => {
+			const found = resources[id];
+			if (!found)
+				throw new Error(
+					`${id} is not planned; planned: ${Object.keys(resources).join(", ")}`,
+				);
+			return found;
+		},
+		{ ids: Object.keys(resources) },
+	);
 }

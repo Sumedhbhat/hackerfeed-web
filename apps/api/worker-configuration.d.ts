@@ -3,9 +3,9 @@
 // Runtime types generated with workerd@1.20261012.1 2025-09-02 nodejs_compat
 interface __BaseEnv_Env {
 	DB: D1Database;
-	ALLOWED_ORIGIN: "https://hackerfeed-web.kgqk4vdcfq.workers.dev";
+	ALLOWED_ORIGIN: "http://localhost:3000";
 	WORKOS_API_HOSTNAME: "api.workos.com";
-	SENTRY_ENVIRONMENT: "production";
+	SENTRY_ENVIRONMENT: "local";
 	SENTRY_TRACES_SAMPLE_RATE: "0.1";
 }
 declare namespace Cloudflare {

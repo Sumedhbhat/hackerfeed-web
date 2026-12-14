@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 const WORKERS_DEV_SUBDOMAIN = "kgqk4vdcfq";
 const LOCAL_WEB_ORIGIN = "http://localhost:3000";
 
-const workersDev = (name: string) =>
+export const workersDev = (name: string) =>
 	`https://${name}.${WORKERS_DEV_SUBDOMAIN}.workers.dev`;
 
 const define = (props: {

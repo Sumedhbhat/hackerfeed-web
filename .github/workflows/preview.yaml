@@ -47,26 +47,24 @@ jobs:
             exit 1
           fi
 
-      # Alchemy writes this environment secret: the preview token, which can
-      # only upload Worker versions.
+      # The preview token, written by the repository stack, can only upload
+      # versions of the dev web Worker. State stays on this runner.
       - name: Upload preview version
+        working-directory: infra
         run: |
-          bunx wrangler versions upload --config apps/web/wrangler.preview.jsonc --preview-alias "pr-${PR_NUMBER}" --message "PR #${PR_NUMBER} @ ${HEAD_SHA}"
+          bunx alchemy deploy preview.run.ts --stage "pr-${PR_NUMBER}" --yes --no-input
+          bunx alchemy state read "hackerfeed-preview/pr-${PR_NUMBER}/output" --no-input --log-level none > "$RUNNER_TEMP/preview.json"
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DO_NOT_TRACK: "1"
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
 
       - name: Comment preview URL on PR
         run: |
-          alias_url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // empty' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n1)
-          version_url=$(jq -r 'select(.type == "version-upload") | .preview_url // empty' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n1)
-          if [ -z "$alias_url" ] || [ -z "$version_url" ]; then
-            echo "Missing preview URLs in wrangler output" >&2
-            exit 1
-          fi
+          alias_url=$(jq -er '.aliasUrl | strings' "$RUNNER_TEMP/preview.json")
+          version_url=$(jq -er '.versionUrl | strings' "$RUNNER_TEMP/preview.json")
 
           marker='<!-- cloudflare-preview -->'
           body="$marker
@@ -91,4 +89,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson

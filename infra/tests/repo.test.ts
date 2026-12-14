@@ -77,7 +77,8 @@ it("limits the preview token to the dev web Worker", async () => {
 });
 
 it("hands pull requests only the preview token, through the preview environment", async () => {
-	const secret = (await planned())("PreviewTokenSecret").resource.Props as unknown as {
+	const secret = (await planned())("PreviewTokenSecret").resource
+		.Props as unknown as {
 		name: string;
 		environment: { LogicalId: string };
 		value: { expr: { src: { FQN: string } } };
@@ -91,7 +92,10 @@ it.each([
 	[{ admins: ["bad name"], contributors: [] }, /not a GitHub username/],
 	[{ admins: ["ada"], contributors: ["ada"] }, /listed twice/],
 	[{ admins: [], contributors: ["Sumedhbhat"] }, /owns the repository/],
-	[{ admins: ["a", "b", "c", "d", "e", "f"], contributors: [] }, /at most 5 admins/],
+	[
+		{ admins: ["a", "b", "c", "d", "e", "f"], contributors: [] },
+		/at most 5 admins/,
+	],
 ])("rejects people.json %j", (people, message) => {
 	expect(() => checkPeople(people)).toThrow(message);
 });

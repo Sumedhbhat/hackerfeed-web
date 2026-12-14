@@ -43,7 +43,11 @@ export const masterRuleset = (accessAppId: number) =>
 		enforcement: "active",
 		conditions: { include: ["~DEFAULT_BRANCH"] },
 		bypassActors: [
-			{ actorType: "RepositoryRole", actorId: ADMIN_ROLE, bypassMode: "pull_request" },
+			{
+				actorType: "RepositoryRole",
+				actorId: ADMIN_ROLE,
+				bypassMode: "pull_request",
+			},
 			{ actorType: "Integration", actorId: accessAppId, bypassMode: "always" },
 		],
 		deletion: true,

@@ -22,7 +22,9 @@ describe.each(Object.values(stages))("the $name stage", (stage) => {
 	it("binds the database to the API only", async () => {
 		const resource = await planned();
 		const databases = (id: string) =>
-			Object.entries(resource(id).props.env as Record<string, { src?: { Type?: string } }>)
+			Object.entries(
+				resource(id).props.env as Record<string, { src?: { Type?: string } }>,
+			)
 				.filter(([, value]) => value?.src?.Type === "Cloudflare.D1Database")
 				.map(([name]) => name);
 		expect(databases("Api")).toEqual(["DB"]);
@@ -52,24 +54,35 @@ describe.each(Object.values(stages))("the $name stage", (stage) => {
 		const uris = resource.ids
 			.filter((id) => id.startsWith("RedirectUri-"))
 			.map((id) => resource(id).props);
-		expect(uris).toContainEqual({ uri: `${stage.webUrl}/auth/callback`, default: true });
+		expect(uris).toContainEqual({
+			uri: `${stage.webUrl}/auth/callback`,
+			default: true,
+		});
 		expect(uris.filter((uri) => uri.default)).toHaveLength(1);
 	});
 
 	it("builds the web app against its own API and callback", () => {
-		const file = readFileSync(`../apps/web/.env.${viteMode[stage.name]}`, "utf8");
+		const file = readFileSync(
+			`../apps/web/.env.${viteMode[stage.name]}`,
+			"utf8",
+		);
 		expect(parseEnv(file)).toEqual({
 			VITE_API_URL: stage.apiUrl,
 			VITE_WORKOS_REDIRECT_URI: `${stage.webUrl}/auth/callback`,
+			VITE_SENTRY_ENVIRONMENT: stage.sentryEnvironment,
 		});
 	});
 });
 
 it("lets only local development sign in to dev", () => {
-	expect(stages.prod.signIn.redirectUris).toEqual([`${stages.prod.webUrl}/auth/callback`]);
+	expect(stages.prod.signIn.redirectUris).toEqual([
+		`${stages.prod.webUrl}/auth/callback`,
+	]);
 	expect(stages.dev.signIn.corsOrigins).toContain("http://localhost:3000");
 });
 
 it("refuses to deploy an unknown stage", async () => {
-	await expect(plan(app as never, "live_someone")).rejects.toThrow(/Unknown stage/);
+	await expect(plan(app as never, "live_someone")).rejects.toThrow(
+		/Unknown stage/,
+	);
 });

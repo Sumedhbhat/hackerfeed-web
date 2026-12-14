@@ -34,7 +34,10 @@ vi.mock("@alchemy.run/cloudflare", async (load) => {
 				Provider.succeed(cf.Worker as unknown as ResourceClass<Worker>, {
 					...inert,
 					lookup: ({ name }) =>
-						Effect.succeed({ workerId: `${name}-id`, workerName: name } as Worker["Attributes"]),
+						Effect.succeed({
+							workerId: `${name}-id`,
+							workerName: name,
+						} as Worker["Attributes"]),
 				}),
 			),
 	};

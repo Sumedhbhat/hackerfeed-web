@@ -11,5 +11,7 @@ it("uploads a pull request's demo as a version of the dev web Worker", async () 
 		tag: "f00d",
 	});
 	expect(version).not.toHaveProperty("env");
-	expect(version.assets).toMatchObject({ directory: "../apps/web/dist/client" });
+	expect(version.assets).toMatchObject({
+		directory: "../apps/web/dist/client",
+	});
 });

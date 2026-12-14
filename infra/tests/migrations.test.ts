@@ -1,29 +1,41 @@
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { makeD1MigrationExecutor } from "@alchemy.run/cloudflare/D1/ApplyMigrations";
-import { NodeServices } from "@effect/platform-node";
 import { ALCHEMY_DEFAULT_TABLE } from "@alchemy.run/sql/Migrations";
 import { applyMigrations } from "@alchemy.run/sql/Migrations/Registry";
+import { NodeServices } from "@effect/platform-node";
 import * as Effect from "effect/Effect";
 import { afterEach, expect, it } from "vitest";
 
 const scratch: string[] = [];
 
 afterEach(() => {
-	for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true });
+	for (const dir of scratch.splice(0))
+		rmSync(dir, { recursive: true, force: true });
 });
 
 const SOURCE = "../packages/api/database/migrations";
 
-const sqlFiles = (dir: string) => readdirSync(dir).filter((name) => name.endsWith(".sql")).sort();
+const sqlFiles = (dir: string) =>
+	readdirSync(dir)
+		.filter((name) => name.endsWith(".sql"))
+		.sort();
 
 // What `nx run api-database:build` writes to MIGRATIONS_DIR.
 function migrationsBuild() {
 	const dir = mkdtempSync(join(tmpdir(), "migrations-"));
 	scratch.push(dir);
-	for (const name of sqlFiles(SOURCE)) cpSync(join(SOURCE, name), join(dir, name));
+	for (const name of sqlFiles(SOURCE))
+		cpSync(join(SOURCE, name), join(dir, name));
 	return dir;
 }
 
@@ -43,26 +55,35 @@ function migratedByWrangler(dir: string) {
 	return db;
 }
 
+function query(db: DatabaseSync, sql: string) {
+	if (/^\s*(SELECT|PRAGMA)/i.test(sql)) return db.prepare(sql).all();
+	db.exec(sql);
+	return [];
+}
+
 const alchemyApplies = (db: DatabaseSync, dir: string) =>
 	Effect.runPromise(
 		applyMigrations({
 			resolved: { dir, table: ALCHEMY_DEFAULT_TABLE },
 			executor: makeD1MigrationExecutor((sql) =>
 				Effect.sync(() => ({
-					result: [{ results: sql.trim().toUpperCase().startsWith("SELECT") || /^\s*PRAGMA/i.test(sql)
-						? db.prepare(sql).all()
-						: (db.exec(sql), []), success: true }],
+					result: [{ results: query(db, sql), success: true }],
 				})),
 			),
 		}).pipe(Effect.provide(NodeServices.layer)),
 	);
 
 const names = (db: DatabaseSync, table: string) =>
-	db.prepare(`SELECT name FROM "${table}" ORDER BY name`).all().map((row) => row.name);
+	db
+		.prepare(`SELECT name FROM "${table}" ORDER BY name`)
+		.all()
+		.map((row) => row.name);
 
 it("refuses drizzle-kit's folder as it is", async () => {
 	const db = new DatabaseSync(":memory:");
-	await expect(alchemyApplies(db, SOURCE)).rejects.toThrow(/meta\/_journal.json/);
+	await expect(alchemyApplies(db, SOURCE)).rejects.toThrow(
+		/meta\/_journal.json/,
+	);
 });
 
 it("takes over Wrangler's history without re-running a migration", async () => {
@@ -80,9 +101,14 @@ it("applies only migrations added after the takeover", async () => {
 	const db = migratedByWrangler(dir);
 	await alchemyApplies(db, dir);
 
-	writeFileSync(join(dir, "99990101000000_later.sql"), "CREATE TABLE later (id INTEGER);");
+	writeFileSync(
+		join(dir, "99990101000000_later.sql"),
+		"CREATE TABLE later (id INTEGER);",
+	);
 	await alchemyApplies(db, dir);
 
-	expect(names(db, ALCHEMY_DEFAULT_TABLE)).toContain("99990101000000_later.sql");
+	expect(names(db, ALCHEMY_DEFAULT_TABLE)).toContain(
+		"99990101000000_later.sql",
+	);
 	expect(db.prepare("SELECT count(*) AS n FROM later").get()).toEqual({ n: 0 });
 });
