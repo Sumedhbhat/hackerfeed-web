@@ -1,54 +1,47 @@
-import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
-import type { SavedPaper } from "@hackerfeed/entity-state/paper-favorites";
 import { ui } from "@hackerfeed/ui/testing/roles";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { FavoritesPage } from "#/components/pages/FavoritesPage";
-import { clearAllFavorites, toggleFavorite } from "#/lib/favorites-store";
-import { type FavoritesType, parseFavoritesSearch } from "#/routes/favorites";
-import { expectNoAxeViolations } from "#/test/axe";
+import type { FavoritesType } from "#/routes/favorites";
 import { renderWithQueryClient as render } from "#/test/renderWithQueryClient";
+import {
+	apiMock,
+	authMock,
+	RoutedFavorites,
+	savedPaper,
+	setUpFavoritesTest,
+	UrlDrivenFavorites,
+} from "./-favorites.support";
 
-const authMock = vi.hoisted(() => ({
-	isLoading: false,
-	user: null as { id: string } | null,
-}));
+vi.mock("#/hooks/useAuthSession", async () => {
+	const { authMock } = await import("./-favorites.support");
+	return {
+		useAuthSession: () => ({
+			isLoading: authMock.isLoading,
+			user: authMock.user,
+		}),
+	};
+});
 
-const apiMock = vi.hoisted(() => ({
-	add: vi.fn(),
-	clear: vi.fn(),
-	list: vi.fn(),
-	remove: vi.fn(),
-	paperAdd: vi.fn(),
-	paperClear: vi.fn(),
-	paperList: vi.fn(),
-	paperRemove: vi.fn(),
-}));
-
-vi.mock("#/hooks/useAuthSession", () => ({
-	useAuthSession: () => ({
-		isLoading: authMock.isLoading,
-		user: authMock.user,
-	}),
-}));
-
-vi.mock("#/lib/rpc/client", () => ({
-	getApiClient: vi.fn(() => ({
-		favorites: {
-			add: apiMock.add,
-			clear: apiMock.clear,
-			list: apiMock.list,
-			remove: apiMock.remove,
-		},
-		paperFavorites: {
-			add: apiMock.paperAdd,
-			clear: apiMock.paperClear,
-			list: apiMock.paperList,
-			remove: apiMock.paperRemove,
-		},
-	})),
-}));
+vi.mock("#/lib/rpc/client", async () => {
+	const { apiMock } = await import("./-favorites.support");
+	return {
+		getApiClient: vi.fn(() => ({
+			favorites: {
+				add: apiMock.add,
+				clear: apiMock.clear,
+				list: apiMock.list,
+				remove: apiMock.remove,
+			},
+			paperFavorites: {
+				add: apiMock.paperAdd,
+				clear: apiMock.paperClear,
+				list: apiMock.paperList,
+				remove: apiMock.paperRemove,
+			},
+		})),
+	};
+});
 
 vi.mock("@tanstack/react-router", async () => ({
 	createLink: (await import("#/test/createLinkMock")).createLinkMock,
@@ -68,229 +61,7 @@ vi.mock("@tanstack/react-router", async () => ({
 	),
 }));
 
-function makeStory(
-	overrides: Partial<HackerNewsStoryRecord> = {},
-): HackerNewsStoryRecord {
-	return {
-		by: "author42",
-		descendants: 17,
-		id: 12345,
-		kids: [],
-		score: 210,
-		text: null,
-		time: Math.floor(Date.now() / 1000) - 3600,
-		title: "A Test Story Title",
-		type: "story",
-		url: "https://example.com/test-article",
-		...overrides,
-	};
-}
-
-beforeEach(() => {
-	authMock.isLoading = false;
-	authMock.user = null;
-	apiMock.add.mockResolvedValue(undefined);
-	apiMock.clear.mockResolvedValue(undefined);
-	apiMock.list.mockResolvedValue([]);
-	apiMock.remove.mockResolvedValue(undefined);
-	apiMock.paperClear.mockResolvedValue(undefined);
-	apiMock.paperList.mockResolvedValue({ items: [], nextCursor: null });
-	apiMock.paperRemove.mockResolvedValue(undefined);
-	localStorage.clear();
-	clearAllFavorites();
-	vi.clearAllMocks();
-});
-
-function savedPaper(overrides: Partial<SavedPaper> = {}): SavedPaper {
-	return {
-		abstract: null,
-		arxivId: "2607.00001",
-		authors: ["Ada Lovelace"],
-		githubRepo: "https://github.com/example/paper",
-		keywords: ["reasoning"],
-		paperPublishedAt: "2026-07-10T10:00:00.000Z",
-		paperUrl: "https://huggingface.co/papers/2607.00001",
-		projectPage: "https://example.com/project",
-		savedAt: "2026-07-11T00:00:00.000Z",
-		summary: "Canonical summary",
-		title: "Saved Reasoning Paper",
-		upvotes: 42,
-		...overrides,
-	};
-}
-
-// Mirrors the route: no type in the URL until a tab is chosen.
-function RoutedFavorites() {
-	const [type, setType] = useState<FavoritesType | undefined>();
-	return <FavoritesPage activeType={type} onTypeChange={setType} />;
-}
-
-function UrlDrivenFavorites({
-	onTypeChange,
-}: {
-	onTypeChange: (type: FavoritesType) => void;
-}) {
-	const [type, setType] = useState<FavoritesType>("stories");
-	return (
-		<FavoritesPage
-			activeType={type}
-			onTypeChange={(next) => {
-				onTypeChange(next);
-				setType(next);
-			}}
-		/>
-	);
-}
-
-afterEach(() => {
-	cleanup();
-	authMock.isLoading = false;
-	authMock.user = null;
-	localStorage.clear();
-	clearAllFavorites();
-});
-
-describe("favorites route search", () => {
-	it("keeps an explicit tab and drops missing or invalid values", () => {
-		expect(parseFavoritesSearch({})).toEqual({});
-		expect(parseFavoritesSearch({ type: "unknown" })).toEqual({});
-		expect(parseFavoritesSearch({ type: "papers" })).toEqual({
-			type: "papers",
-		});
-		expect(parseFavoritesSearch({ type: "stories" })).toEqual({
-			type: "stories",
-		});
-	});
-});
-
-describe("FavoritesPage backend source of truth", () => {
-	it("renders backend favorites with database count and saved order", async () => {
-		authMock.user = { id: "workos-favorites-page-list" };
-		apiMock.list.mockResolvedValue([
-			makeStory({ id: 2, title: "Database newest saved", time: 10 }),
-			makeStory({ id: 1, title: "Database oldest saved", time: 20 }),
-		]);
-
-		render(<FavoritesPage />);
-
-		await waitFor(() => {
-			expect(screen.getByText("Database newest saved")).toBeDefined();
-		});
-
-		expect(screen.getByText("Database oldest saved")).toBeDefined();
-		expect(
-			ui.all.heading({ level: 2 }).map((heading) => heading.textContent),
-		).toEqual(["Database newest saved", "Database oldest saved"]);
-	});
-
-	it("moves focus to the row that takes an unsaved story's place", async () => {
-		authMock.user = { id: "workos-favorites-page-focus" };
-		apiMock.list.mockResolvedValue([
-			makeStory({ id: 1, title: "First" }),
-			makeStory({ id: 2, title: "Second" }),
-			makeStory({ id: 3, title: "Third" }),
-		]);
-		render(<FavoritesPage />);
-
-		const second = await ui.find.button({
-			name: "Saved Second",
-			pressed: true,
-		});
-		second.focus();
-		fireEvent.click(second);
-
-		// Focus moves to the next row's first control, its title link.
-		await waitFor(() =>
-			expect(document.activeElement?.textContent).toBe("Third"),
-		);
-	});
-
-	it("offers Undo after unsaving, which puts the story back", async () => {
-		authMock.user = { id: "workos-favorites-page-undo" };
-		apiMock.list.mockResolvedValue([
-			makeStory({ id: 1, title: "Keep" }),
-			makeStory({ id: 2, title: "Oops" }),
-		]);
-		render(<FavoritesPage />);
-
-		fireEvent.click(
-			await ui.find.button({ name: "Saved Oops", pressed: true }),
-		);
-		const undo = await ui.find.button({
-			name: "Undo",
-		});
-		fireEvent.click(undo);
-
-		expect(apiMock.add).toHaveBeenCalledTimes(1);
-		expect(apiMock.add).toHaveBeenCalledWith(
-			expect.objectContaining({ id: 2, title: "Oops" }),
-		);
-		expect(
-			await ui.find.button({ name: "Saved Oops", pressed: true }),
-		).toBeTruthy();
-		await waitFor(() => expect(ui.query.button({ name: /^Undo/ })).toBeNull());
-	});
-
-	it("puts focus on a paper's Saved button once Undo brings it back", async () => {
-		authMock.user = { id: "paper-undo-user" };
-		apiMock.paperList.mockResolvedValue({
-			items: [
-				savedPaper(),
-				savedPaper({ arxivId: "2607.00002", title: "Older Paper" }),
-			],
-			nextCursor: null,
-		});
-		// The server takes a moment, so the row returns after Undo is gone.
-		apiMock.paperAdd.mockImplementation(
-			() => new Promise((resolve) => setTimeout(resolve, 150)),
-		);
-		render(<FavoritesPage activeType="papers" />);
-
-		fireEvent.click(
-			await ui.find.button({
-				name: "Saved Older Paper",
-				pressed: true,
-			}),
-		);
-		const undo = await ui.find.button({ name: /^Undo/ });
-		undo.focus();
-		fireEvent.click(undo);
-
-		await waitFor(() =>
-			expect(document.activeElement).toBe(
-				ui.button({ name: "Saved Older Paper" }),
-			),
-		);
-	});
-
-	it("has no axe violations with saved stories", async () => {
-		authMock.user = { id: "workos-favorites-page-axe" };
-		apiMock.list.mockResolvedValue([
-			makeStory({ id: 1, title: "First" }),
-			makeStory({ id: 2, title: "Second" }),
-		]);
-		const { container } = render(<FavoritesPage />);
-		await ui.find.button({ name: "Saved First", pressed: true });
-		await expectNoAxeViolations(container);
-	});
-
-	it("does not render local favorites after backend favorites load", async () => {
-		toggleFavorite(makeStory({ id: 10, title: "Local saved story" }));
-		authMock.user = { id: "workos-favorites-page-source" };
-		apiMock.list.mockResolvedValue([
-			makeStory({ id: 20, title: "Database saved story" }),
-		]);
-
-		render(<FavoritesPage />);
-
-		await waitFor(() => {
-			expect(screen.getByText("Database saved story")).toBeDefined();
-		});
-
-		expect(screen.queryByText("Local saved story")).toBeNull();
-		expect(screen.queryByText(/saved in this collection/i)).toBeNull();
-	});
-});
+setUpFavoritesTest();
 
 describe("FavoritesPage paper collection", () => {
 	it("filters saved papers by title, author or topic", async () => {
