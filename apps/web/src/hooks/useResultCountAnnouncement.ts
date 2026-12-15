@@ -4,21 +4,28 @@ import { useEffect, useRef, useState } from "react";
 // load, and not when the list changes for another reason (an unsave, Undo,
 // Clear), which announce themselves.
 export function useResultCountAnnouncement(
-	count: number,
+	count: number | undefined,
 	[one, many]: [singular: string, plural: string],
 	filterKey: string,
 	emptyMessage = `No ${many} match.`,
 ) {
 	const [message, setMessage] = useState("");
 	const previousKeyRef = useRef(filterKey);
+	const loading = count === undefined;
 	// Read when the timer fires, so the count is the settled one.
 	const latestRef = useRef({ count, one, many, emptyMessage });
 	latestRef.current = { count, one, many, emptyMessage };
 	useEffect(() => {
+		// Leave the search pending until its real result count is available.
+		if (loading) {
+			setMessage("");
+			return;
+		}
 		if (filterKey === previousKeyRef.current) return;
 		previousKeyRef.current = filterKey;
 		const timer = setTimeout(() => {
 			const latest = latestRef.current;
+			if (latest.count === undefined) return;
 			setMessage(
 				latest.count === 0
 					? latest.emptyMessage
@@ -26,6 +33,6 @@ export function useResultCountAnnouncement(
 			);
 		}, 700);
 		return () => clearTimeout(timer);
-	}, [filterKey]);
+	}, [filterKey, loading]);
 	return message;
 }

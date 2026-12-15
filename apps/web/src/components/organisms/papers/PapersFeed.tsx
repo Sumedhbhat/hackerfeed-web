@@ -1,3 +1,4 @@
+import { fake, Skeleton } from "@autoskeleton/react";
 import type { PaperEdition } from "@hackerfeed/entity-state/papers";
 import { Button } from "@hackerfeed/ui/atoms/Button";
 import { Icon } from "@hackerfeed/ui/atoms/Icon";
@@ -28,57 +29,48 @@ export type PaperFilters = {
 };
 
 type PapersFeedProps = {
-	edition: PaperEdition;
+	edition: PaperEdition | undefined;
 	filters: PaperFilters;
 	onFiltersChange: (filters: PaperFilters) => void;
 };
 
 const INITIAL_PAPER_COUNT = 10;
 
+const EDITION_PLACEHOLDER: PaperEdition = {
+	editionDate: null,
+	papers: fake.list(3, (i) => ({
+		abstract: null,
+		arxivId: fake.id(i),
+		authors: [fake.name(i), fake.name(i + 1)],
+		githubRepo: null,
+		keywords: [],
+		paperPublishedAt: fake.date(),
+		paperUrl: "https://arxiv.org/",
+		projectPage: null,
+		summary: fake.sentence(36 + i * 4, i),
+		title: fake.sentence(9, i),
+		upvotes: 88,
+		entryPublishedAt: fake.date(),
+		rank: i + 1,
+	})),
+	popularKeywords: fake.list(6, (i) => ({
+		keyword: fake.text(8, i),
+		paperCount: 8,
+		totalUpvotes: 88,
+	})),
+};
+
 export function PapersFeed({
 	edition,
 	filters,
 	onFiltersChange,
 }: PapersFeedProps) {
-	const favorites = usePaperFavorites();
 	// The undated edition is the latest one (cached once /papers has loaded).
 	const latestDate = usePaperEdition().data?.editionDate;
-	const { recordPaperView } = useViewActivity();
-	const [visibleCount, setVisibleCount] = useState(INITIAL_PAPER_COUNT);
-	const query = filters.query?.trim() ?? "";
-	const filteredPapers = useMemo(
-		() =>
-			edition.papers.filter((paper) =>
-				matchesFilters(paper, query, filters.topic),
-			),
-		[edition.papers, filters.topic, query],
-	);
-	const visiblePapers = filteredPapers.slice(0, visibleCount);
-	const withFocus = useLoadMoreFocus("papers-list", visiblePapers.length);
-	const selectedDate = filters.date ?? edition.editionDate ?? "";
-	const hasPapers = edition.papers.length > 0;
-	const hasActiveFilters = Boolean(query || filters.topic);
-	const emptyMessage = hasPapers
-		? "No papers match these filters."
-		: filters.date
-			? `No papers for ${formatEditionDate(filters.date)}.${
-					latestDate && latestDate !== filters.date
-						? ` The latest edition is ${formatEditionDate(latestDate)}.`
-						: ""
-				}`
-			: selectedDate
-				? "No papers are available for this edition."
-				: "No paper editions have been ingested yet.";
-	const resultCount = useResultCountAnnouncement(
-		filteredPapers.length,
-		["paper", "papers"],
-		`${query}|${filters.topic ?? ""}|${selectedDate}`,
-		emptyMessage,
-	);
+	const selectedDate = filters.date ?? edition?.editionDate ?? "";
 
 	return (
 		<PaperPageShell>
-			<LiveStatus message={resultCount} />
 			<PageHeader
 				title="Papers"
 				description="The day’s most discussed research papers."
@@ -101,7 +93,79 @@ export function PapersFeed({
 					})
 				}
 			/>
+			<Skeleton
+				data={edition}
+				placeholder={EDITION_PLACEHOLDER}
+				label="Loading papers"
+			>
+				{(shown, loading) => (
+					<PaperResults
+						edition={shown}
+						loading={loading}
+						filters={filters}
+						onFiltersChange={onFiltersChange}
+						latestDate={latestDate}
+						selectedDate={selectedDate}
+					/>
+				)}
+			</Skeleton>
+		</PaperPageShell>
+	);
+}
 
+function PaperResults({
+	edition,
+	loading,
+	filters,
+	onFiltersChange,
+	latestDate,
+	selectedDate,
+}: {
+	edition: PaperEdition;
+	loading: boolean;
+	filters: PaperFilters;
+	onFiltersChange: (filters: PaperFilters) => void;
+	latestDate: string | null | undefined;
+	selectedDate: string;
+}) {
+	const favorites = usePaperFavorites();
+	const { recordPaperView } = useViewActivity();
+	const [visibleCount, setVisibleCount] = useState(INITIAL_PAPER_COUNT);
+	const query = filters.query?.trim() ?? "";
+	const filteredPapers = useMemo(
+		() =>
+			loading
+				? edition.papers
+				: edition.papers.filter((paper) =>
+						matchesFilters(paper, query, filters.topic),
+					),
+		[edition.papers, filters.topic, query, loading],
+	);
+	const visiblePapers = filteredPapers.slice(0, visibleCount);
+	const withFocus = useLoadMoreFocus("papers-list", visiblePapers.length);
+	const hasPapers = edition.papers.length > 0;
+	const hasActiveFilters = Boolean(query || filters.topic);
+	const emptyMessage = hasPapers
+		? "No papers match these filters."
+		: filters.date
+			? `No papers for ${formatEditionDate(filters.date)}.${
+					latestDate && latestDate !== filters.date
+						? ` The latest edition is ${formatEditionDate(latestDate)}.`
+						: ""
+				}`
+			: selectedDate
+				? "No papers are available for this edition."
+				: "No paper editions have been ingested yet.";
+	const resultCount = useResultCountAnnouncement(
+		loading ? undefined : filteredPapers.length,
+		["paper", "papers"],
+		`${query}|${filters.topic ?? ""}|${filters.date ?? ""}`,
+		emptyMessage,
+	);
+
+	return (
+		<>
+			<LiveStatus message={resultCount} />
 			<PaperTopicNav
 				totalCount={edition.papers.length}
 				topics={edition.popularKeywords.slice(0, 8)}
@@ -168,6 +232,6 @@ export function PapersFeed({
 					) : null}
 				</PaperFeedMessage>
 			)}
-		</PaperPageShell>
+		</>
 	);
 }

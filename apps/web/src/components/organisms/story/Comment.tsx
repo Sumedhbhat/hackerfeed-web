@@ -1,3 +1,4 @@
+import { fake, Skeleton } from "@autoskeleton/react";
 import type { HackerNewsCommentRecord } from "@hackerfeed/entity-state/hacker-news";
 import {
 	Collapsible,
@@ -10,7 +11,6 @@ import { Row } from "@hackerfeed/ui/atoms/Row";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { Text } from "@hackerfeed/ui/atoms/Text";
 import { ThreadItem, ThreadList } from "@hackerfeed/ui/atoms/ThreadItem";
-import { CommentSkeleton } from "@hackerfeed/ui/molecules/CommentSkeleton";
 import { useSuspenseQueries } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Suspense } from "react";
@@ -96,11 +96,16 @@ export function Comment({ comment, depth = 0 }: CommentProps) {
 										<CollapsiblePanel>
 											<Suspense
 												fallback={
-													<Stack gap="xs">
-														{comment.kids.map((id) => (
-															<CommentSkeleton key={id} />
-														))}
-													</Stack>
+													<Skeleton
+														placeholder={fake.list(
+															comment.kids.length,
+															replyPlaceholder,
+														)}
+													>
+														{(replies) => (
+															<ReplyList replies={replies} depth={depth + 1} />
+														)}
+													</Skeleton>
 												}
 											>
 												{repliesOpen ? (
@@ -124,12 +129,39 @@ function Replies({ ids, depth }: { ids: number[]; depth: number }) {
 		queries: ids.map((id) => commentQueryOptions(id)),
 	});
 	return (
+		<ReplyList
+			replies={queries.flatMap((q) => (q.data ? [q.data] : []))}
+			depth={depth}
+		/>
+	);
+}
+
+function ReplyList({
+	replies,
+	depth,
+}: {
+	replies: HackerNewsCommentRecord[];
+	depth: number;
+}) {
+	return (
 		<ThreadList>
-			{queries.map((q) =>
-				q.data ? (
-					<Comment key={q.data.id} comment={q.data} depth={depth} />
-				) : null,
-			)}
+			{replies.map((reply) => (
+				<Comment key={reply.id} comment={reply} depth={depth} />
+			))}
 		</ThreadList>
 	);
+}
+
+function replyPlaceholder(index: number): HackerNewsCommentRecord {
+	return {
+		id: fake.id(index, "number"),
+		by: fake.text(8, index),
+		text: fake.sentence(8 + ((index * 7) % 17), index),
+		time: null,
+		kids: [],
+		parent: 0,
+		type: "comment",
+		deleted: false,
+		dead: false,
+	};
 }

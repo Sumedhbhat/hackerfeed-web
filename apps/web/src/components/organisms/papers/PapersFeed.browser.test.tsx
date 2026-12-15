@@ -168,6 +168,19 @@ describe("PapersFeed", () => {
 		expect(ui.button({ name: /Show less/ })).toBeTruthy();
 	});
 
+	it("shows placeholder papers while loading, whatever the filters", () => {
+		render(
+			<PapersFeed
+				edition={undefined}
+				filters={{ query: "robotics", topic: "reasoning" }}
+				onFiltersChange={vi.fn()}
+			/>,
+		);
+
+		expect(document.getElementById("papers-list")).not.toBeNull();
+		expect(screen.queryByText("No papers match these filters.")).toBeNull();
+	});
+
 	it("filters papers by search text without rendering rank labels", () => {
 		render(
 			<PapersFeed
@@ -412,6 +425,32 @@ describe("PapersFeed result count announcement", () => {
 			onFiltersChange={vi.fn()}
 		/>
 	);
+
+	it("stays quiet when the latest edition supplies its date on first load", () => {
+		const props = { filters: {}, onFiltersChange: vi.fn() };
+		const { rerender } = render(<PapersFeed {...props} edition={undefined} />);
+		rerender(<PapersFeed {...props} edition={edition} />);
+		act(() => vi.advanceTimersByTime(1000));
+		expect(announced()).toEqual([]);
+	});
+
+	it("waits for real results when a search settles during loading", () => {
+		const pending = (query: string) => (
+			<PapersFeed
+				edition={undefined}
+				filters={{ date: "2026-06-21", query }}
+				onFiltersChange={vi.fn()}
+			/>
+		);
+		const { rerender } = render(pending(""));
+		rerender(pending("robotics"));
+		act(() => vi.advanceTimersByTime(1000));
+		expect(screen.queryByText(/^\d+ papers?$/)).toBeNull();
+
+		rerender(feed("robotics"));
+		act(() => vi.advanceTimersByTime(700));
+		expect(announced()).toEqual(["1 paper"]);
+	});
 
 	it("stays quiet on load and announces the count once a search settles", () => {
 		const { rerender } = render(feed(""));

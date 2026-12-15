@@ -1,5 +1,4 @@
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
-import { StoryListSkeleton } from "@hackerfeed/ui/molecules/StoryListSkeleton";
 import { ui } from "@hackerfeed/ui/testing/roles";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -110,13 +109,6 @@ afterEach(() => {
 	authMock.user = null;
 	localStorage.clear();
 	clearAllFavorites();
-});
-
-describe("StoryListSkeleton", () => {
-	it("tells assistive tech that stories are loading", () => {
-		renderWithQueryClient(<StoryListSkeleton count={3} />);
-		expect(ui.status({ name: "Loading stories" })).toBeDefined();
-	});
 });
 
 describe("StoryCard rendering", () => {

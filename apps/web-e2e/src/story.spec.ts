@@ -70,7 +70,9 @@ for (const { entry, story, link } of storyLinks) {
 	}) => {
 		await open(page, "/");
 		await link(ui).click();
-		await expect(ui.status({ name: "Loading story" })).toBeVisible();
+		await expect(
+			ui.status().filter({ hasText: /^Loading story$/ }),
+		).toHaveCount(1);
 		await expect(page).toHaveURL(`/story/${story?.id}`);
 		await expect(
 			ui.heading({
@@ -78,6 +80,8 @@ for (const { entry, story, link } of storyLinks) {
 				name: (story?.title ?? "").replace(/^Show HN: /, ""),
 			}),
 		).toBeVisible();
-		await expect(ui.status({ name: "Loading story" })).toHaveCount(0);
+		await expect(
+			ui.status().filter({ hasText: /^Loading story$/ }),
+		).toHaveCount(0);
 	});
 }
