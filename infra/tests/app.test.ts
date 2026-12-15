@@ -3,7 +3,7 @@ import { parseEnv } from "node:util";
 import { describe, expect, it } from "vitest";
 import app from "../app.run.ts";
 import { stages } from "../src/stages.ts";
-import { plan } from "./plan.ts";
+import { bindingsOf, plan } from "./plan.ts";
 
 const viteMode = { dev: "dev", prod: "production" } as const;
 
@@ -21,14 +21,9 @@ describe.each(Object.values(stages))("the $name stage", (stage) => {
 
 	it("binds the database to the API only", async () => {
 		const resource = await planned();
-		const databases = (id: string) =>
-			Object.entries(
-				resource(id).props.env as Record<string, { src?: { Type?: string } }>,
-			)
-				.filter(([, value]) => value?.src?.Type === "Cloudflare.D1Database")
-				.map(([name]) => name);
-		expect(databases("Api")).toEqual(["DB"]);
-		expect(databases("Web")).toEqual([]);
+		const d1 = "Cloudflare.D1Database";
+		expect(bindingsOf(resource("Api"), d1)).toEqual(["DB"]);
+		expect(bindingsOf(resource("Web"), d1)).toEqual([]);
 	});
 
 	it("accepts API calls only from its own web app", async () => {

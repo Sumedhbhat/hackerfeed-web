@@ -14,8 +14,8 @@ credentials and the [README](../README.md#infrastructure) for how deploys run.
 | `tests/` | Offline plans of every stack against fake providers (`fakes.ts`), plus provider and migration tests. |
 
 Alchemy's API is not documented here; its source is in
-`node_modules/@alchemy.run/cloudflare/src` (one folder per Cloudflare product,
-e.g. `KV/Namespace.ts`) and `node_modules/@alchemy.run/github/src`. Each
+`infra/node_modules/@alchemy.run/cloudflare/src` (one folder per Cloudflare product,
+e.g. `KV/Namespace.ts`) and `infra/node_modules/@alchemy.run/github/src`. Each
 resource's doc comment has examples.
 
 ## Adding a resource to the app
@@ -31,7 +31,9 @@ Use the database (`src/cloudflare/database.ts`) as the template.
 4. Give its resource type an inert provider in `tests/fakes.ts`, or planning
    fails with "Provider not found".
 5. Test what matters in `tests/app.test.ts` for both stages: its name, its
-   removal policy, which Worker binds it.
+   removal policy, and which Worker binds it (`bindingsOf` in
+   `tests/plan.ts`; the type string is the resource's, e.g.
+   `Cloudflare.D1Database`).
 6. Add the same binding to `apps/api/wrangler.jsonc` so local development
    has it.
 7. If it's a new kind of Cloudflare resource, add its permission to both

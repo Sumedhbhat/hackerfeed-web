@@ -40,3 +40,12 @@ export async function plan(
 		{ ids: Object.keys(resources) },
 	);
 }
+
+// The names under which a Worker binds resources of one type, e.g.
+// `bindingsOf(resource("Api"), "Cloudflare.D1Database")`.
+export const bindingsOf = (worker: Planned, type: string) =>
+	Object.entries(
+		worker.props.env as Record<string, { src?: { Type?: string } }>,
+	)
+		.filter(([, value]) => value?.src?.Type === type)
+		.map(([name]) => name);
