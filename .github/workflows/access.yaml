@@ -69,19 +69,20 @@ jobs:
 
       - name: Update people.json
         run: |
-          gh api "users/$USERNAME" --silent
-          list="${ROLE}s"
-          jq --arg user "$USERNAME" --arg list "$list" --arg action "$ACTION" '
+          login=$(gh api "users/$USERNAME" --jq .login)
+          jq --arg user "$login" --arg list "${ROLE}s" --arg action "$ACTION" '
             map_values(map(select(ascii_downcase != ($user | ascii_downcase))))
             | if $action == "add" then .[$list] += [$user] | .[$list] |= sort else . end
           ' infra/people.json > "$RUNNER_TEMP/people.json"
           mv "$RUNNER_TEMP/people.json" infra/people.json
+          bun --cwd infra -e 'import people from "./people.json"; import { checkPeople } from "./src/github/people.ts"; checkPeople(people);'
+          echo "LOGIN=$login" >> "$GITHUB_ENV"
         env:
           GH_TOKEN: ${{ github.token }}
 
       - name: Commit to master
         run: |
-          if git diff --quiet; then
+          if git diff --quiet -- infra/people.json; then
             echo "people.json already lists this; applying it anyway"
             exit 0
           fi
@@ -89,7 +90,7 @@ jobs:
           id=$(gh api "users/${bot}" --jq .id)
           git config user.name "$bot"
           git config user.email "${id}+${bot}@users.noreply.github.com"
-          git commit -am "${ACTION^} ${USERNAME} as ${ROLE} [skip ci]"
+          git commit -m "${ACTION^} ${LOGIN} as ${ROLE} [skip ci]" -- infra/people.json
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:master
         env:
           APP_SLUG: ${{ steps.github-token.outputs.app-slug }}
@@ -97,7 +98,7 @@ jobs:
 
       - name: Prepare state store
         working-directory: infra
-        run: bunx alchemy state bootstrap --no-input
+        run: bunx alchemy state bootstrap --config repo.run.ts --no-input
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 

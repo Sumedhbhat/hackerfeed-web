@@ -1,4 +1,5 @@
 import * as GitHub from "@alchemy.run/github";
+import * as Alchemy from "alchemy";
 import { adopt } from "alchemy/AdoptPolicy";
 import * as Effect from "effect/Effect";
 import { stages } from "../stages.ts";
@@ -8,32 +9,34 @@ export const repository = { owner: "Sumedhbhat", repository: "hackerfeed-web" };
 const GITHUB_ACTIONS_APP = 15368;
 const ADMIN_ROLE = 5;
 
-// Each stage's secrets live in its environment, which only master can use.
-// Admins approve production deploys. Removing an environment from code leaves
-// it, and its secrets, in place.
+const environment = (
+	id: string,
+	props: Omit<GitHub.EnvironmentProps, keyof typeof repository>,
+) =>
+	GitHub.Environment(id, {
+		...repository,
+		deploymentBranchPolicy: { customBranchPolicies: ["master"] },
+		...props,
+	}).pipe(adopt(true), Alchemy.RemovalPolicy.retain());
+
+// Every environment accepts only master's workflows, so no branch or pull
+// request can reach its secrets. Admins approve production deploys. Removing
+// an environment from code leaves it, and its secrets, in place.
 export const environments = (admins: string[]) =>
 	Effect.gen(function* () {
-		const masterOnly = { customBranchPolicies: ["master"] };
-		yield* GitHub.Environment("DevEnvironment", {
-			...repository,
+		yield* environment("DevEnvironment", {
 			name: stages.dev.githubEnvironment,
-			deploymentBranchPolicy: masterOnly,
-		}).pipe(adopt(true));
-		yield* GitHub.Environment("ProductionEnvironment", {
-			...repository,
+		});
+		yield* environment("ProductionEnvironment", {
 			name: stages.prod.githubEnvironment,
-			deploymentBranchPolicy: masterOnly,
 			reviewers: { users: [repository.owner, ...admins] },
 			preventSelfReview: false,
-		}).pipe(adopt(true));
-		return yield* GitHub.Environment("PreviewEnvironment", {
-			...repository,
-			name: "preview",
-		}).pipe(adopt(true));
+		});
+		return yield* environment("PreviewEnvironment", { name: "preview" });
 	});
 
-// Changes reach master only through reviewed pull requests; code owners
-// review workflows and infrastructure. The access workflow's app pushes
+// Changes reach master only through pull requests the code owner approved,
+// and a new push dismisses that approval. The access workflow's app pushes
 // people.json changes directly.
 export const masterRuleset = (accessAppId: number) =>
 	GitHub.Ruleset("MasterRuleset", {
@@ -55,6 +58,7 @@ export const masterRuleset = (accessAppId: number) =>
 		pullRequest: {
 			requiredApprovingReviewCount: 0,
 			requireCodeOwnerReview: true,
+			dismissStaleReviewsOnPush: true,
 			requireExtraApprovalForUnattributedChanges: true,
 			allowedMergeMethods: ["squash", "merge"],
 		},

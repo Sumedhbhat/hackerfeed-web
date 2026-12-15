@@ -277,7 +277,9 @@ migrated, it copies Wrangler's `d1_migrations` history instead of re-running
 it; Wrangler's table is left frozen. Run remote migrations only through CI.
 
 PR previews are static fixture demos uploaded as versions of
-`hackerfeed-web-dev`, never production, without deploying them. Branch aliases
+`hackerfeed-web-dev`, never production, without deploying them. The Preview
+workflow builds them with no secrets; Upload preview, which runs master's
+code, publishes the files. Branch aliases
 and immutable commit URLs are reported on the PR. Every browser page gets a
 fixed demo session; favorites and views reset on refresh. The API's own routes
 run in the browser over an in-memory SQLite built from every migration; no
@@ -302,8 +304,9 @@ WorkOS dashboard members, and app roles, are not managed here; see the
 
 ### Credentials
 
-Each GitHub environment is limited to master, so a branch or pull request
-can't read its secrets. Stored by hand, per the [runbook](docs/infrastructure-runbook.md):
+Each GitHub environment is limited to master, and master changes only through
+pull requests the owner approved, so a branch or pull request can't read its
+secrets. Stored by hand, per the [runbook](docs/infrastructure-runbook.md):
 
 | Secret | Environment | Can |
 |---|---|---|

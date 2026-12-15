@@ -32,7 +32,7 @@ resources and a 90-day expiry:
 
 | Permission | dev | production | Why |
 | --- | --- | --- | --- |
-| **Workers Scripts: Edit** | yes | yes | Uploads Workers and the state store Worker. |
+| **Workers Scripts: Edit** | yes | yes | Uploads Workers and the state store Worker. Cloudflare's newer dashboards may call it Workers Admin. |
 | **D1: Edit** | yes | yes | Creates or adopts the database and applies migrations. |
 | **Secrets Store: Edit** | yes | yes | Reads the state store's bearer token and key. |
 | **Account API Tokens: Edit** | no | yes | Mints and rotates the preview token. |
@@ -66,16 +66,22 @@ which only the Manage access workflow does.
 
 ## Guards
 
-- `dev` and `production` accept only master, and master only changes through
-  pull requests with the code owner's review: a branch or pull request can't
-  reach their secrets.
+- Every environment accepts only master, and master only changes through pull
+  requests the owner approved (`.github/CODEOWNERS`; a new push dismisses the
+  approval). Dependency files are the exception, for Dependabot's security
+  fixes; the Build workflow fails anyone else's changes to them.
 - `production` needs an admin's approval; admins are the owner and
   `infra/people.json`'s `admins`.
-- Pull requests get only the preview token, which can upload versions of
-  `hackerfeed-web-dev` and nothing else.
+- Pull request code never runs next to a token. The Preview workflow builds
+  the static demo with no secrets; Upload preview runs master's code, checks
+  that the files came from the pull request's head, and uploads them with the
+  preview token, which can only touch `hackerfeed-web-dev`.
 - Each deploy job builds before any step holds a token, and passes each token
   only to the steps that use it.
-- Manage access runs only for the owner, on master, after approval.
+- Manage access runs only for the owner, on master, after approval, and
+  validates `people.json` before committing it. A production run whose commit
+  is no longer master's head skips repository settings, so an old run approved
+  late can't undo a newer access change.
 - Stage names other than `dev` and `prod` fail before planning. Databases are
   protected from deletion and replacement; removing an environment from code
   leaves it and its secrets in place.
@@ -92,15 +98,18 @@ which only the Manage access workflow does.
    them if they already exist.
 4. Check that the API still binds the same database UUID, that sign-in works
    on both stages, and that a pull request gets a preview. Cloudflare documents
-   version uploads with the per-Worker Editor role, but Alchemy's upload with
-   that role is unverified until this first preview.
-5. Keep everything Terraform used until you are sure you won't revert: the
-   tokens `hackerfeed-ci-deploy` and `hackerfeed-ci-preview` (Terraform's), the
-   Worker `hackerfeed-terraform-state` and its database.
+   version uploads with the per-Worker Editor role, but not the asset-upload
+   call Alchemy makes with it; if the first preview fails there, widen the
+   preview token in `infra/src/github/preview.ts`.
+5. Revoke Terraform's tokens, `hackerfeed-ci-deploy` and the old
+   `hackerfeed-ci-preview`, as soon as the first production run succeeds:
+   Terraform's state server lets the `preview` environment read Terraform's
+   state, which holds the deploy token. Keep the Worker
+   `hackerfeed-terraform-state` and its database until you are sure you
+   won't revert; a revert re-creates the tokens on its first apply.
 6. When that window closes, export the Terraform state database
    (`wrangler d1 export hackerfeed-terraform-state --remote --output terraform-state.sql`),
-   encrypt it and keep it offline, then revoke the two older tokens and delete
-   the Worker and database.
+   encrypt it and keep it offline, then delete the Worker and the database.
 
 ### Rolling back
 

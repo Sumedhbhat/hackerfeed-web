@@ -85,7 +85,7 @@ jobs:
       # changes; otherwise only signs in. CI never does either implicitly.
       - name: Prepare state store
         working-directory: infra
-        run: bunx alchemy state bootstrap --no-input
+        run: bunx alchemy state bootstrap --config app.run.ts --no-input
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
@@ -108,10 +108,16 @@ jobs:
           SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           SENTRY_RELEASE: ${{ github.sha }}
 
+      # An older run approved late must not undo a newer access change.
       - name: Apply repository settings
         if: inputs.repository
         working-directory: infra
         run: |
+          head=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/master | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::master has moved on to ${head}; its own run applies repository settings"
+            exit 0
+          fi
           {
             echo '### Repository plan'
             echo '```'

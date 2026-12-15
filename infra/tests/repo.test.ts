@@ -16,9 +16,17 @@ const planned = () => {
 	return plan(repo as never, "main");
 };
 
-it("lets only master deploy, and admins approve production", async () => {
+it("lets only master use an environment, and admins approve production", async () => {
 	const resource = await planned();
 	const masterOnly = { customBranchPolicies: ["master"] };
+	for (const id of [
+		"DevEnvironment",
+		"ProductionEnvironment",
+		"PreviewEnvironment",
+	]) {
+		expect(resource(id).props.deploymentBranchPolicy).toEqual(masterOnly);
+		expect(resource(id).resource.RemovalPolicy).toBe("retain");
+	}
 	expect(resource("DevEnvironment").props).toMatchObject({
 		name: "dev",
 		deploymentBranchPolicy: masterOnly,
@@ -46,7 +54,10 @@ it("keeps master behind reviewed pull requests and passing checks", async () => 
 		enforcement: "active",
 		deletion: true,
 		nonFastForward: true,
-		pullRequest: { requireCodeOwnerReview: true },
+		pullRequest: {
+			requireCodeOwnerReview: true,
+			dismissStaleReviewsOnPush: true,
+		},
 		requiredStatusChecks: {
 			checks: [
 				expect.objectContaining({ context: "build" }),

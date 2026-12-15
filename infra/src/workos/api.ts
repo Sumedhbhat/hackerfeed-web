@@ -23,39 +23,43 @@ export class WorkOSApi extends Context.Service<
 	}
 >()("WorkOSApi") {}
 
-export const WorkOSApiLive = Layer.effect(
-	WorkOSApi,
-	Effect.gen(function* () {
-		const key = yield* Config.Redacted("WORKOS_API_KEY").pipe(Effect.orDie);
-		return {
-			request: (method, path, body) =>
-				Effect.tryPromise({
-					try: async (signal) => {
-						const response = await fetch(`https://api.workos.com${path}`, {
-							method,
-							signal,
-							headers: {
-								authorization: `Bearer ${Redacted.value(key)}`,
-								"content-type": "application/json",
-							},
-							body: body && JSON.stringify(body),
-						});
-						if (!response.ok) {
-							throw new WorkOSError({
-								status: response.status,
-								message: `WorkOS ${method} ${path} failed with ${response.status}`,
-							});
-						}
-						return response.status === 204 ? undefined : response.json();
-					},
-					catch: (error) =>
-						error instanceof WorkOSError
-							? error
-							: new WorkOSError({ status: 0, message: String(error) }),
-				}),
-		};
-	}),
+// The key is read per request, so commands that never call WorkOS, such as
+// `alchemy state bootstrap`, run without it.
+const apiKey = Config.Redacted("WORKOS_API_KEY").pipe(
+	Effect.mapError(
+		() => new WorkOSError({ status: 0, message: "WORKOS_API_KEY is not set" }),
+	),
 );
+
+const send = (method: Method, path: string, body?: object) =>
+	Effect.flatMap(apiKey, (key) =>
+		Effect.tryPromise({
+			try: async (signal) => {
+				const response = await fetch(`https://api.workos.com${path}`, {
+					method,
+					signal,
+					headers: {
+						authorization: `Bearer ${Redacted.value(key)}`,
+						"content-type": "application/json",
+					},
+					body: body && JSON.stringify(body),
+				});
+				if (!response.ok) {
+					throw new WorkOSError({
+						status: response.status,
+						message: `WorkOS ${method} ${path} failed with ${response.status}`,
+					});
+				}
+				return response.status === 204 ? undefined : response.json();
+			},
+			catch: (error) =>
+				error instanceof WorkOSError
+					? error
+					: new WorkOSError({ status: 0, message: String(error) }),
+		}),
+	);
+
+export const WorkOSApiLive = Layer.succeed(WorkOSApi, { request: send });
 
 interface Page<T> {
 	data: T[];

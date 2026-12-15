@@ -1,15 +1,7 @@
-# Workflows, infrastructure and build config run with production secrets, so
-# changes to them need the owner's review. Dependency files stay out so
-# security fixes still merge on green; deploys wait for the owner's approval.
-/.github/ @Sumedhbhat
-/infra/ @Sumedhbhat
-/tools/ @Sumedhbhat
-/scripts/ @Sumedhbhat
-/apps/web/scripts/ @Sumedhbhat
-/apps/web/vite.config.ts @Sumedhbhat
-/apps/web/wrangler.jsonc @Sumedhbhat
-/apps/web/wrangler.preview.jsonc @Sumedhbhat
-/apps/web/.env.dev @Sumedhbhat
-/apps/web/.env.production @Sumedhbhat
-/nx.json @Sumedhbhat
-/bunfig.toml @Sumedhbhat
+# Every change needs the owner's review: master deploys dev without approval,
+# with credentials that also reach production. Dependency manifests and the
+# lockfile are left unowned so Dependabot's security fixes merge on green;
+# the Build workflow fails anyone else's changes to them.
+* @Sumedhbhat
+/bun.lock
+**/package.json
