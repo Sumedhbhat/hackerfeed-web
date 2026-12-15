@@ -98,9 +98,10 @@ export function PapersFeed({
 				placeholder={EDITION_PLACEHOLDER}
 				label="Loading papers"
 			>
-				{(shown) => (
+				{(shown, loading) => (
 					<PaperResults
 						edition={shown}
+						loading={loading}
 						filters={filters}
 						onFiltersChange={onFiltersChange}
 						latestDate={latestDate}
@@ -114,12 +115,14 @@ export function PapersFeed({
 
 function PaperResults({
 	edition,
+	loading,
 	filters,
 	onFiltersChange,
 	latestDate,
 	selectedDate,
 }: {
 	edition: PaperEdition;
+	loading: boolean;
 	filters: PaperFilters;
 	onFiltersChange: (filters: PaperFilters) => void;
 	latestDate: string | null | undefined;
@@ -131,10 +134,12 @@ function PaperResults({
 	const query = filters.query?.trim() ?? "";
 	const filteredPapers = useMemo(
 		() =>
-			edition.papers.filter((paper) =>
-				matchesFilters(paper, query, filters.topic),
-			),
-		[edition.papers, filters.topic, query],
+			loading
+				? edition.papers
+				: edition.papers.filter((paper) =>
+						matchesFilters(paper, query, filters.topic),
+					),
+		[edition.papers, filters.topic, query, loading],
 	);
 	const visiblePapers = filteredPapers.slice(0, visibleCount);
 	const withFocus = useLoadMoreFocus("papers-list", visiblePapers.length);

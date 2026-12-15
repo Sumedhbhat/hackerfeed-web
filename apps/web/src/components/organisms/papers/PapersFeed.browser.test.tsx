@@ -168,6 +168,19 @@ describe("PapersFeed", () => {
 		expect(ui.button({ name: /Show less/ })).toBeTruthy();
 	});
 
+	it("shows placeholder papers while loading, whatever the filters", () => {
+		render(
+			<PapersFeed
+				edition={undefined}
+				filters={{ query: "robotics", topic: "reasoning" }}
+				onFiltersChange={vi.fn()}
+			/>,
+		);
+
+		expect(document.getElementById("papers-list")).not.toBeNull();
+		expect(screen.queryByText("No papers match these filters.")).toBeNull();
+	});
+
 	it("filters papers by search text without rendering rank labels", () => {
 		render(
 			<PapersFeed
