@@ -1,0 +1,32 @@
+name: Apply repository settings
+description: Apply infra/repo.run.ts (environments, ruleset, collaborators, preview token) with a one-hour GitHub App token.
+inputs:
+  app-client-id:
+    required: true
+  app-private-key:
+    required: true
+  app-id:
+    required: true
+  cloudflare-api-token:
+    required: true
+  force:
+    default: ""
+runs:
+  using: composite
+  steps:
+    - id: github-token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ inputs.app-client-id }}
+        private-key: ${{ inputs.app-private-key }}
+        permission-administration: write
+        permission-environments: write
+
+    - shell: bash
+      working-directory: infra
+      run: bunx alchemy deploy repo.run.ts --stage main --yes --no-input ${FORCE:+--force} | tee -a "$GITHUB_STEP_SUMMARY"
+      env:
+        FORCE: ${{ inputs.force }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        GITHUB_TOKEN: ${{ steps.github-token.outputs.token }}
+        ALCHEMY_GITHUB_APP_ID: ${{ inputs.app-id }}

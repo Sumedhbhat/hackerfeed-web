@@ -12,6 +12,7 @@
 			"**/.vscode/**/*",
 			"**/index.html",
 			"**/vite.config.ts",
+			"infra/**/*.ts",
 			"!!**/dist",
 			"!**/src/generated",
 			"!**/src/routeTree.gen.ts",
@@ -68,6 +69,10 @@
 				}
 			},
 			"style": {
+				"noExcessiveLinesPerFile": {
+					"level": "error",
+					"options": { "maxLines": 500 }
+				},
 				"noRestrictedImports": {
 					"level": "error",
 					"options": {
