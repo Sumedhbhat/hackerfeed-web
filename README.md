@@ -316,7 +316,8 @@ secrets. Stored by hand, per the [runbook](docs/infrastructure-runbook.md):
 | `ALCHEMY_GITHUB_APP_PRIVATE_KEY` | `production` | the app that applies repository settings |
 
 Alchemy mints one token itself: `hackerfeed-ci-preview`, Cloudflare's
-per-Worker **Editor** role on `hackerfeed-web-dev` only, written to the
+per-Worker **Editor** role on `hackerfeed-web-dev` only, plus read access to
+the account's Worker scripts, written to the
 `preview` environment. Pull requests get nothing else. It is replaced every 30
 days and expires 90 days after its period starts.
 

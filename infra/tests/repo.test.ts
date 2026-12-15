@@ -74,7 +74,7 @@ it("keeps master behind reviewed pull requests and passing checks", async () => 
 	]);
 });
 
-it("limits the preview token to the dev web Worker", async () => {
+it("lets the preview token change only the dev web Worker", async () => {
 	const token = (await planned())(previewToken).props;
 	expect(token.policies).toEqual([
 		{
@@ -85,6 +85,11 @@ it("limits the preview token to the dev web Worker", async () => {
 					"com.cloudflare.edge.worker.script.hackerfeed-web-dev-id": "*",
 				},
 			},
+		},
+		{
+			effect: "allow",
+			permissionGroups: ["Workers Scripts Read"],
+			resources: { "com.cloudflare.api.account.test": "*" },
 		},
 	]);
 	expect(token.expiresOn).toBe("2027-03-03T00:00:00.000Z");

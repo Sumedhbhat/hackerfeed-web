@@ -62,8 +62,13 @@ const listedProvider = <R extends RedirectUri | CorsOrigin>(
 					find(olds).pipe(
 						Effect.map((found) => found && { workosId: found.id }),
 					),
-				reconcile: ({ news }: { news: Props }) =>
+				reconcile: ({ news }: { news?: Props }) =>
 					Effect.gen(function* () {
+						if (news === undefined) {
+							return yield* Effect.die(
+								new Error(`${resource.Type} needs props`),
+							);
+						}
 						const found =
 							(yield* find(news)) ??
 							((yield* api.request("POST", path, {
@@ -78,7 +83,7 @@ const listedProvider = <R extends RedirectUri | CorsOrigin>(
 					}),
 				delete: ({ output }: { output: { workosId: string } }) =>
 					ignoreNotFound(api.request("DELETE", `${path}/${output.workosId}`)),
-			} as never;
+			};
 		}),
 	);
 

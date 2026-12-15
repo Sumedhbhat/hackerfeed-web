@@ -53,8 +53,10 @@ jobs:
           private-key: ${{ secrets.ALCHEMY_GITHUB_APP_PRIVATE_KEY }}
           permission-contents: write
 
+      # master as it is now, not as it was when the run was dispatched.
       - uses: actions/checkout@v7
         with:
+          ref: master
           persist-credentials: false
 
       - uses: actions/setup-node@v7
@@ -96,6 +98,15 @@ jobs:
         env:
           APP_SLUG: ${{ steps.github-token.outputs.app-slug }}
           GH_TOKEN: ${{ steps.github-token.outputs.token }}
+
+      # Applying an older people.json would restore access removed since.
+      - name: Check this is master's head
+        run: |
+          head=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/master | cut -f1)
+          if [ "$head" != "$(git rev-parse HEAD)" ]; then
+            echo "master moved to ${head} during this run; run Manage access again" >&2
+            exit 1
+          fi
 
       - name: Apply repository settings
         uses: ./.github/actions/apply-repository

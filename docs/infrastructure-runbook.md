@@ -89,26 +89,34 @@ which only the Manage access workflow does.
 
 ## First run (moving from Terraform)
 
-1. Create the credentials above, plus the GitHub App variables.
-2. Merge. The `dev` job deploys the state store Worker (`alchemy-state-store`)
+1. Before adding any credential, protect the environments by hand, as
+   Alchemy will declare them: `dev`, `production` and `preview` limited to the
+   `master` branch, and `production` requiring the owner's review. A new
+   environment accepts every branch until then. Alchemy adopts these settings
+   on its first run. Delete `preview`'s `CLOUDFLARE_API_TOKEN` now: it is
+   Terraform's preview token, which can deploy the production web Worker.
+   Pull request previews stop working from here until the merge, so do this
+   just before merging.
+2. Create the credentials above, plus the GitHub App variables.
+3. Merge. The `dev` job deploys the state store Worker (`alchemy-state-store`)
    and creates the dev database, Workers and WorkOS settings.
-3. Approve `production`. Alchemy adopts `hackerfeed`, `hackerfeed-api`,
+4. Approve `production`. Alchemy adopts `hackerfeed`, `hackerfeed-api`,
    `hackerfeed-web`, the environments and the master ruleset, copies Wrangler's
    migration history, mints the preview token for the dev web Worker and
    registers the production redirect URI and CORS origin in WorkOS, adopting
    them if they already exist.
-4. Check that the API still binds the same database UUID, that sign-in works
+5. Check that the API still binds the same database UUID, that sign-in works
    on both stages, and that a pull request gets a preview. Cloudflare documents
    version uploads with the per-Worker Editor role, but not the asset-upload
    call Alchemy makes with it; if the first preview fails there, widen the
    preview token in `infra/src/github/preview.ts`.
-5. Revoke Terraform's tokens, `hackerfeed-ci-deploy` and the old
+6. Revoke Terraform's tokens, `hackerfeed-ci-deploy` and the old
    `hackerfeed-ci-preview`, as soon as the first production run succeeds:
    Terraform's state server lets the `preview` environment read Terraform's
    state, which holds the deploy token. Keep the Worker
    `hackerfeed-terraform-state` and its database until you are sure you
    won't revert; a revert re-creates the tokens on its first apply.
-6. When that window closes, export the Terraform state database
+7. When that window closes, export the Terraform state database
    (`wrangler d1 export hackerfeed-terraform-state --remote --output terraform-state.sql`),
    encrypt it and keep it offline, then delete the Worker and the database.
 

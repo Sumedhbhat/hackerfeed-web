@@ -7,7 +7,9 @@ import { stages } from "../stages.ts";
 import { repository } from "./repository.ts";
 
 // Pull requests upload versions of the dev web Worker, never production's.
-// Individual Workers Editor is the narrowest role that can upload one.
+// Individual Workers Editor is the narrowest role that can upload one; Alchemy
+// also lists the account's scripts to find the Worker's id, which needs read
+// access to all of them. Only master's Upload preview job holds this token.
 export const previewToken = (environment: GitHub.Environment) =>
 	Effect.gen(function* () {
 		const { accountId } = yield* yield* Cloudflare.CloudflareEnvironment;
@@ -25,6 +27,11 @@ export const previewToken = (environment: GitHub.Environment) =>
 								[`com.cloudflare.edge.worker.script.${workerId}`]: "*",
 							},
 						},
+					},
+					{
+						effect: "allow" as const,
+						permissionGroups: ["Workers Scripts Read" as const],
+						resources: { [account]: "*" },
 					},
 				]),
 			),
