@@ -157,9 +157,9 @@ function PaperResults({
 				? "No papers are available for this edition."
 				: "No paper editions have been ingested yet.";
 	const resultCount = useResultCountAnnouncement(
-		filteredPapers.length,
+		loading ? undefined : filteredPapers.length,
 		["paper", "papers"],
-		`${query}|${filters.topic ?? ""}|${selectedDate}`,
+		`${query}|${filters.topic ?? ""}|${filters.date ?? ""}`,
 		emptyMessage,
 	);
 
