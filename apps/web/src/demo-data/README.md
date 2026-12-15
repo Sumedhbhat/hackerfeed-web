@@ -53,9 +53,9 @@ createFrom({
 
 Cloudflare PR previews and `bun run preview:private` build a static SPA with
 `VITE_DEMO_DATA=true`. The demo link (`src/lib/rpc/demo.ts`) runs the API's
-own router in the browser, over an in-memory SQLite database
-(`src/lib/rpc/demo-database.ts`) built from every migration and filled with
-these rows. Hacker News requests use `src/lib/hacker-news/demo-api.ts`.
+own router in the browser, over the database layer's in-memory SQLite
+(`@hackerfeed/api-database/in-memory`, built from every migration), which
+`src/lib/rpc/demo-database.ts` fills with these rows. Hacker News requests use `src/lib/hacker-news/demo-api.ts`.
 
 Every page starts as Demo Reader (`demo@example.com`) with seeded story and
 paper favorites. Changes live in browser memory, shared across client
@@ -72,6 +72,8 @@ Production keeps SSR, WorkOS, and D1; production builds exclude demo fixtures.
 These previews check UI behavior with fixed data. They do not rehearse
 migrations, validate D1 queries, or test authentication and AI providers.
 Run the backend tests and review the production infrastructure plan in the deploy run separately.
+`packages/api/database/src/providers.test.ts` checks that the in-memory
+database answers the API's kinds of queries and batches the way local D1 does.
 
 ## When the schema changes
 

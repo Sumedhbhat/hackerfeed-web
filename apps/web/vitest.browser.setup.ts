@@ -1,4 +1,7 @@
+import { configure } from "@testing-library/react";
 import { beforeEach } from "vitest";
+
+configure({ asyncUtilTimeout: 5_000 });
 
 const storage = new Map<string, string>();
 

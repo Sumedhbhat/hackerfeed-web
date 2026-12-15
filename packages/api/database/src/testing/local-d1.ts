@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
-import { createDatabaseContext, type D1DatabaseBinding } from "../client";
+import { drizzle } from "drizzle-orm/d1";
+import type { D1DatabaseBinding } from "../client";
 
 /**
  * A real local D1 (workerd, through wrangler) with every migration in
@@ -32,7 +33,7 @@ export async function startLocalD1() {
 	const worker = server.getWorker<{ DB: D1DatabaseBinding }>();
 	await worker.applyD1Migrations("DB");
 	const { DB: binding } = await worker.getEnv();
-	const database = createDatabaseContext(binding);
+	const database = drizzle(binding);
 
 	return {
 		binding,
