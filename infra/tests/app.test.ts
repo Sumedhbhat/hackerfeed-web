@@ -34,10 +34,10 @@ describe.each(Object.values(stages))("the $name stage", (stage) => {
 	it("accepts API calls only from its own web app", async () => {
 		const env = (await planned())("Api").props.env as Record<string, unknown>;
 		expect(env.ALLOWED_ORIGIN).toBe(stage.webUrl);
-		expect(env.SENTRY_ENVIRONMENT).toBe(stage.sentryEnvironment);
+		expect(env.SENTRY_ENVIRONMENT).toBe(stage.environment);
 	});
 
-	it("uploads the Wrangler-built bundles with the runtime they were built for", async () => {
+	it("uploads the built bundles with the runtime they were built for", async () => {
 		const resource = await planned();
 		for (const id of ["Api", "Web"]) {
 			expect(resource(id).props).toMatchObject({
@@ -69,7 +69,7 @@ describe.each(Object.values(stages))("the $name stage", (stage) => {
 		expect(parseEnv(file)).toEqual({
 			VITE_API_URL: stage.apiUrl,
 			VITE_WORKOS_REDIRECT_URI: `${stage.webUrl}/auth/callback`,
-			VITE_SENTRY_ENVIRONMENT: stage.sentryEnvironment,
+			VITE_SENTRY_ENVIRONMENT: stage.environment,
 		});
 	});
 });

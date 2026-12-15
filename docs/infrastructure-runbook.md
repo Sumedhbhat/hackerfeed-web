@@ -66,10 +66,11 @@ which only the Manage access workflow does.
 
 ## Guards
 
-- Every environment accepts only master, and master only changes through pull
-  requests the owner approved (`.github/CODEOWNERS`; a new push dismisses the
-  approval). Dependency files are the exception, for Dependabot's security
-  fixes; the Build workflow fails anyone else's changes to them.
+- Every environment accepts only master, and master only changes through
+  pull requests the owner approved (`.github/CODEOWNERS`; a new push dismisses
+  the approval). That includes Dependabot's: anyone who can push can add
+  commits to its branches. Its security fixes merge automatically once the
+  owner approves.
 - `production` needs an admin's approval; admins are the owner and
   `infra/people.json`'s `admins`.
 - Pull request code never runs next to a token. The Preview workflow builds

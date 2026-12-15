@@ -1,7 +1,5 @@
-# Every change needs the owner's review: master deploys dev without approval,
-# with credentials that also reach production. Dependency manifests and the
-# lockfile are left unowned so Dependabot's security fixes merge on green;
-# the Build workflow fails anyone else's changes to them.
+# Every change needs the owner's review, dependency updates included: master
+# deploys dev without approval, with credentials that also reach production,
+# and anyone who can push can add commits to a Dependabot branch. Dependabot's
+# security fixes still merge automatically once the owner approves.
 * @Sumedhbhat
-/bun.lock
-**/package.json

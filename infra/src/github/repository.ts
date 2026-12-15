@@ -25,10 +25,10 @@ const environment = (
 export const environments = (admins: string[]) =>
 	Effect.gen(function* () {
 		yield* environment("DevEnvironment", {
-			name: stages.dev.githubEnvironment,
+			name: stages.dev.environment,
 		});
 		yield* environment("ProductionEnvironment", {
-			name: stages.prod.githubEnvironment,
+			name: stages.prod.environment,
 			reviewers: { users: [repository.owner, ...admins] },
 			preventSelfReview: false,
 		});

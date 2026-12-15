@@ -60,7 +60,7 @@ it("finds a URI created in the dashboard past the first page", async () => {
 			redirectUri.read?.(input({ uri: "https://c.example/cb" })) ??
 			Effect.undefined,
 	);
-	expect(found).toEqual({ redirectUriId: "c", uri: "https://c.example/cb" });
+	expect(found).toEqual({ workosId: "c" });
 });
 
 it("removes a redirect URI and tolerates one already gone", async () => {

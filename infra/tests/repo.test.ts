@@ -1,7 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import repo from "../repo.run.ts";
+import { rotation } from "../src/cloudflare/ci-token.ts";
 import { checkPeople } from "../src/github/people.ts";
 import { NOW, plan } from "./plan.ts";
+
+const previewToken = `PreviewToken-${rotation(NOW).period}`;
 
 vi.mock("../people.json", () => ({
 	default: { admins: ["ada"], contributors: ["grace"] },
@@ -72,7 +75,7 @@ it("keeps master behind reviewed pull requests and passing checks", async () => 
 });
 
 it("limits the preview token to the dev web Worker", async () => {
-	const token = (await planned())("PreviewToken-693").props;
+	const token = (await planned())(previewToken).props;
 	expect(token.policies).toEqual([
 		{
 			effect: "allow",
@@ -96,7 +99,7 @@ it("hands pull requests only the preview token, through the preview environment"
 	};
 	expect(secret.name).toBe("CLOUDFLARE_API_TOKEN");
 	expect(secret.environment.LogicalId).toBe("PreviewEnvironment");
-	expect(secret.value.expr.src.FQN).toBe("PreviewToken-693");
+	expect(secret.value.expr.src.FQN).toBe(previewToken);
 });
 
 it.each([

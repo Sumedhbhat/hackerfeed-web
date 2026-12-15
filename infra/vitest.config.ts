@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-	test: { setupFiles: ["tests/fakes.ts"] },
+	test: { setupFiles: ["tests/fakes.ts"], isolate: false },
 });

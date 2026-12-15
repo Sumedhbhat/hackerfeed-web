@@ -4,14 +4,13 @@ import * as Effect from "effect/Effect";
 const WORKERS_DEV_SUBDOMAIN = "kgqk4vdcfq";
 const LOCAL_WEB_ORIGIN = "http://localhost:3000";
 
-export const workersDev = (name: string) =>
+const workersDev = (name: string) =>
 	`https://${name}.${WORKERS_DEV_SUBDOMAIN}.workers.dev`;
 
 const define = (props: {
 	name: "dev" | "prod";
 	suffix: string;
-	githubEnvironment: string;
-	sentryEnvironment: string;
+	environment: string;
 	localSignIn: boolean;
 }) => {
 	const workers = {
@@ -22,8 +21,7 @@ const define = (props: {
 	const origins = props.localSignIn ? [webUrl, LOCAL_WEB_ORIGIN] : [webUrl];
 	return {
 		name: props.name,
-		githubEnvironment: props.githubEnvironment,
-		sentryEnvironment: props.sentryEnvironment,
+		environment: props.environment,
 		database: `hackerfeed${props.suffix}`,
 		workers,
 		apiUrl: workersDev(workers.api),
@@ -39,15 +37,13 @@ export const stages = {
 	dev: define({
 		name: "dev",
 		suffix: "-dev",
-		githubEnvironment: "dev",
-		sentryEnvironment: "dev",
+		environment: "dev",
 		localSignIn: true,
 	}),
 	prod: define({
 		name: "prod",
 		suffix: "",
-		githubEnvironment: "production",
-		sentryEnvironment: "production",
+		environment: "production",
 		localSignIn: false,
 	}),
 };

@@ -71,34 +71,11 @@ jobs:
             exit 1
           fi
 
-      - name: Mint GitHub token for Alchemy
-        if: inputs.repository
-        id: github-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.ALCHEMY_GITHUB_APP_CLIENT_ID }}
-          private-key: ${{ secrets.ALCHEMY_GITHUB_APP_PRIVATE_KEY }}
-          permission-administration: write
-          permission-environments: write
-
-      # Deploys the state store on the first run and upgrades it when Alchemy
-      # changes; otherwise only signs in. CI never does either implicitly.
-      - name: Prepare state store
-        working-directory: infra
-        run: bunx alchemy state bootstrap --config app.run.ts --no-input
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-
+      # Prints the plan, then applies it. On the first run, and when Alchemy
+      # changes, it also deploys or upgrades the state store.
       - name: Deploy ${{ inputs.stage }}
         working-directory: infra
-        run: |
-          {
-            echo "### ${STAGE} plan"
-            echo '```'
-            bunx alchemy plan app.run.ts --stage "$STAGE" --no-input
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          bunx alchemy deploy app.run.ts --stage "$STAGE" --yes --no-input ${FORCE:+--force}
+        run: bunx alchemy deploy app.run.ts --stage "$STAGE" --yes --no-input ${FORCE:+--force} | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           STAGE: ${{ inputs.stage }}
           FORCE: ${{ inputs.force && '1' || '' }}
@@ -109,24 +86,23 @@ jobs:
           SENTRY_RELEASE: ${{ github.sha }}
 
       # An older run approved late must not undo a newer access change.
-      - name: Apply repository settings
+      - name: Check this is master's head
         if: inputs.repository
-        working-directory: infra
+        id: head
         run: |
           head=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/master | cut -f1)
-          if [ "$head" != "$GITHUB_SHA" ]; then
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
             echo "::notice::master has moved on to ${head}; its own run applies repository settings"
-            exit 0
           fi
-          {
-            echo '### Repository plan'
-            echo '```'
-            bunx alchemy plan repo.run.ts --stage main --no-input
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          bunx alchemy deploy repo.run.ts --stage main --yes --no-input ${FORCE:+--force}
-        env:
-          FORCE: ${{ inputs.force && '1' || '' }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          GITHUB_TOKEN: ${{ steps.github-token.outputs.token }}
-          ALCHEMY_GITHUB_APP_ID: ${{ vars.ALCHEMY_GITHUB_APP_ID }}
+
+      - name: Apply repository settings
+        if: inputs.repository && steps.head.outputs.current == 'true'
+        uses: ./.github/actions/apply-repository
+        with:
+          app-client-id: ${{ vars.ALCHEMY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.ALCHEMY_GITHUB_APP_PRIVATE_KEY }}
+          app-id: ${{ vars.ALCHEMY_GITHUB_APP_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          force: ${{ inputs.force && '1' || '' }}

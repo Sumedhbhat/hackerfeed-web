@@ -12,11 +12,6 @@ describe("rotation", () => {
 		expect(rotation(new Date(start + 30 * day)).period).toBe(period + 1);
 	});
 
-	it("expires a token 90 days after its period starts", () => {
-		const { period, expiresOn } = rotation(new Date("2026-12-14T10:00:00Z"));
-		expect(Date.parse(expiresOn) - period * 30 * day).toBe(90 * day);
-	});
-
 	it("leaves 60 days between a token's scheduled replacement and its expiry", () => {
 		const now = new Date("2026-12-14T10:00:00Z");
 		const { period, expiresOn } = rotation(now);

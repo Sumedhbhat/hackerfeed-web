@@ -22,7 +22,7 @@ const runtime = {
 const sentry = (stage: StageConfig) =>
 	Effect.gen(function* () {
 		return {
-			SENTRY_ENVIRONMENT: stage.sentryEnvironment,
+			SENTRY_ENVIRONMENT: stage.environment,
 			SENTRY_TRACES_SAMPLE_RATE: "0.1",
 			SENTRY_RELEASE: yield* Config.String("SENTRY_RELEASE"),
 			SENTRY_DSN: yield* Config.Redacted("SENTRY_DSN"),
@@ -51,8 +51,9 @@ export const apiWorker = (
 		}).pipe(adopt(true));
 	});
 
-// Built by `nx run web:build` for the stage's Vite mode. Binding the API's
-// URL makes the API deploy first.
+// Built by `nx run web:build` for the stage's Vite mode, which inlines the
+// URLs and Sentry environment from apps/web/.env.<mode>. Binding the API's
+// URL as well makes the API deploy first.
 export const webWorker = (stage: StageConfig, api: Cloudflare.Worker) =>
 	Effect.gen(function* () {
 		return yield* Cloudflare.Worker("Web", {
@@ -64,11 +65,9 @@ export const webWorker = (stage: StageConfig, api: Cloudflare.Worker) =>
 				...(yield* sentry(stage)),
 				VITE_API_URL: api.url.pipe(Output.map((url) => url ?? stage.apiUrl)),
 				VITE_APP_TITLE: "Hacker Feed",
-				VITE_SENTRY_ENVIRONMENT: stage.sentryEnvironment,
 				VITE_SENTRY_TRACES_SAMPLE_RATE: "0.1",
 				VITE_SENTRY_DSN: yield* Config.Redacted("SENTRY_DSN"),
 				VITE_WORKOS_API_HOSTNAME: "api.workos.com",
-				VITE_WORKOS_REDIRECT_URI: `${stage.webUrl}/auth/callback`,
 				VITE_WORKOS_CLIENT_ID: yield* Config.Redacted("WORKOS_CLIENT_ID"),
 			},
 		}).pipe(adopt(true));

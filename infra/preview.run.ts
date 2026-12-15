@@ -5,7 +5,7 @@ import { localState } from "alchemy/State/LocalState";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import { WEB_ASSETS } from "./src/cloudflare/workers.ts";
-import { stages, workersDev } from "./src/stages.ts";
+import { stages } from "./src/stages.ts";
 
 // Runs on pull requests with the preview token only. State stays on the
 // runner: an uploaded version is immutable, so there is nothing to update or
@@ -31,12 +31,7 @@ export default Alchemy.Stack(
 		});
 		return {
 			aliasUrl: version.url,
-			versionUrl: version.versionId.pipe(
-				Output.map(
-					(id) =>
-						id && workersDev(`${id.slice(0, 8)}-${stages.dev.workers.web}`),
-				),
-			),
+			versionUrl: version.urls.pipe(Output.map((urls) => urls?.at(-1))),
 		};
 	}),
 );
