@@ -100,3 +100,13 @@ export function isDiscussionPost(story: {
 	const { kind } = splitPostKind(story.title ?? "");
 	return !story.url || kind === "Ask HN" || kind === "Show HN";
 }
+
+/** "3h", "2d": the age in one short word, for tight spaces. */
+export function formatShortAge(unixTime: number | null): string {
+	if (!unixTime) return "now";
+	const minutes = Math.max(0, Math.floor((Date.now() / 1000 - unixTime) / 60));
+	if (minutes < 60) return `${minutes}m`;
+	const hours = Math.floor(minutes / 60);
+	if (hours < 24) return `${hours}h`;
+	return `${Math.floor(hours / 24)}d`;
+}

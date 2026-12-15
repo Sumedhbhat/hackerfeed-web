@@ -80,10 +80,12 @@
 		"./molecules/SortToolbar": "./src/molecules/SortToolbar.tsx",
 		"./molecules/StatTile": "./src/molecules/StatTile.tsx",
 		"./molecules/StatusPanel": "./src/molecules/StatusPanel.tsx",
+		"./molecules/StoryDeckCard": "./src/molecules/StoryDeckCard.tsx",
 		"./molecules/StoryCardSkeleton": "./src/molecules/StoryCardSkeleton.tsx",
 		"./molecules/StoryListSkeleton": "./src/molecules/StoryListSkeleton.tsx",
 		"./molecules/StoryMeta": "./src/molecules/StoryMeta.tsx",
 		"./molecules/StoryPageSkeleton": "./src/molecules/StoryPageSkeleton.tsx",
+		"./molecules/SwipeDeck": "./src/molecules/SwipeDeck.tsx",
 		"./molecules/TraceIdNote": "./src/molecules/TraceIdNote.tsx",
 		"./styles.css": "./src/styles.css",
 		"./testing/roles": "./src/testing/roles.ts"

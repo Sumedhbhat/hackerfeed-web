@@ -1,21 +1,29 @@
+import { Icon } from "@hackerfeed/ui/atoms/Icon";
 import { PageContainer } from "@hackerfeed/ui/atoms/PageContainer";
+import { Row } from "@hackerfeed/ui/atoms/Row";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { Tab, TabList, TabPanel, Tabs } from "@hackerfeed/ui/atoms/Tabs";
+import { ToggleGroup, ToggleGroupItem } from "@hackerfeed/ui/atoms/Toggle";
 import { PageHeader } from "@hackerfeed/ui/molecules/PageHeader";
 import { StoryListSkeleton } from "@hackerfeed/ui/molecules/StoryListSkeleton";
 import * as Sentry from "@sentry/react";
+import { GalleryVerticalEnd, List } from "lucide-react";
 import { Activity, Suspense, useEffect, useState } from "react";
 import { FeedError } from "#/components/organisms/feed/FeedError";
 import { FeedPane } from "#/components/organisms/feed/FeedPane";
 import { feedTabs } from "#/components/organisms/feed/feedTabs";
+import { StoryDeck } from "#/components/organisms/feed/StoryDeck";
 import { useHistoryEntryState } from "#/hooks/useHistoryEntryState";
 import { HackerNewsFeedKey, PAGE_SIZE } from "#/lib/hacker-news/queries";
+
+type FeedView = "list" | "cards";
 
 export function FeedPage() {
 	const [activeFeed, setActiveFeed] = useHistoryEntryState<HackerNewsFeedKey>(
 		"feed",
 		HackerNewsFeedKey.Top,
 	);
+	const [view, setView] = useHistoryEntryState<FeedView>("feed:view", "list");
 	const [openedFeeds, setOpenedFeeds] = useState(() => new Set([activeFeed]));
 
 	function openFeed(feed: HackerNewsFeedKey) {
@@ -36,13 +44,30 @@ export function FeedPage() {
 			<Tabs value={activeFeed} onValueChange={openFeed}>
 				<Stack gap="lg">
 					<PageHeader title="Stories" hideTitle>
-						<TabList aria-label="Feeds">
-							{feedTabs.map((feed) => (
-								<Tab key={feed.key} value={feed.key}>
-									{feed.label}
-								</Tab>
-							))}
-						</TabList>
+						<Row justify="between" wrap gap="md">
+							<TabList aria-label="Feeds">
+								{feedTabs.map((feed) => (
+									<Tab key={feed.key} value={feed.key}>
+										{feed.label}
+									</Tab>
+								))}
+							</TabList>
+							<ToggleGroup
+								layout="segmented"
+								value={view}
+								onValueChange={setView}
+								aria-label="View"
+							>
+								<ToggleGroupItem variant="segment" value="list">
+									<Icon icon={List} />
+									List
+								</ToggleGroupItem>
+								<ToggleGroupItem variant="segment" value="cards">
+									<Icon icon={GalleryVerticalEnd} />
+									Cards
+								</ToggleGroupItem>
+							</ToggleGroup>
+						</Row>
 					</PageHeader>
 
 					{feedTabs.map((feed) => (
@@ -57,10 +82,14 @@ export function FeedPage() {
 										<Suspense
 											fallback={<StoryListSkeleton count={PAGE_SIZE} />}
 										>
-											<FeedPane
-												feed={feed.key}
-												prefetchNextBatch={activeFeed === feed.key}
-											/>
+											{view === "cards" ? (
+												<StoryDeck feed={feed.key} />
+											) : (
+												<FeedPane
+													feed={feed.key}
+													prefetchNextBatch={activeFeed === feed.key}
+												/>
+											)}
 										</Suspense>
 									</Sentry.ErrorBoundary>
 								</Activity>
