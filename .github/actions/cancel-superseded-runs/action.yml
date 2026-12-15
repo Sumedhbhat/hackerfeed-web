@@ -1,5 +1,5 @@
 name: Cancel superseded runs
-description: Cancel older unfinished runs of a workflow whose given job has not started.
+description: Cancel older unfinished runs of a workflow that are not running a job and whose given job has not started.
 inputs:
   workflow:
     description: Workflow file name, such as deploy.yaml
@@ -26,7 +26,13 @@ runs:
             --jq ".[] | select(.databaseId < $RUN_ID) | .databaseId"
         done)
         for id in $older; do
-          status=$(gh run view "$id" --json jobs --jq ".jobs[] | select(.name == \"$JOB\") | .status")
+          jobs=$(gh run view "$id" --json jobs)
+          running=$(jq '[.jobs[] | select(.status == "in_progress")] | length' <<<"$jobs")
+          status=$(jq -r --arg job "$JOB" '.jobs[] | select(.name == $job) | .status' <<<"$jobs")
+          if [ "$running" -gt 0 ]; then
+            echo "Run $id is running a job; leaving it"
+            continue
+          fi
           case "$status" in
             in_progress | completed) echo "Run $id has started $JOB; leaving it" ;;
             *) gh run cancel "$id" || echo "::warning::Run $id was not cancelled; it may have finished" ;;

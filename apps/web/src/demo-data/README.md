@@ -64,14 +64,14 @@ fixtures. There is no WorkOS sign-in, server database or AI connection. AI
 stays disabled. Local favorites from an earlier app session
 are not imported.
 
-Only `dist/client` is uploaded, as an undeployed version of `hackerfeed-web`
-using `wrangler.preview.jsonc`. Its SPA
+Only `dist/client` is uploaded, as an undeployed version of `hackerfeed-web-dev`
+(`infra/preview.run.ts`). Its SPA
 fallback supports direct links to stories, papers, favorites, and profiles.
 Production keeps SSR, WorkOS, and D1; production builds exclude demo fixtures.
 
 These previews check UI behavior with fixed data. They do not rehearse
 migrations, validate D1 queries, or test authentication and AI providers.
-Run the backend tests and review the production Terraform plan separately.
+Run the backend tests and review the production infrastructure plan in the deploy run separately.
 `packages/api/database/src/providers.test.ts` checks that the in-memory
 database answers the API's kinds of queries and batches the way local D1 does.
 

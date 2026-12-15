@@ -27,7 +27,7 @@ Every Nx project has a `scope:` tag (`api`, `web`, `shared`, `infra`, `tooling`)
 | 6 | `util` | util, contract |
 | 7 | `contract` | nothing |
 
-`ui` depends only on `ui`, and `e2e` only on apps. `scope:api` and `scope:web` may use `scope:shared`; web reaches the API only through `type:pipeline`, which only the demo build does. `scope:infra` (the Terraform roots and module, the state Worker, `tools/infra-ci`) and `scope:tooling` (`tools/workspace`) depend only on their own scope. `@nx/conformance`'s `enforce-project-boundaries` rule checks this: it reads the project graph, needs no ESLint and no Nx Cloud, and is free from Nx 24.1.0 (released 2026-11-27). The 14-day rule allows that upgrade from 2026-12-11, so until then the tags are declared and the graph satisfies them, but CI doesn't check them yet. The upgrade adds this to `nx.json`:
+`ui` depends only on `ui`, and `e2e` only on apps. `scope:api` and `scope:web` may use `scope:shared`; web reaches the API only through `type:pipeline`, which only the demo build does. `scope:infra` (the Alchemy stack in `infra`) and `scope:tooling` (`tools/workspace`) depend only on their own scope. `@nx/conformance`'s `enforce-project-boundaries` rule checks this: it reads the project graph, needs no ESLint and no Nx Cloud, and is free from Nx 24.1.0 (released 2026-11-27). The 14-day rule allows that upgrade from 2026-12-11, so until then the tags are declared and the graph satisfies them, but CI doesn't check them yet. The upgrade adds this to `nx.json`:
 
 ```json
 "conformance": {

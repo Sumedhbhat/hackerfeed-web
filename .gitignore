@@ -19,13 +19,13 @@ plan.md
 *-backup.tar.gz
 docs/internal/
 
-# Terraform
+# Alchemy local state, logs and version checks
+.alchemy
+
+# Terraform state from before Alchemy holds plaintext tokens
 .terraform
 *.tfstate
 *.tfstate.*
-
-# Python infrastructure tooling
-__pycache__/
 
 # Nx
 .nx/cache

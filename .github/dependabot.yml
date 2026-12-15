@@ -10,20 +10,15 @@ updates:
       default-days: 14       # all semver levels; Dependabot's own default is only 3
     labels: [dependencies]
     groups:
+      # Alchemy's packages are pinned to one exact beta and must move together.
+      alchemy:
+        patterns: [alchemy, "@alchemy.run/*", effect, "@effect/*"]
       minor-and-patch:
         applies-to: version-updates
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 14
-    labels: [dependencies]
-
-  - package-ecosystem: terraform
-    directories: [/infra/cloudflare-prod, /infra/deploy-access]
     schedule:
       interval: weekly
     cooldown:

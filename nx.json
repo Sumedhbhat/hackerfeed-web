@@ -49,20 +49,6 @@
 				"^default"
 			],
 			"cache": false
-		},
-		"fmt": {
-			"inputs": [
-				"default",
-				"^default"
-			],
-			"cache": false
-		},
-		"validate": {
-			"inputs": [
-				"default",
-				"^default"
-			],
-			"cache": false
 		}
 	}
 }

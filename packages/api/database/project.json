@@ -3,9 +3,24 @@
 	"name": "api-database",
 	"projectType": "library",
 	"sourceRoot": "packages/api/database/src",
-	"tags": ["scope:api", "type:database"],
+	"tags": [
+		"scope:api",
+		"type:database"
+	],
 	"targets": {
 		"typecheck": {},
-		"test": {}
+		"test": {},
+		"build": {
+			"command": "rm -rf dist/migrations && mkdir -p dist/migrations && cp migrations/*.sql dist/migrations/",
+			"options": {
+				"cwd": "{projectRoot}"
+			},
+			"inputs": [
+				"{projectRoot}/migrations/*.sql"
+			],
+			"outputs": [
+				"{projectRoot}/dist/migrations"
+			]
+		}
 	}
 }

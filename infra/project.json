@@ -1,0 +1,11 @@
+{
+	"$schema": "../node_modules/nx/schemas/project-schema.json",
+	"name": "infra",
+	"tags": ["scope:infra", "type:app"],
+	"projectType": "application",
+	"sourceRoot": "infra",
+	"targets": {
+		"typecheck": {},
+		"test": {}
+	}
+}

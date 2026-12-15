@@ -1,5 +1,6 @@
-// Preview versions are uploaded to the production Worker but never deployed.
-// Never run `wrangler deploy` with this config: it would replace production.
+// Serves the static demo locally (end-to-end tests, private previews). Pull
+// request previews are uploaded by infra/preview.run.ts. Never run
+// `wrangler deploy` with this config: it would replace production.
 {
 	"$schema": "../../node_modules/wrangler/config-schema.json",
 	"name": "hackerfeed-web",
