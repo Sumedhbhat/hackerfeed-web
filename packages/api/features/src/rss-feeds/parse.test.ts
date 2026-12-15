@@ -1,0 +1,134 @@
+import { describe, expect, test } from "vitest";
+import { isAllowedFeedUrl } from "./client";
+import { parseFeed } from "./parse";
+
+const FEED_URL = "https://blog.example.com/feed.xml";
+
+describe("reading a feed", () => {
+	test("reads RSS 2.0 with plain-text titles and summaries", () => {
+		const feed = parseFeed(
+			`<?xml version="1.0"?>
+			<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>
+				<title>Example &amp; Co</title>
+				<link>https://blog.example.com/</link>
+				<description>A blog.</description>
+				<item>
+					<title><![CDATA[Shipping <em>faster</em>]]></title>
+					<link>/posts/faster</link>
+					<guid isPermaLink="false">post-1</guid>
+					<pubDate>Tue, 15 Dec 2026 09:30:00 GMT</pubDate>
+					<description>&lt;p&gt;We cut build times &amp;amp; more.&lt;/p&gt;</description>
+					<dc:creator>Ada</dc:creator>
+				</item>
+			</channel></rss>`,
+			FEED_URL,
+		);
+
+		expect(feed).toEqual({
+			title: "Example & Co",
+			siteUrl: "https://blog.example.com/",
+			description: "A blog.",
+			items: [
+				{
+					guid: "post-1",
+					title: "Shipping faster",
+					url: "https://blog.example.com/posts/faster",
+					summary: "We cut build times & more.",
+					author: "Ada",
+					publishedAt: new Date("2026-12-15T09:30:00Z"),
+				},
+			],
+		});
+	});
+
+	test("reads Atom, preferring the alternate link", () => {
+		const feed = parseFeed(
+			`<feed xmlns="http://www.w3.org/2005/Atom">
+				<title type="text">Research notes</title>
+				<link rel="self" href="https://notes.example.org/atom.xml"/>
+				<link href="https://notes.example.org/"/>
+				<entry>
+					<id>tag:notes.example.org,2026:1</id>
+					<title>Attention, again</title>
+					<link rel="alternate" href="https://notes.example.org/attention"/>
+					<updated>2026-12-14T08:00:00Z</updated>
+					<summary>Why it works.</summary>
+					<author><name>Grace</name></author>
+				</entry>
+			</feed>`,
+			"https://notes.example.org/atom.xml",
+		);
+
+		expect(feed?.title).toBe("Research notes");
+		expect(feed?.siteUrl).toBe("https://notes.example.org/");
+		expect(feed?.items).toEqual([
+			{
+				guid: "tag:notes.example.org,2026:1",
+				title: "Attention, again",
+				url: "https://notes.example.org/attention",
+				summary: "Why it works.",
+				author: "Grace",
+				publishedAt: new Date("2026-12-14T08:00:00Z"),
+			},
+		]);
+	});
+
+	test("reads RSS 1.0 (RDF)", () => {
+		const feed = parseFeed(
+			`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/">
+				<channel><title>Old school</title><link>https://old.example.com/</link></channel>
+				<item><title>One</title><link>https://old.example.com/1</link></item>
+				<item><title>Two</title><link>https://old.example.com/2</link></item>
+			</rdf:RDF>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items.map((item) => item.title)).toEqual(["One", "Two"]);
+	});
+
+	test("drops links that aren't http(s)", () => {
+		const feed = parseFeed(
+			`<rss><channel><title>T</title><link>javascript:alert(1)</link>
+				<item><title>Bad</title><link>javascript:alert(1)</link></item>
+			</channel></rss>`,
+			FEED_URL,
+		);
+
+		expect(feed?.siteUrl).toBeNull();
+		expect(feed?.items[0]?.url).toBeNull();
+	});
+
+	test.each([
+		["an HTML page", "<!doctype html><html><body>Hi</body></html>"],
+		["JSON", '{"items": []}'],
+		[
+			"entity declarations",
+			'<!DOCTYPE rss [<!ENTITY a "aaaa">]><rss><channel><title>&a;</title></channel></rss>',
+		],
+	])("is null for %s", (_, body) => {
+		expect(parseFeed(body, FEED_URL)).toBeNull();
+	});
+});
+
+describe("feed addresses", () => {
+	test.each([
+		"https://blog.example.com/feed.xml",
+		"http://news.example.org/rss",
+	])("allows %s", (url) => {
+		expect(isAllowedFeedUrl(new URL(url))).toBe(true);
+	});
+
+	test.each([
+		"ftp://example.com/feed",
+		"http://localhost/feed",
+		"http://printer.local/feed",
+		"http://127.0.0.1/feed",
+		"http://[::1]/feed",
+		"http://169.254.169.254/latest",
+		"https://example.com:8443/feed",
+		"https://user:secret@example.com/feed",
+		"http://intranet/feed",
+	])("blocks %s", (url) => {
+		expect(isAllowedFeedUrl(new URL(url))).toBe(false);
+	});
+});

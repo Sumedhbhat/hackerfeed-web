@@ -9,6 +9,7 @@ import { favoritesController } from "./favorites/controller";
 import { featureFlagsController } from "./feature-flags/controller";
 import { paperFavoritesController } from "./paper-favorites/controller";
 import { papersController } from "./papers/controller";
+import { rssFeedsController } from "./rss-feeds/controller";
 import { viewsController } from "./view-activity/controller";
 
 export const router = authed.router({
@@ -19,6 +20,7 @@ export const router = authed.router({
 	favorites: favoritesController,
 	papers: papersController,
 	paperFavorites: paperFavoritesController,
+	rssFeeds: rssFeedsController,
 	views: viewsController,
 	featureFlags: featureFlagsController,
 });
