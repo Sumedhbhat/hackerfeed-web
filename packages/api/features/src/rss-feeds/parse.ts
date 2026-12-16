@@ -65,8 +65,22 @@ function decodeEntities(value: string): string {
 }
 
 /** Drops tags, and script and style contents, in one pass. */
+/** Where `</name` followed by whitespace or `>` starts, matching the name in any case. */
+function closingTag(html: string, name: string, from: number): number {
+	let end = html.indexOf("</", from);
+	while (end !== -1) {
+		const after = end + 2 + name.length;
+		if (
+			html.slice(end + 2, after).toLowerCase() === name &&
+			/[\s>]/.test(html[after] ?? "")
+		)
+			return end;
+		end = html.indexOf("</", end + 2);
+	}
+	return -1;
+}
+
 function stripTags(html: string): string {
-	const lower = html.toLowerCase();
 	const parts: string[] = [];
 	let index = 0;
 	while (index < html.length) {
@@ -82,10 +96,7 @@ function stripTags(html: string): string {
 			.exec(html.slice(open, open + 8))?.[1]
 			?.toLowerCase();
 		if (name) {
-			const closing = `</${name}`;
-			let end = lower.indexOf(closing, close);
-			while (end !== -1 && !/[\s>]/.test(lower[end + closing.length] ?? ""))
-				end = lower.indexOf(closing, end + 1);
+			const end = closingTag(html, name, close);
 			if (end === -1) break;
 			index = html.indexOf(">", end) + 1 || html.length;
 		} else {
@@ -147,9 +158,12 @@ function parseDate(value: unknown): Date | null {
 /** Applies a node's `xml:base` (RFC 4287 §2) to the base it inherits. */
 function scopedBase(node: Node, inherited: string): string {
 	const base = node["@_xml:base"];
-	return typeof base === "string"
-		? (httpUrl(base, inherited) ?? inherited)
-		: inherited;
+	if (typeof base !== "string") return inherited;
+	try {
+		return new URL(base.trim(), inherited).href;
+	} catch {
+		return inherited;
+	}
 }
 
 function atomLink(value: unknown, base: string): string | null {

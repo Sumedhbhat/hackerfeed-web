@@ -160,6 +160,26 @@ describe("reading a feed", () => {
 		expect(feed?.items[0]?.summary).toBe("safe shown");
 	});
 
+	test("keeps text whose lowercase form is longer", () => {
+		const feed = parseFeed(
+			`<rss><channel><title>T</title><item><title>S</title><description>${"İ".repeat(10)}&lt;script&gt;x&lt;/script&gt;safe</description></item></channel></rss>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items[0]?.summary).toBe(`${"İ".repeat(10)} safe`);
+	});
+
+	test("rejects a link whose scoped base isn't http(s)", () => {
+		const feed = parseFeed(
+			`<feed xmlns="http://www.w3.org/2005/Atom"><title>F</title>
+				<entry xml:base="ftp://files.example.com/dir/"><id>1</id><title>Ftp</title><link href="post"/></entry>
+			</feed>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items[0]?.url).toBeNull();
+	});
+
 	test("keeps the newest 50 items, whatever order the feed lists them in", () => {
 		const items = Array.from(
 			{ length: 51 },
