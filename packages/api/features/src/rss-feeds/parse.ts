@@ -138,13 +138,23 @@ function parseDate(value: unknown): Date | null {
 	return Number.isNaN(time) ? null : new Date(time);
 }
 
-function atomLink(value: unknown): string | null {
+/** Applies a node's `xml:base` (RFC 4287 §2) to the base it inherits. */
+function scopedBase(node: Node, inherited: string): string {
+	const base = node["@_base"];
+	return typeof base === "string"
+		? (httpUrl(base, inherited) ?? inherited)
+		: inherited;
+}
+
+function atomLink(value: unknown, base: string): string | null {
 	const links = asArray(value).filter(isNode);
 	const alternate =
 		links.find((link) => (link["@_rel"] ?? "alternate") === "alternate") ??
 		links[0];
 	const href = alternate?.["@_href"];
-	return typeof href === "string" ? href : textOf(value);
+	if (typeof href === "string")
+		return httpUrl(href, scopedBase(alternate, base));
+	return httpUrl(textOf(value), base);
 }
 
 function rssLink(value: unknown): string | null {
@@ -238,7 +248,7 @@ function atomItems(entries: unknown, base: string): ParsedItem[] {
 		.filter(isNode)
 		.map((entry) =>
 			toItem(entry, base, {
-				link: atomLink(entry.link),
+				link: atomLink(entry.link, scopedBase(entry, base)),
 				summary: entry.summary ?? entry.content,
 				author: entry.author,
 			}),
@@ -296,8 +306,13 @@ export function parseFeed(xml: string, feedUrl: string): ParsedFeed | null {
 
 	const atom = document.feed;
 	if (isNode(atom)) {
-		const siteLink = atomLink(atom.link);
-		return finish(feedUrl, atom, siteLink, atomItems(atom.entry, feedUrl));
+		const base = scopedBase(atom, feedUrl);
+		return finish(
+			feedUrl,
+			atom,
+			atomLink(atom.link, base),
+			atomItems(atom.entry, base),
+		);
 	}
 
 	const rdf = document.RDF;

@@ -116,6 +116,24 @@ describe("reading a feed", () => {
 		expect(feed?.items[0]?.url).toBe("https://site.example.com/updates/post");
 	});
 
+	test("applies xml:base on the feed, the entry and the link", () => {
+		const feed = parseFeed(
+			`<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://cdn.example.com/a/">
+				<title>Based</title>
+				<entry><id>1</id><title>Feed base</title><link href="one"/></entry>
+				<entry xml:base="b/"><id>2</id><title>Entry base</title><link href="two"/></entry>
+				<entry><id>3</id><title>Link base</title><link xml:base="/c/" href="three"/></entry>
+			</feed>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items.map((item) => item.url)).toEqual([
+			"https://cdn.example.com/a/one",
+			"https://cdn.example.com/a/b/two",
+			"https://cdn.example.com/c/three",
+		]);
+	});
+
 	test("keeps the newest 50 items, whatever order the feed lists them in", () => {
 		const items = Array.from(
 			{ length: 51 },
