@@ -134,6 +134,32 @@ describe("reading a feed", () => {
 		]);
 	});
 
+	test("reads the RSS title and summary, not other namespaces' fields", () => {
+		const feed = parseFeed(
+			`<rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+				<itunes:title>Show</itunes:title><title>Podcast</title>
+				<item><dc:title>Wrong</dc:title><itunes:title>Also wrong</itunes:title><title>Episode 1</title>
+					<itunes:summary>Not this</itunes:summary><description>This</description></item>
+			</channel></rss>`,
+			FEED_URL,
+		);
+
+		expect(feed?.title).toBe("Podcast");
+		expect(feed?.items[0]).toMatchObject({
+			title: "Episode 1",
+			summary: "This",
+		});
+	});
+
+	test("drops script and style only up to their own closing tag", () => {
+		const feed = parseFeed(
+			`<rss><channel><title>T</title><item><title>S</title><description>${"<script>hidden</scriptx>still hidden</script>safe <scripts>shown</scripts>".replace(/</g, "&lt;").replace(/>/g, "&gt;")}</description></item></channel></rss>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items[0]?.summary).toBe("safe shown");
+	});
+
 	test("keeps the newest 50 items, whatever order the feed lists them in", () => {
 		const items = Array.from(
 			{ length: 51 },

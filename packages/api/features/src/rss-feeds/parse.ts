@@ -31,7 +31,8 @@ const parser = new XMLParser({
 	trimValues: true,
 	processEntities: true,
 	htmlEntities: true,
-	removeNSPrefix: true,
+	transformTagName: (name) =>
+		name.startsWith("atom:") ? name.slice("atom:".length) : name,
 });
 
 const NAMED_ENTITIES: Record<string, string> = {
@@ -77,9 +78,14 @@ function stripTags(html: string): string {
 		parts.push(html.slice(index, open), " ");
 		const close = html.indexOf(">", open);
 		if (close === -1) break;
-		const name = /^<(script|style)\b/i.exec(html.slice(open, open + 7))?.[1];
+		const name = /^<(script|style)[\s>/]/i
+			.exec(html.slice(open, open + 8))?.[1]
+			?.toLowerCase();
 		if (name) {
-			const end = lower.indexOf(`</${name.toLowerCase()}`, close);
+			const closing = `</${name}`;
+			let end = lower.indexOf(closing, close);
+			while (end !== -1 && !/[\s>]/.test(lower[end + closing.length] ?? ""))
+				end = lower.indexOf(closing, end + 1);
 			if (end === -1) break;
 			index = html.indexOf(">", end) + 1 || html.length;
 		} else {
@@ -140,7 +146,7 @@ function parseDate(value: unknown): Date | null {
 
 /** Applies a node's `xml:base` (RFC 4287 §2) to the base it inherits. */
 function scopedBase(node: Node, inherited: string): string {
-	const base = node["@_base"];
+	const base = node["@_xml:base"];
 	return typeof base === "string"
 		? (httpUrl(base, inherited) ?? inherited)
 		: inherited;
@@ -213,7 +219,7 @@ function toItem(
 		(summary ? plainText(summary, 80) : null);
 	if (!title) return null;
 	const publishedAt = parseDate(
-		entry.pubDate ?? entry.published ?? entry.date ?? entry.updated,
+		entry.pubDate ?? entry.published ?? entry["dc:date"] ?? entry.updated,
 	);
 	const guid =
 		textOf(entry.guid) ??
@@ -236,8 +242,8 @@ function rssItems(entries: unknown, base: string): ParsedItem[] {
 		.map((entry) =>
 			toItem(entry, base, {
 				link: rssLink(entry.link) ?? permalinkGuid(entry.guid),
-				summary: entry.description ?? entry.encoded,
-				author: entry.creator ?? entry.author,
+				summary: entry.description ?? entry["content:encoded"],
+				author: entry["dc:creator"] ?? entry.author,
 			}),
 		)
 		.filter((item) => item !== null);
@@ -279,8 +285,9 @@ function finish(
 /**
  * Reads a well-formed RSS 2.0, RSS 1.0 or Atom document; null when it is none
  * of them. Items come newest first, text plain (tags dropped) and links only
- * when they are http(s). Namespace prefixes are dropped, so `atom:feed` and
- * `dc:creator` read as `feed` and `creator`.
+ * when they are http(s). An `atom:` prefix is dropped so prefixed Atom reads
+ * like default-namespace Atom; other prefixes stay, so `dc:title` never
+ * stands in for `title`.
  */
 export function parseFeed(xml: string, feedUrl: string): ParsedFeed | null {
 	if (/<!ENTITY/i.test(xml)) return null;
@@ -315,7 +322,7 @@ export function parseFeed(xml: string, feedUrl: string): ParsedFeed | null {
 		);
 	}
 
-	const rdf = document.RDF;
+	const rdf = document["rdf:RDF"];
 	if (isNode(rdf) && isNode(rdf.channel)) {
 		return finish(
 			feedUrl,
