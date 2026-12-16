@@ -98,9 +98,70 @@ describe("reading a feed", () => {
 		expect(feed?.items[0]?.url).toBeNull();
 	});
 
+	test("reads prefixed Atom and resolves entry links against the feed", () => {
+		const feed = parseFeed(
+			`<atom:feed xmlns:atom="http://www.w3.org/2005/Atom">
+				<atom:title>Updates</atom:title>
+				<atom:link href="/blog/"/>
+				<atom:entry>
+					<atom:id>1</atom:id>
+					<atom:title>Release</atom:title>
+					<atom:link href="post"/>
+				</atom:entry>
+			</atom:feed>`,
+			"https://site.example.com/updates/atom.xml",
+		);
+
+		expect(feed?.title).toBe("Updates");
+		expect(feed?.items[0]?.url).toBe("https://site.example.com/updates/post");
+	});
+
+	test("keeps the newest 50 items, whatever order the feed lists them in", () => {
+		const items = Array.from(
+			{ length: 51 },
+			(_, day) =>
+				`<item><guid>${day}</guid><title>Day ${day}</title><pubDate>${new Date(Date.UTC(2026, 0, day + 1)).toUTCString()}</pubDate></item>`,
+		);
+		const feed = parseFeed(
+			`<rss><channel><title>T</title>${items.join("")}</channel></rss>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items).toHaveLength(50);
+		expect(feed?.items[0]?.title).toBe("Day 50");
+		expect(feed?.items.at(-1)?.title).toBe("Day 1");
+	});
+
+	test("links a GUID only when it is a permalink URL", () => {
+		const feed = parseFeed(
+			`<rss><channel><title>T</title>
+				<item><title>Opaque</title><guid isPermaLink="false">post-1</guid></item>
+				<item><title>Permalink</title><guid>https://blog.example.com/p/2</guid></item>
+			</channel></rss>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items.map((item) => [item.guid, item.url])).toEqual([
+			["post-1", null],
+			["https://blog.example.com/p/2", "https://blog.example.com/p/2"],
+		]);
+	});
+
+	test("strips unfinished markup quickly", () => {
+		const started = performance.now();
+		const feed = parseFeed(
+			`<rss><channel><title>T</title><item><title>Big</title><description>${"&lt;a".repeat(50_000)}</description></item></channel></rss>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items[0]?.summary).toBeNull();
+		expect(performance.now() - started).toBeLessThan(500);
+	});
+
 	test.each([
 		["an HTML page", "<!doctype html><html><body>Hi</body></html>"],
 		["JSON", '{"items": []}'],
+		["a cut-off document", "<rss><channel><title>Example</title>"],
 		[
 			"entity declarations",
 			'<!DOCTYPE rss [<!ENTITY a "aaaa">]><rss><channel><title>&a;</title></channel></rss>',

@@ -29,22 +29,52 @@ export function isAllowedFeedUrl(url: URL): boolean {
 	return !PRIVATE_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
 }
 
-async function readCapped(response: Response): Promise<string | null> {
+function release(response: Response) {
+	response.body?.cancel().catch(() => {});
+}
+
+function beforeDeadline<T>(promise: Promise<T>, signal: AbortSignal) {
+	return new Promise<T>((resolve, reject) => {
+		const abort = () => reject(signal.reason);
+		if (signal.aborted) abort();
+		signal.addEventListener("abort", abort, { once: true });
+		promise.then(resolve, reject).finally(() => {
+			signal.removeEventListener("abort", abort);
+		});
+	});
+}
+
+function decode(bytes: Uint8Array) {
+	if (bytes[0] === 0xff && bytes[1] === 0xfe)
+		return new TextDecoder("utf-16le").decode(bytes);
+	if (bytes[0] === 0xfe && bytes[1] === 0xff)
+		return new TextDecoder("utf-16be").decode(bytes);
+	return new TextDecoder().decode(bytes);
+}
+
+async function readCapped(
+	response: Response,
+	signal: AbortSignal,
+): Promise<string | null> {
 	const declared = Number(response.headers.get("content-length"));
-	if (declared > MAX_FEED_BYTES) return null;
+	if (declared > MAX_FEED_BYTES) {
+		release(response);
+		return null;
+	}
 	if (!response.body) return "";
 	const reader = response.body.getReader();
 	const chunks: Uint8Array[] = [];
 	let size = 0;
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		size += value.byteLength;
-		if (size > MAX_FEED_BYTES) {
-			await reader.cancel();
-			return null;
+	try {
+		for (;;) {
+			const { done, value } = await beforeDeadline(reader.read(), signal);
+			if (done) break;
+			size += value.byteLength;
+			if (size > MAX_FEED_BYTES) return null;
+			chunks.push(value);
 		}
-		chunks.push(value);
+	} finally {
+		reader.cancel().catch(() => {});
 	}
 	const bytes = new Uint8Array(size);
 	let offset = 0;
@@ -52,51 +82,73 @@ async function readCapped(response: Response): Promise<string | null> {
 		bytes.set(chunk, offset);
 		offset += chunk.byteLength;
 	}
-	return new TextDecoder().decode(bytes);
+	return decode(bytes);
 }
 
-/** Fetches and parses a feed, following up to three redirects that stay on allowed addresses. */
-export async function fetchFeed(
+async function fetchWithin(
 	feedUrl: string,
-	fetchImpl?: FeedFetch,
+	fetchImpl: FeedFetch | undefined,
+	signal: AbortSignal,
 ): Promise<FeedFetchResult> {
-	const http = createHttpClient({
-		fetch: fetchImpl,
-		timeout: FETCH_TIMEOUT_MS,
-	});
+	const http = createHttpClient({ fetch: fetchImpl, timeout: false });
 	let url = new URL(feedUrl);
 
 	for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
 		if (!isAllowedFeedUrl(url))
 			return { ok: false, problem: "blocked_address" };
 
-		let response: Response;
-		try {
-			response = await http.get(url, {
+		const response = await beforeDeadline(
+			http.get(url, {
+				signal,
 				redirect: "manual",
 				headers: {
 					Accept:
 						"application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1",
 					"User-Agent": "HackerFeed RSS reader",
 				},
-			});
-		} catch (error) {
-			logger.info("RSS feed unreachable", { host: url.hostname, error });
-			return { ok: false, problem: "unreachable" };
-		}
+			}),
+			signal,
+		);
 
 		const location = response.headers.get("location");
 		if (response.status >= 300 && response.status < 400 && location) {
+			release(response);
 			url = new URL(location, url);
 			continue;
 		}
-		if (!response.ok) return { ok: false, problem: "http_error" };
+		if (!response.ok) {
+			release(response);
+			return { ok: false, problem: "http_error" };
+		}
 
-		const xml = await readCapped(response);
+		const xml = await readCapped(response, signal);
 		if (xml === null) return { ok: false, problem: "too_large" };
 		const feed = parseFeed(xml, url.href);
 		return feed ? { ok: true, feed } : { ok: false, problem: "not_a_feed" };
 	}
 
 	return { ok: false, problem: "unreachable" };
+}
+
+/**
+ * Fetches and parses a feed within one deadline, following up to three
+ * redirects that stay on allowed addresses.
+ */
+export async function fetchFeed(
+	feedUrl: string,
+	fetchImpl?: FeedFetch,
+): Promise<FeedFetchResult> {
+	try {
+		return await fetchWithin(
+			feedUrl,
+			fetchImpl,
+			AbortSignal.timeout(FETCH_TIMEOUT_MS),
+		);
+	} catch (error) {
+		logger.info("RSS feed unreachable", {
+			host: new URL(feedUrl).hostname,
+			error,
+		});
+		return { ok: false, problem: "unreachable" };
+	}
 }

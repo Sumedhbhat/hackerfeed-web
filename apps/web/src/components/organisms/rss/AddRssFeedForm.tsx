@@ -89,7 +89,7 @@ function FeedPreview({
 						<Plus size={15} aria-hidden="true" />
 						{adding ? "Bringing it in…" : "Add feed"}
 					</Button>
-					<Button variant="secondary" onClick={onCancel}>
+					<Button variant="secondary" disabled={adding} onClick={onCancel}>
 						Cancel
 					</Button>
 				</Row>
@@ -113,8 +113,15 @@ export function AddRssFeedForm() {
 		setMessage(null);
 	}
 
+	function changeAddress(value: string) {
+		setAddress(value);
+		check.reset();
+		setMessage(null);
+	}
+
 	function submit(event: FormEvent) {
 		event.preventDefault();
+		if (add.isPending) return;
 		reset();
 		setAdded(null);
 		const url = feedAddress(address);
@@ -167,15 +174,14 @@ export function AddRssFeedForm() {
 									autoComplete="url"
 									placeholder="https://example.com/feed.xml"
 									value={address}
-									onChange={(event) => {
-										setAddress(event.target.value);
-										setMessage(null);
-									}}
+									disabled={add.isPending}
+									onChange={(event) => changeAddress(event.target.value)}
 								/>
 								<Button
 									type="submit"
 									variant="secondary"
 									busy={check.isPending}
+									disabled={add.isPending}
 								>
 									{check.isPending ? "Checking…" : "Check connection"}
 								</Button>
@@ -191,10 +197,8 @@ export function AddRssFeedForm() {
 									<Button
 										key={sample.url}
 										variant="secondary"
-										onClick={() => {
-											setAddress(sample.url);
-											setMessage(null);
-										}}
+										disabled={add.isPending}
+										onClick={() => changeAddress(sample.url)}
 									>
 										{sample.name}
 									</Button>

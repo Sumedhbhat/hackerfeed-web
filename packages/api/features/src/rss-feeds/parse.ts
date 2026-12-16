@@ -1,4 +1,4 @@
-import { XMLParser } from "fast-xml-parser";
+import { XMLParser, XMLValidator } from "fast-xml-parser";
 
 export const MAX_ITEMS_PER_FETCH = 50;
 const MAX_TITLE_LENGTH = 300;
@@ -31,6 +31,7 @@ const parser = new XMLParser({
 	trimValues: true,
 	processEntities: true,
 	htmlEntities: true,
+	removeNSPrefix: true,
 });
 
 const NAMED_ENTITIES: Record<string, string> = {
@@ -62,14 +63,34 @@ function decodeEntities(value: string): string {
 	});
 }
 
+/** Drops tags, and script and style contents, in one pass. */
+function stripTags(html: string): string {
+	const lower = html.toLowerCase();
+	const parts: string[] = [];
+	let index = 0;
+	while (index < html.length) {
+		const open = html.indexOf("<", index);
+		if (open === -1) {
+			parts.push(html.slice(index));
+			break;
+		}
+		parts.push(html.slice(index, open), " ");
+		const close = html.indexOf(">", open);
+		if (close === -1) break;
+		const name = /^<(script|style)\b/i.exec(html.slice(open, open + 7))?.[1];
+		if (name) {
+			const end = lower.indexOf(`</${name.toLowerCase()}`, close);
+			if (end === -1) break;
+			index = html.indexOf(">", end) + 1 || html.length;
+		} else {
+			index = close + 1;
+		}
+	}
+	return parts.join("");
+}
+
 function plainText(html: string, maxLength: number): string {
-	const text = decodeEntities(
-		html
-			.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
-			.replace(/<[^>]*>/g, " "),
-	)
-		.replace(/\s+/g, " ")
-		.trim();
+	const text = decodeEntities(stripTags(html)).replace(/\s+/g, " ").trim();
 	return text.length > maxLength
 		? `${text.slice(0, maxLength - 1).trimEnd()}…`
 		: text;
@@ -135,6 +156,34 @@ function rssLink(value: unknown): string | null {
 	return null;
 }
 
+/** A GUID is a link only when it doesn't opt out and is an absolute http(s) URL. */
+function permalinkGuid(value: unknown): string | null {
+	const first = asArray(value)[0];
+	if (isNode(first) && first["@_isPermaLink"] === "false") return null;
+	const text = textOf(first);
+	if (!text) return null;
+	try {
+		const url = new URL(text.trim());
+		return url.protocol === "http:" || url.protocol === "https:"
+			? url.href
+			: null;
+	} catch {
+		return null;
+	}
+}
+
+function newestFirst(items: ParsedItem[]): ParsedItem[] {
+	return items
+		.map((item, index) => ({ item, index }))
+		.sort(
+			(a, b) =>
+				(b.item.publishedAt?.getTime() ?? Number.NEGATIVE_INFINITY) -
+					(a.item.publishedAt?.getTime() ?? Number.NEGATIVE_INFINITY) ||
+				a.index - b.index,
+		)
+		.map(({ item }) => item);
+}
+
 function authorName(value: unknown): string | null {
 	const first = asArray(value)[0];
 	return isNode(first) && "name" in first
@@ -154,7 +203,7 @@ function toItem(
 		(summary ? plainText(summary, 80) : null);
 	if (!title) return null;
 	const publishedAt = parseDate(
-		entry.pubDate ?? entry.published ?? entry["dc:date"] ?? entry.updated,
+		entry.pubDate ?? entry.published ?? entry.date ?? entry.updated,
 	);
 	const guid =
 		textOf(entry.guid) ??
@@ -176,9 +225,9 @@ function rssItems(entries: unknown, base: string): ParsedItem[] {
 		.filter(isNode)
 		.map((entry) =>
 			toItem(entry, base, {
-				link: rssLink(entry.link) ?? httpUrl(textOf(entry.guid), base),
-				summary: entry.description ?? entry["content:encoded"],
-				author: entry["dc:creator"] ?? entry.author,
+				link: rssLink(entry.link) ?? permalinkGuid(entry.guid),
+				summary: entry.description ?? entry.encoded,
+				author: entry.creator ?? entry.author,
 			}),
 		)
 		.filter((item) => item !== null);
@@ -213,16 +262,19 @@ function finish(
 			channel.description ?? channel.subtitle,
 			MAX_SUMMARY_LENGTH,
 		),
-		items: items.slice(0, MAX_ITEMS_PER_FETCH),
+		items: newestFirst(items).slice(0, MAX_ITEMS_PER_FETCH),
 	};
 }
 
 /**
- * Reads an RSS 2.0, RSS 1.0 or Atom document; null when it is none of them.
- * Text comes back plain (tags dropped) and links only when they are http(s).
+ * Reads a well-formed RSS 2.0, RSS 1.0 or Atom document; null when it is none
+ * of them. Items come newest first, text plain (tags dropped) and links only
+ * when they are http(s). Namespace prefixes are dropped, so `atom:feed` and
+ * `dc:creator` read as `feed` and `creator`.
  */
 export function parseFeed(xml: string, feedUrl: string): ParsedFeed | null {
 	if (/<!ENTITY/i.test(xml)) return null;
+	if (XMLValidator.validate(xml) !== true) return null;
 	let document: Node;
 	try {
 		document = parser.parse(xml) as Node;
@@ -245,15 +297,10 @@ export function parseFeed(xml: string, feedUrl: string): ParsedFeed | null {
 	const atom = document.feed;
 	if (isNode(atom)) {
 		const siteLink = atomLink(atom.link);
-		return finish(
-			feedUrl,
-			atom,
-			siteLink,
-			atomItems(atom.entry, httpUrl(siteLink, feedUrl) ?? feedUrl),
-		);
+		return finish(feedUrl, atom, siteLink, atomItems(atom.entry, feedUrl));
 	}
 
-	const rdf = document["rdf:RDF"];
+	const rdf = document.RDF;
 	if (isNode(rdf) && isNode(rdf.channel)) {
 		return finish(
 			feedUrl,

@@ -33,7 +33,9 @@ export function FeedPage() {
 	useEffect(
 		() =>
 			whenPageIdle(() =>
-				setOpenedFeeds(new Set(feedTabs.map((feed) => feed.key))),
+				setOpenedFeeds(
+					(opened) => new Set([...opened, ...feedTabs.map((feed) => feed.key)]),
+				),
 			),
 		[],
 	);

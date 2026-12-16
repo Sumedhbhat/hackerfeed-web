@@ -76,8 +76,15 @@ export function createRssFeedService(
 			if (!feed) throw new RssFeedNotFoundError();
 
 			const result = await fetchFeed(feed.url, fetchImpl);
-			if (result.ok) await feeds.saveFetch(feed.id, result.feed);
-			else await feeds.saveProblem(feed.id, result.problem);
+			try {
+				if (result.ok) await feeds.saveFetch(feed.id, result.feed);
+				else await feeds.saveProblem(feed.id, result.problem);
+			} catch (error) {
+				// Removed while it was being fetched: its items can't be saved.
+				if (!(await feeds.findFeed(appUserId, feedId)))
+					throw new RssFeedNotFoundError();
+				throw error;
+			}
 
 			const refreshed = await feeds.findFeed(appUserId, feedId);
 			if (!refreshed) throw new RssFeedNotFoundError();

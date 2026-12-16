@@ -41,7 +41,7 @@ describe("checking a feed", () => {
 					title: "Systems Weekly",
 					siteUrl: "https://systems.example.com/",
 					itemCount: 2,
-					latestItems: [{ title: "Older post" }, { title: "Newer post" }],
+					latestItems: [{ title: "Newer post" }, { title: "Older post" }],
 				},
 			});
 			expect(await database.select().from(rssFeeds).all()).toEqual([]);
@@ -208,6 +208,24 @@ describe("refreshing a feed", () => {
 		},
 	);
 });
+
+test(
+	"refreshing a feed removed mid-fetch answers not found",
+	INTEGRATION,
+	async ({ api, feeds }) => {
+		feeds.publish("/systems.xml", SYSTEMS);
+		const alice = api.as("user_alice");
+		const added = await alice.rssFeeds.add({ url: FEED_URL });
+		if (!added.ok) throw new Error("feed not added");
+		feeds.beforeNextResponse(() =>
+			alice.rssFeeds.remove({ feedId: added.feed.id }),
+		);
+
+		await expect(
+			alice.rssFeeds.refresh({ feedId: added.feed.id }),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+	},
+);
 
 describe("another reader's feeds", () => {
 	test(

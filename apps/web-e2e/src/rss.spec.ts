@@ -42,6 +42,12 @@ test("a feed is checked, previewed and added from the profile", async ({
 	await expect(page.getByText("Connection works")).toBeVisible();
 	await expect(page.getByText("2 posts")).toBeVisible();
 
+	await ui.button({ name: "Systems Weekly", exact: true }).click();
+	await expect(page.getByText("Connection works")).toBeHidden();
+	await ui.button({ name: "Frontend Field Notes" }).click();
+	await ui.button({ name: "Check connection" }).click();
+	await expect(page.getByText("Connection works")).toBeVisible();
+
 	await ui.button({ name: "Add feed" }).click();
 	await expect(page.getByText("Added Frontend Field Notes.")).toBeVisible();
 	await expect(ui.heading({ name: "Your feeds (3)" })).toBeVisible();

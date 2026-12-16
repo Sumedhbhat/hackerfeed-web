@@ -50,12 +50,15 @@ export function useAddRssFeed() {
 export function useRefreshRssFeeds() {
 	const invalidate = useInvalidateRss();
 	return useMutation({
-		mutationFn: (feeds: RssFeed[]) =>
-			Promise.all(
+		mutationFn: async (feeds: RssFeed[]) => {
+			const results = await Promise.allSettled(
 				feeds.map((feed) =>
 					getApiClient().rssFeeds.refresh({ feedId: feed.id }),
 				),
-			),
+			);
+			const failed = results.find((result) => result.status === "rejected");
+			if (failed) throw failed.reason;
+		},
 		meta: { errorMessage: "Sorry, we couldn't refresh your feeds." },
 		onSettled: invalidate,
 	});

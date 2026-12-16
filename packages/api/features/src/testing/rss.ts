@@ -42,6 +42,7 @@ export function rssDocument({
 export function createFakeFeeds() {
 	const documents = new Map<string, () => Response>();
 	const requests: Request[] = [];
+	let beforeNext: (() => Promise<void>) | undefined;
 
 	return {
 		requests,
@@ -62,6 +63,10 @@ export function createFakeFeeds() {
 					}),
 			);
 		},
+		/** Runs `action` before answering the next request, e.g. to race it. */
+		beforeNextResponse(action: () => Promise<void>) {
+			beforeNext = action;
+		},
 		redirect(path: string, location: string) {
 			documents.set(
 				path,
@@ -69,13 +74,16 @@ export function createFakeFeeds() {
 					new Response(null, { status: 301, headers: { Location: location } }),
 			);
 		},
-		handle(request: Request): Response | undefined {
+		handle(request: Request): Promise<Response> | undefined {
 			const url = new URL(request.url);
 			if (url.hostname !== "feeds.example.com") return undefined;
 			requests.push(request);
-			return (
-				documents.get(url.pathname)?.() ??
-				new Response("Not found", { status: 404 })
+			const action = beforeNext;
+			beforeNext = undefined;
+			return (action?.() ?? Promise.resolve()).then(
+				() =>
+					documents.get(url.pathname)?.() ??
+					new Response("Not found", { status: 404 }),
 			);
 		},
 	};
