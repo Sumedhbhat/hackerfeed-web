@@ -14,6 +14,7 @@ import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as PapersRouteImport } from './routes/papers'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as RssRouteImport } from './routes/rss'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthSignedOutRouteImport } from './routes/auth.signed-out'
@@ -44,6 +45,11 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RssRoute = RssRouteImport.update({
+  id: '/rss',
+  path: '/rss',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/favorites': typeof FavoritesRoute
   '/papers': typeof PapersRoute
   '/profile': typeof ProfileRoute
+  '/rss': typeof RssRoute
   '/settings': typeof SettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/signed-out': typeof AuthSignedOutRoute
@@ -82,6 +89,7 @@ export interface FileRoutesByTo {
   '/favorites': typeof FavoritesRoute
   '/papers': typeof PapersRoute
   '/profile': typeof ProfileRoute
+  '/rss': typeof RssRoute
   '/settings': typeof SettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/signed-out': typeof AuthSignedOutRoute
@@ -94,6 +102,7 @@ export interface FileRoutesById {
   '/favorites': typeof FavoritesRoute
   '/papers': typeof PapersRoute
   '/profile': typeof ProfileRoute
+  '/rss': typeof RssRoute
   '/settings': typeof SettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/signed-out': typeof AuthSignedOutRoute
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/papers'
     | '/profile'
+    | '/rss'
     | '/settings'
     | '/auth/callback'
     | '/auth/signed-out'
@@ -118,6 +128,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/papers'
     | '/profile'
+    | '/rss'
     | '/settings'
     | '/auth/callback'
     | '/auth/signed-out'
@@ -129,6 +140,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/papers'
     | '/profile'
+    | '/rss'
     | '/settings'
     | '/auth/callback'
     | '/auth/signed-out'
@@ -141,6 +153,7 @@ export interface RootRouteChildren {
   FavoritesRoute: typeof FavoritesRoute
   PapersRoute: typeof PapersRoute
   ProfileRoute: typeof ProfileRoute
+  RssRoute: typeof RssRoute
   SettingsRoute: typeof SettingsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthSignedOutRoute: typeof AuthSignedOutRoute
@@ -184,6 +197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rss': {
+      id: '/rss'
+      path: '/rss'
+      fullPath: '/rss'
+      preLoaderRoute: typeof RssRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -221,6 +241,7 @@ const rootRouteChildren: RootRouteChildren = {
   FavoritesRoute: FavoritesRoute,
   PapersRoute: PapersRoute,
   ProfileRoute: ProfileRoute,
+  RssRoute: RssRoute,
   SettingsRoute: SettingsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthSignedOutRoute: AuthSignedOutRoute,

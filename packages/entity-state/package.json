@@ -13,6 +13,7 @@
 		"./paper-favorites": "./src/paper-favorites/models.ts",
 		"./papers": "./src/papers/models.ts",
 		"./papers/huggingface": "./src/papers/huggingface.ts",
+		"./rss-feeds": "./src/rss-feeds/models.ts",
 		"./tables": "./src/tables.ts",
 		"./view-activity": "./src/view-activity/models.ts"
 	},

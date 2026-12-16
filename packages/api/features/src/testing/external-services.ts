@@ -58,7 +58,9 @@ export const DEFAULT_EDITION = [
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-type ExternalService = { handle(request: Request): Response | undefined };
+type ExternalService = {
+	handle(request: Request): Response | Promise<Response> | undefined;
+};
 
 /**
  * Routes `fetch` to the fakes for the services HackerFeed doesn't run, until

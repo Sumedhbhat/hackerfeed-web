@@ -8,17 +8,24 @@ import { Activity, Suspense, useEffect, useState } from "react";
 import { FeedError } from "#/components/organisms/feed/FeedError";
 import { FeedPane } from "#/components/organisms/feed/FeedPane";
 import { feedTabs } from "#/components/organisms/feed/feedTabs";
+import { RssReader } from "#/components/organisms/rss/RssReader";
 import { useHistoryEntryState } from "#/hooks/useHistoryEntryState";
 import { HackerNewsFeedKey, PAGE_SIZE } from "#/lib/hacker-news/queries";
 
+const RSS_TAB = "rss";
+
+type FeedTab = HackerNewsFeedKey | typeof RSS_TAB;
+
 export function FeedPage() {
-	const [activeFeed, setActiveFeed] = useHistoryEntryState<HackerNewsFeedKey>(
+	const [activeFeed, setActiveFeed] = useHistoryEntryState<FeedTab>(
 		"feed",
 		HackerNewsFeedKey.Top,
 	);
-	const [openedFeeds, setOpenedFeeds] = useState(() => new Set([activeFeed]));
+	const [openedFeeds, setOpenedFeeds] = useState(
+		() => new Set<FeedTab>([activeFeed]),
+	);
 
-	function openFeed(feed: HackerNewsFeedKey) {
+	function openFeed(feed: FeedTab) {
 		setActiveFeed(feed);
 		setOpenedFeeds((opened) => new Set(opened).add(feed));
 	}
@@ -26,7 +33,9 @@ export function FeedPage() {
 	useEffect(
 		() =>
 			whenPageIdle(() =>
-				setOpenedFeeds(new Set(feedTabs.map((feed) => feed.key))),
+				setOpenedFeeds(
+					(opened) => new Set([...opened, ...feedTabs.map((feed) => feed.key)]),
+				),
 			),
 		[],
 	);
@@ -42,6 +51,7 @@ export function FeedPage() {
 									{feed.label}
 								</Tab>
 							))}
+							<Tab value={RSS_TAB}>RSS</Tab>
 						</TabList>
 					</PageHeader>
 
@@ -67,6 +77,14 @@ export function FeedPage() {
 							)}
 						</TabPanel>
 					))}
+
+					<TabPanel value={RSS_TAB} keepMounted>
+						{openedFeeds.has(RSS_TAB) && (
+							<Activity mode={activeFeed === RSS_TAB ? "visible" : "hidden"}>
+								<RssReader />
+							</Activity>
+						)}
+					</TabPanel>
 				</Stack>
 			</Tabs>
 		</PageContainer>
