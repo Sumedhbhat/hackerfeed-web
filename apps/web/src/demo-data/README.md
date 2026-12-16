@@ -44,6 +44,13 @@ createFrom({
   organizations, keywords, the day's edition) plus the demo reader's own rows
   (saved stories and papers, activity, a palette). `entities/index.ts` lists
   every table with its rows.
+- `rss-feeds.ts`: made-up blogs on example domains (unlike the stories and
+  papers, no real site's posts are invented). The demo API's `fetch` serves
+  them as RSS or Atom, with post times counting back from now; any other
+  address goes to the network, where CORS usually stops it, so previews show
+  a failed check too. `entities/rss-feeds.ts` and `entities/rss-items.ts`
+  hold the two feeds the demo reader already follows; the demo database moves
+  their times up to now.
 - `hacker-news.ts` serves the feeds as those records, which the app's
   normalization of API responses leaves unchanged; preview builds (`VITE_DEMO_DATA=true`) answer Hacker News requests from it
   (`src/lib/hacker-news/demo-api.ts`). `defaults.ts` holds the demo day

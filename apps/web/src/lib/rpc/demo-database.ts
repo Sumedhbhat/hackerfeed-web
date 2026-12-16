@@ -5,6 +5,7 @@ import {
 import { sql } from "drizzle-orm";
 import { DEMO_DATE } from "#/demo-data/defaults";
 import { fixtureTables } from "#/demo-data/entities";
+import { RSS_FETCHED_AT } from "#/demo-data/entities/rss-feeds";
 
 /**
  * Moves the seeded history so it ends today: fixture times are the reader's
@@ -26,6 +27,14 @@ export async function createDemoDatabase(): Promise<DatabaseContext> {
 	const [days, minutes] = seededHistoryShift();
 	await database.run(
 		sql`UPDATE activity_events SET "occurredAt" = min(datetime("occurredAt", ${days}, ${minutes}), datetime('now')), "lastUpdatedDate" = min(datetime("lastUpdatedDate", ${days}, ${minutes}), datetime('now'))`,
+	);
+	const seconds = `${Math.round((Date.now() - Date.parse(RSS_FETCHED_AT)) / 1000)} seconds`;
+	const iso = "%Y-%m-%dT%H:%M:%fZ";
+	await database.run(
+		sql`UPDATE rss_items SET "publishedAt" = strftime(${iso}, "publishedAt", ${seconds}), "fetchedAt" = strftime(${iso}, "fetchedAt", ${seconds})`,
+	);
+	await database.run(
+		sql`UPDATE rss_feeds SET "lastFetchedAt" = strftime(${iso}, "lastFetchedAt", ${seconds}), "createdAt" = strftime(${iso}, "createdAt", ${seconds})`,
 	);
 	return database;
 }
