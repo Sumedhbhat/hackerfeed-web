@@ -206,4 +206,26 @@ describe("useFavorites backend source of truth", () => {
 		);
 		expect(screen.getByTestId("count").textContent).toBe("0");
 	});
+
+	it("waits for a pending save before removing the same story", async () => {
+		authMock.user = { id: "workos-use-favorites-serial" };
+		let finishAdd: () => void = () => undefined;
+		apiMock.add.mockReturnValue(
+			new Promise<void>((resolve) => {
+				finishAdd = resolve;
+			}),
+		);
+
+		render(<FavoritesProbe />);
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
+		fireEvent.click(ui.button({ name: "save story" }));
+		fireEvent.click(ui.button({ name: "save story" }));
+
+		expect(screen.getByTestId("count").textContent).toBe("0");
+		expect(apiMock.remove).not.toHaveBeenCalled();
+		await act(async () => finishAdd());
+		await waitFor(() =>
+			expect(apiMock.remove).toHaveBeenCalledWith({ hnStoryId: 30 }),
+		);
+	});
 });
