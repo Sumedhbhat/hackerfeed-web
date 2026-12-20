@@ -70,16 +70,12 @@ export function StoryDeck({ feed }: { feed: HackerNewsFeedKey }) {
 		const story = stories.get(Number(key));
 		if (!story) return;
 		const saving = direction === "right" && !isFavorited(story.id);
-		setHandled((current) => [
-			...current,
-			{ story, direction, savedHere: saving && ready },
-		]);
+		const entry: Handled = { story, direction, savedHere: saving && ready };
+		setHandled((current) => [...current, entry]);
 		if (saving) {
 			void toggleFavorite(withViews(story)).then((stored) => {
-				if (stored) return;
-				setHandled((current) =>
-					current.filter((entry) => entry.story.id !== story.id),
-				);
+				if (!stored)
+					setHandled((current) => current.filter((e) => e !== entry));
 			});
 		}
 		if (direction !== "up") return;

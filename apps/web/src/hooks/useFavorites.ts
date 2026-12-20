@@ -26,11 +26,14 @@ export type UseFavoritesReturn = {
 type BackendFavoritesState = {
 	items: ViewedStoryRecord[] | null;
 	userId: string | null;
+	/** Set only once the server list has loaded, never by an optimistic write. */
+	loadedUserId: string | null;
 };
 
 const backendFavoritesStore = new Store<BackendFavoritesState>({
 	items: null,
 	userId: null,
+	loadedUserId: null,
 });
 
 let loadingUserId: string | null = null;
@@ -73,7 +76,11 @@ export function useFavorites(): UseFavoritesReturn {
 				backendFavoritesStore.state.items !== null ||
 				backendFavoritesStore.state.userId !== null
 			) {
-				backendFavoritesStore.setState(() => ({ items: null, userId: null }));
+				backendFavoritesStore.setState(() => ({
+					items: null,
+					userId: null,
+					loadedUserId: null,
+				}));
 			}
 			return;
 		}
@@ -97,6 +104,7 @@ export function useFavorites(): UseFavoritesReturn {
 					backendFavoritesStore.setState(() => ({
 						items: stories,
 						userId: authenticatedUserId,
+						loadedUserId: authenticatedUserId,
 					}));
 				}
 			} catch (error) {
@@ -134,7 +142,8 @@ export function useFavorites(): UseFavoritesReturn {
 		const withoutStory = (items: ViewedStoryRecord[]) =>
 			items.filter((favorite) => favorite.id !== story.id);
 
-		backendFavoritesStore.setState(() => ({
+		backendFavoritesStore.setState((state) => ({
+			...state,
 			items: wasFavorited
 				? withoutStory(activeFavorites)
 				: [story, ...activeFavorites],
@@ -194,7 +203,8 @@ export function useFavorites(): UseFavoritesReturn {
 
 		const authenticatedUserId = workosUserId;
 		const previousBackendFavorites = activeFavorites;
-		backendFavoritesStore.setState(() => ({
+		backendFavoritesStore.setState((state) => ({
+			...state,
 			items: [],
 			userId: authenticatedUserId,
 		}));
@@ -203,7 +213,8 @@ export function useFavorites(): UseFavoritesReturn {
 			try {
 				await getApiClient().favorites.clear();
 			} catch (error) {
-				backendFavoritesStore.setState(() => ({
+				backendFavoritesStore.setState((state) => ({
+					...state,
 					items: previousBackendFavorites,
 					userId: authenticatedUserId,
 				}));
@@ -220,10 +231,7 @@ export function useFavorites(): UseFavoritesReturn {
 
 	return {
 		count: activeFavorites.length,
-		ready:
-			!workosUserId ||
-			(backendFavorites.userId === workosUserId &&
-				backendFavorites.items !== null),
+		ready: !workosUserId || backendFavorites.loadedUserId === workosUserId,
 		isFavorited,
 		toggleFavorite: toggleActiveFavorite,
 		getFavorites: () => activeFavorites,
