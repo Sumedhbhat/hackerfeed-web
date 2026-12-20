@@ -13,8 +13,11 @@ import { useAuthSession } from "./useAuthSession";
 
 export type UseFavoritesReturn = {
 	count: number;
+	/** False while a signed-in reader's saved stories are still loading. */
+	ready: boolean;
 	isFavorited: (id: number) => boolean;
-	toggleFavorite: (story: ViewedStoryRecord) => void;
+	/** Resolves false when the change could not be stored and was rolled back. */
+	toggleFavorite: (story: ViewedStoryRecord) => Promise<boolean>;
 	/** Most recent first. */
 	getFavorites: () => ViewedStoryRecord[];
 	clearAllFavorites: () => void;
@@ -31,6 +34,8 @@ const backendFavoritesStore = new Store<BackendFavoritesState>({
 });
 
 let loadingUserId: string | null = null;
+
+const pendingWrites = new Map<number, Promise<boolean>>();
 
 async function loadLastViewed(hnStoryId: number) {
 	const [view] = await getApiClient().views.storiesLastViewed({
@@ -118,25 +123,25 @@ export function useFavorites(): UseFavoritesReturn {
 		return activeFavorites.some((story) => story.id === id);
 	}
 
-	function toggleActiveFavorite(story: ViewedStoryRecord): void {
+	function toggleActiveFavorite(story: ViewedStoryRecord): Promise<boolean> {
 		if (!workosUserId) {
 			toggleFavorite(story);
-			return;
+			return Promise.resolve(true);
 		}
 
 		const authenticatedUserId = workosUserId;
 		const wasFavorited = isFavorited(story.id);
-		const previousBackendFavorites = activeFavorites;
-		const nextBackendFavorites = wasFavorited
-			? activeFavorites.filter((favorite) => favorite.id !== story.id)
-			: [story, ...activeFavorites];
+		const withoutStory = (items: ViewedStoryRecord[]) =>
+			items.filter((favorite) => favorite.id !== story.id);
 
 		backendFavoritesStore.setState(() => ({
-			items: nextBackendFavorites,
+			items: wasFavorited
+				? withoutStory(activeFavorites)
+				: [story, ...activeFavorites],
 			userId: authenticatedUserId,
 		}));
 
-		async function persistFavoriteChange() {
+		async function persistFavoriteChange(): Promise<boolean> {
 			try {
 				const client = getApiClient();
 
@@ -148,10 +153,15 @@ export function useFavorites(): UseFavoritesReturn {
 						void loadLastViewed(story.id).catch(() => undefined);
 					}
 				}
+				return true;
 			} catch (error) {
-				backendFavoritesStore.setState(() => ({
-					items: previousBackendFavorites,
-					userId: authenticatedUserId,
+				backendFavoritesStore.setState((state) => ({
+					...state,
+					items: state.items
+						? wasFavorited
+							? [story, ...withoutStory(state.items)]
+							: withoutStory(state.items)
+						: null,
 				}));
 				reportError("Database favorite mutation failed", error, {
 					action: wasFavorited ? "remove" : "save",
@@ -161,10 +171,19 @@ export function useFavorites(): UseFavoritesReturn {
 					hnStoryId: story.id,
 					workosUserId: authenticatedUserId,
 				});
+				return false;
 			}
 		}
 
-		void persistFavoriteChange();
+		const pending = pendingWrites.get(story.id);
+		const write = pending
+			? pending.then(persistFavoriteChange)
+			: persistFavoriteChange();
+		pendingWrites.set(story.id, write);
+		void write.finally(() => {
+			if (pendingWrites.get(story.id) === write) pendingWrites.delete(story.id);
+		});
+		return write;
 	}
 
 	function clearActiveFavorites(): void {
@@ -201,6 +220,10 @@ export function useFavorites(): UseFavoritesReturn {
 
 	return {
 		count: activeFavorites.length,
+		ready:
+			!workosUserId ||
+			(backendFavorites.userId === workosUserId &&
+				backendFavorites.items !== null),
 		isFavorited,
 		toggleFavorite: toggleActiveFavorite,
 		getFavorites: () => activeFavorites,

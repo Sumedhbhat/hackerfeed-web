@@ -8,9 +8,10 @@ import {
 	type SwipeDirection,
 } from "@hackerfeed/ui/molecules/SwipeDeck";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useFavorites } from "#/hooks/useFavorites";
 import { useFeed } from "#/hooks/useFeed";
+import { useHistoryEntryState } from "#/hooks/useHistoryEntryState";
 import { useStoriesLastViewed } from "#/hooks/useStoriesLastViewed";
 import { useViewActivity } from "#/hooks/useViewActivity";
 import {
@@ -27,17 +28,24 @@ import type { HackerNewsFeedKey } from "#/lib/hacker-news/queries";
 
 const REFILL_BELOW = 5;
 
-type Handled = { id: number; direction: SwipeDirection; savedHere: boolean };
+type Handled = {
+	story: HackerNewsStoryRecord;
+	direction: SwipeDirection;
+	savedHere: boolean;
+};
 
 export function StoryDeck({ feed }: { feed: HackerNewsFeedKey }) {
 	const { displayedIds, storyQueries, hasMore, loadMore } = useFeed(feed);
 	const lastViewed = useStoriesLastViewed(displayedIds);
-	const { isFavorited, toggleFavorite } = useFavorites();
+	const { ready, isFavorited, toggleFavorite } = useFavorites();
 	const { recordStoryView } = useViewActivity();
 	const navigate = useNavigate();
-	const [handled, setHandled] = useState<Handled[]>([]);
+	const [handled, setHandled] = useHistoryEntryState<Handled[]>(
+		`feed:${feed}:handled`,
+		[],
+	);
 
-	const handledIds = new Set(handled.map((entry) => entry.id));
+	const handledIds = new Set(handled.map((entry) => entry.story.id));
 	const stories = new Map<number, HackerNewsStoryRecord>();
 	for (const query of storyQueries) {
 		if (query?.data) stories.set(query.data.id, query.data);
@@ -61,12 +69,19 @@ export function StoryDeck({ feed }: { feed: HackerNewsFeedKey }) {
 	function onSwipe(key: string, direction: SwipeDirection) {
 		const story = stories.get(Number(key));
 		if (!story) return;
-		const savedHere = direction === "right" && !isFavorited(story.id);
+		const saving = direction === "right" && !isFavorited(story.id);
 		setHandled((current) => [
 			...current,
-			{ id: story.id, direction, savedHere },
+			{ story, direction, savedHere: saving && ready },
 		]);
-		if (savedHere) toggleFavorite(withViews(story));
+		if (saving) {
+			void toggleFavorite(withViews(story)).then((stored) => {
+				if (stored) return;
+				setHandled((current) =>
+					current.filter((entry) => entry.story.id !== story.id),
+				);
+			});
+		}
 		if (direction !== "up") return;
 		if (isDiscussionPost(story)) {
 			recordStoryView(story, "discussion_opened");
@@ -88,9 +103,8 @@ export function StoryDeck({ feed }: { feed: HackerNewsFeedKey }) {
 		const last = handled.at(-1);
 		if (!last) return;
 		setHandled((current) => current.slice(0, -1));
-		const story = stories.get(last.id);
-		if (last.savedHere && story && isFavorited(story.id)) {
-			toggleFavorite(withViews(story));
+		if (last.savedHere && isFavorited(last.story.id)) {
+			void toggleFavorite(withViews(last.story));
 		}
 	}
 

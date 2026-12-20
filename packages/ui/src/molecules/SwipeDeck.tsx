@@ -28,6 +28,7 @@ type Leaving = {
 const SIDE_DISTANCE = 110;
 const UP_DISTANCE = 90;
 const FLICK_SPEED = 0.6;
+const FLICK_WINDOW_MS = 100;
 const STACK = 3;
 
 const ACTIONS: Record<
@@ -210,7 +211,9 @@ export function SwipeDeck({
 	function onPointerUp(event: PointerEvent<HTMLElement>) {
 		const current = drag.current;
 		if (!current || current.pointerId !== event.pointerId) return;
-		const { dx, dy, speed } = current;
+		const { dx, dy } = current;
+		const speed =
+			event.timeStamp - current.time > FLICK_WINDOW_MS ? 0 : current.speed;
 		drag.current = null;
 		const intent = intentOf(dx, dy);
 		if (intent.up >= 1) return swipe("up", dx, dy);
