@@ -74,6 +74,7 @@ function FavoritesProbe() {
 	return (
 		<div>
 			<p data-testid="count">{favorites.count}</p>
+			<p data-testid="ready">{String(favorites.ready)}</p>
 			<button
 				type="button"
 				onClick={() => favorites.toggleFavorite(makeStory({ id: 30 }))}
@@ -227,5 +228,24 @@ describe("useFavorites backend source of truth", () => {
 		await waitFor(() =>
 			expect(apiMock.remove).toHaveBeenCalledWith({ hnStoryId: 30 }),
 		);
+	});
+
+	it("stays not ready while the saved list loads, even after a save", async () => {
+		authMock.user = { id: "workos-use-favorites-ready" };
+		let finishList: (stories: HackerNewsStoryRecord[]) => void = () =>
+			undefined;
+		apiMock.list.mockReturnValue(
+			new Promise<HackerNewsStoryRecord[]>((resolve) => {
+				finishList = resolve;
+			}),
+		);
+
+		render(<FavoritesProbe />);
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
+		fireEvent.click(ui.button({ name: "save story" }));
+
+		expect(screen.getByTestId("ready").textContent).toBe("false");
+		await act(async () => finishList([]));
+		expect(screen.getByTestId("ready").textContent).toBe("true");
 	});
 });
