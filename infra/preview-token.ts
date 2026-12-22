@@ -19,15 +19,24 @@ const cloudflare = () => ({
 
 switch (process.argv[2]) {
 	case "mint": {
-		const token = await mintPreviewToken(cloudflare(), {
+		const key = env("PREVIEW_TOKEN_KEY");
+		const output = env("GITHUB_OUTPUT");
+		seal("", key);
+		const cf = cloudflare();
+		const token = await mintPreviewToken(cf, {
 			pr: Number(env("PR_NUMBER")),
 			now: new Date(),
 		});
 		console.log(`::add-mask::${token.value}`);
-		appendFileSync(
-			env("GITHUB_OUTPUT"),
-			`id=${token.id}\nsealed=${seal(token.value, env("PREVIEW_TOKEN_KEY"))}\n`,
-		);
+		try {
+			appendFileSync(
+				output,
+				`id=${token.id}\nsealed=${seal(token.value, key)}\n`,
+			);
+		} catch (error) {
+			await revokePreviewToken(cf, token.id);
+			throw error;
+		}
 		break;
 	}
 	case "open":

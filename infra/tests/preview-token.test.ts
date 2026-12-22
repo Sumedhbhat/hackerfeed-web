@@ -14,11 +14,17 @@ import { stages } from "../src/stages.ts";
 const NOW = new Date("2026-12-22T10:00:00.000Z");
 const KEY = "ab".repeat(32);
 
-type Request = { method: string; path: string; body?: unknown };
+type Request = {
+	method: string;
+	path: string;
+	query: URLSearchParams;
+	body?: unknown;
+};
 
 function fakeCloudflare(
 	tokens: { id: string; name: string; expires_on?: string }[] = [],
 	failDelete?: number,
+	failList = false,
 ) {
 	const requests: Request[] = [];
 	const reply = (status: number, result: unknown, success = status < 400) =>
@@ -39,13 +45,18 @@ function fakeCloudflare(
 			const path = url.pathname.replace("/client/v4/accounts/acct", "");
 			const method = init?.method ?? "GET";
 			const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-			requests.push({ method, path, body });
+			requests.push({ method, path, query: url.searchParams, body });
 			if (path === "/workers/scripts")
 				return reply(200, [
 					{ id: "hackerfeed-web", tag: "prod-tag" },
 					{ id: PREVIEW_PARENT, tag: "dev-tag" },
 				]);
-			if (path === "/tokens" && method === "GET") return reply(200, tokens);
+			if (path === "/tokens" && method === "GET") {
+				if (failList) return reply(500, null);
+				const size = Number(url.searchParams.get("per_page"));
+				const page = Number(url.searchParams.get("page"));
+				return reply(200, tokens.slice((page - 1) * size, page * size));
+			}
 			if (path === "/tokens" && method === "POST")
 				return reply(200, { id: "new", value: "secret-value" });
 			if (method === "DELETE")
@@ -104,6 +115,33 @@ it("deletes expired preview tokens before minting, and nothing else", async () =
 	expect(
 		requests.filter((r) => r.method === "DELETE").map((r) => r.path),
 	).toEqual(["/tokens/old"]);
+});
+
+it("reads every page of tokens, expired ones included, 50 at a time", async () => {
+	const tokens = Array.from({ length: 120 }, (_, n) => ({
+		id: `t${n}`,
+		name: `hackerfeed-preview-pr-${n}`,
+		expires_on: "2026-12-22T09:00:00Z",
+	}));
+	const { cf, requests } = fakeCloudflare(tokens);
+	await mintPreviewToken(cf, { pr: 17, now: NOW });
+	const lists = requests.filter(
+		(r) => r.path === "/tokens" && r.method === "GET",
+	);
+	expect(lists.map((r) => r.query.get("page"))).toEqual(["1", "2", "3"]);
+	for (const r of lists) {
+		expect(r.query.get("per_page")).toBe("50");
+		expect(r.query.get("include_expired")).toBe("true");
+	}
+	expect(requests.filter((r) => r.method === "DELETE")).toHaveLength(120);
+});
+
+it("still mints when cleaning up old tokens fails", async () => {
+	const { cf } = fakeCloudflare([], undefined, true);
+	await expect(mintPreviewToken(cf, { pr: 17, now: NOW })).resolves.toEqual({
+		id: "new",
+		value: "secret-value",
+	});
 });
 
 it("treats an already deleted token as revoked, and fails on other errors", async () => {

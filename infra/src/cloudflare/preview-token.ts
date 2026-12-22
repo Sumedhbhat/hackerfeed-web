@@ -23,7 +23,6 @@ type Envelope<T> = {
 	success: boolean;
 	result: T;
 	errors?: { code: number; message: string }[];
-	result_info?: { page: number; total_pages: number };
 };
 
 type Token = { id: string; name: string; expires_on?: string; value?: string };
@@ -101,15 +100,17 @@ async function workerTag(cf: Cloudflare, name: string) {
 	return script.tag;
 }
 
+const PAGE_SIZE = 50;
+
 async function listTokens(cf: Cloudflare) {
 	const tokens = new Map<string, Token>();
 	for (let page = 1; ; page++) {
-		const { result, result_info } = await call<Token[]>(
+		const { result } = await call<Token[]>(
 			cf,
-			`/tokens?per_page=1000&page=${page}`,
+			`/tokens?include_expired=true&per_page=${PAGE_SIZE}&page=${page}`,
 		);
 		for (const token of result) tokens.set(token.id, token);
-		if (!result_info || page >= result_info.total_pages) break;
+		if (result.length < PAGE_SIZE) break;
 	}
 	return [...tokens.values()];
 }
@@ -139,7 +140,9 @@ export async function mintPreviewToken(
 	cf: Cloudflare,
 	props: { pr: number; now: Date },
 ) {
-	await sweepExpiredPreviewTokens(cf, props.now);
+	await sweepExpiredPreviewTokens(cf, props.now).catch((error: Error) =>
+		console.log(`::warning::Expired preview tokens remain: ${error.message}`),
+	);
 	const tag = await workerTag(cf, PREVIEW_PARENT);
 	const { result } = await call<Token>(cf, "/tokens", {
 		method: "POST",
