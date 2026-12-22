@@ -46,17 +46,21 @@ A token that can create tokens can create any token, so the minter is the
 most powerful credential here. It lives only in `preview-token`, which no job
 that touches pull request files uses, and it is created by hand so it never
 enters Alchemy's state, which the dev token can read. Upload preview runs
-three jobs, each on its own runner (any step can read every secret its job
+four jobs, each on its own runner (any step can read every secret its job
 holds, so the split is per job, not per step):
 
-1. `token` (`preview-token`) checks out only `infra/preview-token.ts` and its
+1. `check` holds no secrets and stops the run unless the pull request is
+   open against master, its head is still the commit the demo was built
+   from, and the demo artifact exists, so no token is minted for a stale or
+   closed pull request.
+2. `token` (`preview-token`) checks out only `infra/preview-token.ts` and its
    module, installs nothing, deletes preview tokens that have expired, and
    creates `hackerfeed-preview-pr-<number>`: Individual Workers Editor on
    `hackerfeed-web-dev` plus Workers Scripts Read, expiring after five
    minutes. GitHub drops job outputs that contain secrets, so it passes the
    token on sealed (AES-256-GCM) with `PREVIEW_TOKEN_KEY`.
-2. `upload` (`preview`) opens it and uploads the demo.
-3. `revoke` (`preview-token`) deletes the token, whatever `upload` did.
+3. `upload` (`preview`) opens it and uploads the demo.
+4. `revoke` (`preview-token`) deletes the token, whatever `upload` did.
 
 The upload job therefore holds at most one five-minute token for the dev web
 Worker; the key alone opens nothing. A cancelled run's token expires and is

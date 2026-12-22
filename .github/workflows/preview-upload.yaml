@@ -17,12 +17,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  token:
+  # Holds no secrets. A token is minted only for an open pull request against
+  # master whose head is still the commit the demo was built from.
+  check:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.pull_requests[0] != null &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: read
+    env:
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the pull request and its demo
+        run: |
+          pr=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${RUN_PR}")
+          jq -e --arg sha "$RUN_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .state == "open" and .base.ref == "master" and .head.sha == $sha and .head.repo.full_name == $repo
+          ' <<<"$pr" >/dev/null || {
+            echo "Pull request #${RUN_PR} is not open against master at ${RUN_SHA}" >&2
+            exit 1
+          }
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" \
+            --jq '.artifacts[] | select(.name == "preview-site" and (.expired | not)) | .id' | grep -q . || {
+            echo "Run ${RUN_ID} has no preview-site artifact" >&2
+            exit 1
+          }
+
+  token:
+    needs: [check]
     runs-on: ubuntu-latest
     environment: preview-token
     permissions:
