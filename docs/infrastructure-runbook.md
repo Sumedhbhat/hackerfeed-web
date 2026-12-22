@@ -57,11 +57,12 @@ holds, so the split is per job, not per step):
    same job, so re-running `token` alone checks again. It then creates
    `hackerfeed-preview-pr-<number>`: Individual Workers Editor on
    `hackerfeed-web-dev` plus Workers Scripts Read, expiring after five
-   minutes, and deletes expired `hackerfeed-preview-pr-*` tokens. GitHub
+   minutes. GitHub
    drops job outputs that contain secrets, so it passes the token on sealed
    (AES-256-GCM) with `PREVIEW_TOKEN_KEY`.
 2. `upload` (`preview`) opens it and uploads the demo.
-3. `revoke` (`preview-token`) deletes the token, whatever `upload` did.
+3. `revoke` (`preview-token`) deletes the token, whatever `upload` did, then
+   deletes expired `hackerfeed-preview-pr-*` tokens earlier runs left behind.
 
 The upload job therefore holds at most one five-minute token. Individual
 Workers Editor lets it deploy, configure and set secrets on
@@ -75,7 +76,7 @@ it (below).
 Who can mint is who can change master's workflows: the owner, admins (the
 ruleset lets them merge without code-owner review), and the Manage access
 app. No other workflow may declare `environment: preview-token`. A cancelled run's token expires and is
-deleted by the next `token` job. To retry a preview, use **Re-run all jobs**:
+deleted by the next `revoke` job. To retry a preview, use **Re-run all jobs**:
 re-running only `upload` reuses a token that has already been revoked.
 
 Both stages share one account and one state store, so the dev token can still

@@ -155,10 +155,11 @@ export async function mintPreviewToken(
 			expires_on: cloudflareTime(new Date(props.now.getTime() + LIFETIME_MS)),
 		},
 	});
-	await sweepExpiredPreviewTokens(cf, props.now).catch((error: Error) =>
-		console.log(`::warning::Expired preview tokens remain: ${error.message}`),
-	);
-	if (!result.value) throw new Error("Cloudflare returned no token value");
+	if (!result.id) throw new Error("Cloudflare returned no token id");
+	if (!result.value) {
+		await revokePreviewToken(cf, result.id);
+		throw new Error("Cloudflare returned no token value");
+	}
 	return { id: result.id, value: result.value };
 }
 

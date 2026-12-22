@@ -4,6 +4,7 @@ import {
 	open,
 	revokePreviewToken,
 	seal,
+	sweepExpiredPreviewTokens,
 } from "./src/cloudflare/preview-token.ts";
 
 const env = (name: string) => {
@@ -42,9 +43,14 @@ switch (process.argv[2]) {
 	case "open":
 		process.stdout.write(open(env("SEALED_TOKEN"), env("PREVIEW_TOKEN_KEY")));
 		break;
-	case "revoke":
-		await revokePreviewToken(cloudflare(), env("TOKEN_ID"));
+	case "revoke": {
+		const cf = cloudflare();
+		await revokePreviewToken(cf, env("TOKEN_ID"));
+		await sweepExpiredPreviewTokens(cf, new Date()).catch((error: Error) =>
+			console.log(`::warning::Expired preview tokens remain: ${error.message}`),
+		);
 		break;
+	}
 	default:
 		throw new Error("Usage: preview-token.ts mint | open | revoke");
 }
