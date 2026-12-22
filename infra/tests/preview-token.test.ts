@@ -27,16 +27,18 @@ function fakeCloudflare(
 	failList = false,
 ) {
 	const requests: Request[] = [];
-	const reply = (status: number, result: unknown, success = status < 400) =>
-		new Response(
+	const reply = (status: number, result: unknown, resultInfo?: unknown) => {
+		const success = status < 400;
+		return new Response(
 			JSON.stringify({
 				success,
 				result,
 				errors: success ? [] : [{ code: 1, message: "nope" }],
-				result_info: { page: 1, total_pages: 1 },
+				...(resultInfo ? { result_info: resultInfo } : {}),
 			}),
 			{ status },
 		);
+	};
 	const cf: Cloudflare = {
 		accountId: "acct",
 		apiToken: "minter",
@@ -55,7 +57,13 @@ function fakeCloudflare(
 				if (failList) return reply(500, null);
 				const size = Number(url.searchParams.get("per_page"));
 				const page = Number(url.searchParams.get("page"));
-				return reply(200, tokens.slice((page - 1) * size, page * size));
+				const result = tokens.slice((page - 1) * size, page * size);
+				return reply(200, result, {
+					page,
+					per_page: size,
+					count: result.length,
+					total_count: tokens.length,
+				});
 			}
 			if (path === "/tokens" && method === "POST")
 				return reply(200, { id: "new", value: "secret-value" });
@@ -128,7 +136,7 @@ it("reads every page of tokens, expired ones included, 50 at a time", async () =
 	const lists = requests.filter(
 		(r) => r.path === "/tokens" && r.method === "GET",
 	);
-	expect(lists.map((r) => r.query.get("page"))).toEqual(["1", "2", "3"]);
+	expect(lists.map((r) => r.query.get("page"))).toEqual(["1", "2", "3", "4"]);
 	for (const r of lists) {
 		expect(r.query.get("per_page")).toBe("50");
 		expect(r.query.get("include_expired")).toBe("true");

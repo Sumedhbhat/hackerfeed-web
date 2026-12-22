@@ -101,16 +101,17 @@ async function workerTag(cf: Cloudflare, name: string) {
 }
 
 const PAGE_SIZE = 50;
+const MAX_PAGES = 100;
 
 async function listTokens(cf: Cloudflare) {
 	const tokens = new Map<string, Token>();
-	for (let page = 1; ; page++) {
+	for (let page = 1; page <= MAX_PAGES; page++) {
 		const { result } = await call<Token[]>(
 			cf,
 			`/tokens?include_expired=true&per_page=${PAGE_SIZE}&page=${page}`,
 		);
+		if (result.length === 0) break;
 		for (const token of result) tokens.set(token.id, token);
-		if (result.length < PAGE_SIZE) break;
 	}
 	return [...tokens.values()];
 }
