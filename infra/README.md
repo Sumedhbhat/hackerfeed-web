@@ -7,8 +7,9 @@ credentials and the [README](../README.md#infrastructure) for how deploys run.
 | File | What it declares |
 | --- | --- |
 | `app.run.ts` | One stage of the app: database, Workers, WorkOS sign-in. Composes `src/cloudflare` and `src/workos`. |
-| `repo.run.ts` | GitHub: environments, the master ruleset, collaborators, the preview token. Composes `src/github`. |
+| `repo.run.ts` | GitHub: environments, the master ruleset, collaborators, the preview sealing key. Composes `src/github`. |
 | `preview.run.ts` | One pull request's preview version. |
+| `preview-token.ts` | Mints, opens and revokes the five-minute token each preview upload uses (`src/cloudflare/preview-token.ts`). Imports nothing from `node_modules`, so Upload preview runs it without installing. |
 | `src/stages.ts` | Everything that differs between `dev` and `prod`: names, URLs, sign-in origins. |
 | `people.json` | Who has access. The owner changes it with **Manage access**; anyone else proposes a change in a pull request. |
 | `tests/` | Offline plans of every stack against fake providers (`fakes.ts`), plus provider and migration tests. |
@@ -36,8 +37,8 @@ Use the database (`src/cloudflare/database.ts`) as the template.
    `Cloudflare.D1Database`).
 6. Add the same binding to `apps/api/wrangler.jsonc` so local development
    has it.
-7. If it's a new kind of Cloudflare resource, add its permission to both
-   stored tokens in the runbook's table, and tell the owner: the tokens are
+7. If it's a new kind of Cloudflare resource, add its permission to the dev
+   and production tokens in the runbook's table, and tell the owner: the tokens are
    changed by hand, and the next deploy fails until they are.
 
 Run `bunx tsc --noEmit -p . && bunx vitest run` here, and `bun run check` at

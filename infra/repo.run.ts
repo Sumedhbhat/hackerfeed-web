@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import people from "./people.json" with { type: "json" };
 import { checkPeople, collaborators } from "./src/github/people.ts";
-import { previewToken } from "./src/github/preview.ts";
+import { previewTokenKey } from "./src/github/preview.ts";
 import { environments, masterRuleset } from "./src/github/repository.ts";
 
 export default Alchemy.Stack(
@@ -17,9 +17,8 @@ export default Alchemy.Stack(
 	},
 	Effect.gen(function* () {
 		const { admins, contributors } = checkPeople(people);
-		const preview = yield* environments(admins);
+		yield* previewTokenKey(yield* environments(admins));
 		yield* masterRuleset(yield* Config.Number("ALCHEMY_GITHUB_APP_ID"));
 		yield* collaborators({ admins, contributors });
-		yield* previewToken(preview);
 	}),
 );

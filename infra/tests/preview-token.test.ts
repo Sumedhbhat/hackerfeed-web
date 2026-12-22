@@ -1,0 +1,132 @@
+import { PERMISSION_GROUPS_BY_NAME } from "@alchemy.run/cloudflare/ApiToken";
+import { expect, it } from "vitest";
+import {
+	type Cloudflare,
+	mintPreviewToken,
+	open,
+	PERMISSION_GROUPS,
+	PREVIEW_PARENT,
+	revokePreviewToken,
+	seal,
+} from "../src/cloudflare/preview-token.ts";
+import { stages } from "../src/stages.ts";
+
+const NOW = new Date("2026-12-22T10:00:00.000Z");
+const KEY = "ab".repeat(32);
+
+type Request = { method: string; path: string; body?: unknown };
+
+function fakeCloudflare(
+	tokens: { id: string; name: string; expires_on?: string }[] = [],
+	failDelete?: number,
+) {
+	const requests: Request[] = [];
+	const reply = (status: number, result: unknown, success = status < 400) =>
+		new Response(
+			JSON.stringify({
+				success,
+				result,
+				errors: success ? [] : [{ code: 1, message: "nope" }],
+				result_info: { page: 1, total_pages: 1 },
+			}),
+			{ status },
+		);
+	const cf: Cloudflare = {
+		accountId: "acct",
+		apiToken: "minter",
+		fetch: async (input, init) => {
+			const url = new URL(String(input));
+			const path = url.pathname.replace("/client/v4/accounts/acct", "");
+			const method = init?.method ?? "GET";
+			const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+			requests.push({ method, path, body });
+			if (path === "/workers/scripts")
+				return reply(200, [
+					{ id: "hackerfeed-web", tag: "prod-tag" },
+					{ id: PREVIEW_PARENT, tag: "dev-tag" },
+				]);
+			if (path === "/tokens" && method === "GET") return reply(200, tokens);
+			if (path === "/tokens" && method === "POST")
+				return reply(200, { id: "new", value: "secret-value" });
+			if (method === "DELETE")
+				return failDelete ? reply(failDelete, null) : reply(200, {});
+			return reply(404, null);
+		},
+	};
+	return { cf, requests };
+}
+
+it("mints a five-minute token that can only upload the dev web Worker", async () => {
+	const { cf, requests } = fakeCloudflare();
+	const token = await mintPreviewToken(cf, { pr: 17, now: NOW });
+	expect(token).toEqual({ id: "new", value: "secret-value" });
+	const create = requests.find((r) => r.method === "POST");
+	expect(create?.body).toEqual({
+		name: "hackerfeed-preview-pr-17",
+		expires_on: "2026-12-22T10:05:00Z",
+		policies: [
+			{
+				effect: "allow",
+				permission_groups: [
+					{ id: PERMISSION_GROUPS["Individual Workers Editor"] },
+				],
+				resources: {
+					"com.cloudflare.api.account.acct": {
+						"com.cloudflare.edge.worker.script.dev-tag": "*",
+					},
+				},
+			},
+			{
+				effect: "allow",
+				permission_groups: [{ id: PERMISSION_GROUPS["Workers Scripts Read"] }],
+				resources: { "com.cloudflare.api.account.acct": "*" },
+			},
+		],
+	});
+});
+
+it("deletes expired preview tokens before minting, and nothing else", async () => {
+	const { cf, requests } = fakeCloudflare([
+		{
+			id: "old",
+			name: "hackerfeed-preview-pr-3",
+			expires_on: "2026-12-22T09:00:00Z",
+		},
+		{
+			id: "live",
+			name: "hackerfeed-preview-pr-4",
+			expires_on: "2026-12-22T10:04:00Z",
+		},
+		{ id: "other", name: "deploy", expires_on: "2026-01-01T00:00:00Z" },
+		{ id: "forever", name: "hackerfeed-preview-pr-5" },
+	]);
+	await mintPreviewToken(cf, { pr: 17, now: NOW });
+	expect(
+		requests.filter((r) => r.method === "DELETE").map((r) => r.path),
+	).toEqual(["/tokens/old"]);
+});
+
+it("treats an already deleted token as revoked, and fails on other errors", async () => {
+	await expect(
+		revokePreviewToken(fakeCloudflare([], 404).cf, "gone"),
+	).resolves.toBeUndefined();
+	await expect(
+		revokePreviewToken(fakeCloudflare([], 403).cf, "x"),
+	).rejects.toThrow("DELETE /tokens/x: 1 nope");
+});
+
+it("seals the token so only the key opens it", () => {
+	const sealed = seal("secret-value", KEY);
+	expect(sealed).not.toContain("secret-value");
+	expect(open(sealed, KEY)).toBe("secret-value");
+	expect(() => open(sealed, "cd".repeat(32))).toThrow();
+});
+
+it("names the same Worker and permission groups as the rest of infra", () => {
+	expect(PREVIEW_PARENT).toBe(stages.dev.workers.web);
+	for (const [name, id] of Object.entries(PERMISSION_GROUPS)) {
+		expect(
+			PERMISSION_GROUPS_BY_NAME[name as keyof typeof PERMISSION_GROUPS].id,
+		).toBe(id);
+	}
+});
