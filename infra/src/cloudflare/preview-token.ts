@@ -146,9 +146,6 @@ export async function mintPreviewToken(
 	cf: Cloudflare,
 	props: { pr: number; now: Date },
 ) {
-	await sweepExpiredPreviewTokens(cf, props.now).catch((error: Error) =>
-		console.log(`::warning::Expired preview tokens remain: ${error.message}`),
-	);
 	const tag = await workerTag(cf, PREVIEW_PARENT);
 	const { result } = await call<Token>(cf, "/tokens", {
 		method: "POST",
@@ -158,6 +155,9 @@ export async function mintPreviewToken(
 			expires_on: cloudflareTime(new Date(props.now.getTime() + LIFETIME_MS)),
 		},
 	});
+	await sweepExpiredPreviewTokens(cf, props.now).catch((error: Error) =>
+		console.log(`::warning::Expired preview tokens remain: ${error.message}`),
+	);
 	if (!result.value) throw new Error("Cloudflare returned no token value");
 	return { id: result.id, value: result.value };
 }

@@ -105,7 +105,7 @@ it("mints a five-minute token that can only upload the dev web Worker", async ()
 	});
 });
 
-it("deletes expired preview tokens before minting, and nothing else", async () => {
+it("deletes expired preview tokens after minting, and nothing else", async () => {
 	const { cf, requests } = fakeCloudflare([
 		{
 			id: "old",
