@@ -4,6 +4,7 @@ name: Upload preview
 # meets files: the static demo the Preview workflow built. The token job holds
 # the credential that mints tokens and runs nothing but preview-token.ts; the
 # upload job gets a five-minute token for the dev web Worker, revoked after.
+# Actions in the jobs that hold that credential are pinned by commit.
 on:
   workflow_run:
     workflows: [Preview on Cloudflare]
@@ -17,23 +18,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Holds no secrets. A token is minted only for an open pull request against
-  # master whose head is still the commit the demo was built from.
-  check:
+  # Mints only for an open pull request against master whose head is still
+  # the commit the demo was built from. The check runs in this job, so
+  # re-running it alone checks again.
+  token:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.pull_requests[0] != null &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    environment: preview-token
     permissions:
       actions: read
+      contents: read
       pull-requests: read
-    env:
-      RUN_ID: ${{ github.event.workflow_run.id }}
-      RUN_SHA: ${{ github.event.workflow_run.head_sha }}
-      RUN_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
-      GH_TOKEN: ${{ github.token }}
+    outputs:
+      id: ${{ steps.mint.outputs.id }}
+      sealed: ${{ steps.mint.outputs.sealed }}
     steps:
       - name: Check the pull request and its demo
         run: |
@@ -49,18 +51,13 @@ jobs:
             echo "Run ${RUN_ID} has no preview-site artifact" >&2
             exit 1
           }
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          GH_TOKEN: ${{ github.token }}
 
-  token:
-    needs: [check]
-    runs-on: ubuntu-latest
-    environment: preview-token
-    permissions:
-      contents: read
-    outputs:
-      id: ${{ steps.mint.outputs.id }}
-      sealed: ${{ steps.mint.outputs.sealed }}
-    steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -69,7 +66,7 @@ jobs:
             infra/preview-token.ts
             infra/src/cloudflare/preview-token.ts
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -137,14 +134,15 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
-      # The token can only upload versions of the dev web Worker. State stays
-      # on this runner.
+      # The token reaches only the dev web Worker, plus read access to the
+      # account's Worker scripts. State stays on this runner.
       - name: Upload preview version
         working-directory: infra
         run: |
           CLOUDFLARE_API_TOKEN=$(node preview-token.ts open)
           echo "::add-mask::$CLOUDFLARE_API_TOKEN"
           export CLOUDFLARE_API_TOKEN
+          unset SEALED_TOKEN PREVIEW_TOKEN_KEY
           bunx alchemy deploy preview.run.ts --stage "pr-${PR_NUMBER}" --yes --no-input
           bunx alchemy state read --config preview.run.ts "hackerfeed-preview/pr-${PR_NUMBER}/output" --no-input --log-level none > "$RUNNER_TEMP/preview.json"
         env:
@@ -187,7 +185,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -196,7 +194,7 @@ jobs:
             infra/preview-token.ts
             infra/src/cloudflare/preview-token.ts
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 

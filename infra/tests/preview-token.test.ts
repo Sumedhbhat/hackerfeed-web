@@ -8,6 +8,7 @@ import {
 	PREVIEW_PARENT,
 	revokePreviewToken,
 	seal,
+	sweepExpiredPreviewTokens,
 } from "../src/cloudflare/preview-token.ts";
 import { stages } from "../src/stages.ts";
 
@@ -117,6 +118,11 @@ it("deletes expired preview tokens before minting, and nothing else", async () =
 			expires_on: "2026-12-22T10:04:00Z",
 		},
 		{ id: "other", name: "deploy", expires_on: "2026-01-01T00:00:00Z" },
+		{
+			id: "manual",
+			name: "hackerfeed-preview-manual",
+			expires_on: "2026-01-01T00:00:00Z",
+		},
 		{ id: "forever", name: "hackerfeed-preview-pr-5" },
 	]);
 	await mintPreviewToken(cf, { pr: 17, now: NOW });
@@ -142,6 +148,28 @@ it("reads every page of tokens, expired ones included, 50 at a time", async () =
 		expect(r.query.get("include_expired")).toBe("true");
 	}
 	expect(requests.filter((r) => r.method === "DELETE")).toHaveLength(120);
+});
+
+it("tries every expired token even when one can't be deleted", async () => {
+	const { cf, requests } = fakeCloudflare(
+		[
+			{
+				id: "a",
+				name: "hackerfeed-preview-pr-1",
+				expires_on: "2026-12-22T09:00:00Z",
+			},
+			{
+				id: "b",
+				name: "hackerfeed-preview-pr-2",
+				expires_on: "2026-12-22T09:00:00Z",
+			},
+		],
+		403,
+	);
+	await expect(sweepExpiredPreviewTokens(cf, NOW)).rejects.toThrow(
+		"Could not delete a, b",
+	);
+	expect(requests.filter((r) => r.method === "DELETE")).toHaveLength(2);
 });
 
 it("still mints when cleaning up old tokens fails", async () => {

@@ -46,24 +46,34 @@ A token that can create tokens can create any token, so the minter is the
 most powerful credential here. It lives only in `preview-token`, which no job
 that touches pull request files uses, and it is created by hand so it never
 enters Alchemy's state, which the dev token can read. Upload preview runs
-four jobs, each on its own runner (any step can read every secret its job
+three jobs, each on its own runner (any step can read every secret its job
 holds, so the split is per job, not per step):
 
-1. `check` holds no secrets and stops the run unless the pull request is
-   open against master, its head is still the commit the demo was built
-   from, and the demo artifact exists, so no token is minted for a stale or
-   closed pull request.
-2. `token` (`preview-token`) checks out only `infra/preview-token.ts` and its
-   module, installs nothing, deletes preview tokens that have expired, and
-   creates `hackerfeed-preview-pr-<number>`: Individual Workers Editor on
+1. `token` (`preview-token`) first checks that the pull request is open
+   against master, that its head is still the commit the demo was built
+   from, and that the demo artifact exists; otherwise nothing is minted. The
+   check is in the same job, so re-running `token` alone checks again. It
+   then checks out only `infra/preview-token.ts` and its module with actions
+   pinned by commit, installs nothing, deletes expired
+   `hackerfeed-preview-pr-*` tokens, and creates `hackerfeed-preview-pr-<number>`: Individual Workers Editor on
    `hackerfeed-web-dev` plus Workers Scripts Read, expiring after five
    minutes. GitHub drops job outputs that contain secrets, so it passes the
    token on sealed (AES-256-GCM) with `PREVIEW_TOKEN_KEY`.
-3. `upload` (`preview`) opens it and uploads the demo.
-4. `revoke` (`preview-token`) deletes the token, whatever `upload` did.
+2. `upload` (`preview`) opens it, drops the key from its environment, and
+   uploads the demo.
+3. `revoke` (`preview-token`) deletes the token, whatever `upload` did.
 
-The upload job therefore holds at most one five-minute token for the dev web
-Worker; the key alone opens nothing. A cancelled run's token expires and is
+The upload job therefore holds at most one five-minute token. Individual
+Workers Editor lets it deploy, configure and set secrets on
+`hackerfeed-web-dev`, not only upload versions, and Workers Scripts Read lets
+it read every Worker's code in the account; the old stored token had the same
+reach. The key alone opens nothing, but sealed tokens appear in the public
+run logs, so a stolen key would open later runs' tokens while they last: if
+it leaks, replace it (below).
+
+Who can mint is who can change master's workflows: the owner, admins (the
+ruleset lets them merge without code-owner review), and the Manage access
+app. No other workflow may declare `environment: preview-token`. A cancelled run's token expires and is
 deleted by the next `token` job. To retry a preview, use **Re-run all jobs**:
 re-running only `upload` reuses a token that has already been revoked.
 
@@ -106,7 +116,8 @@ which only the Manage access workflow does.
 - Pull request code never runs next to a token. The Preview workflow builds
   the static demo with no secrets; Upload preview runs master's code, checks
   that the files came from the pull request's head, and uploads them with a
-  five-minute token that can only touch `hackerfeed-web-dev`. The credential
+  five-minute token that reaches only `hackerfeed-web-dev` (and reads Worker
+  scripts). The credential
   that mints it never shares a runner with those files.
 - Each deploy job builds before any step holds a token, and passes each token
   only to the steps that use it.
@@ -167,12 +178,31 @@ A Worker can be rolled back from the dashboard's deployment list. PR previews
 no longer upload to production Workers, so the previous deployment there is
 always the previous release.
 
+## Turn on minted previews
+
+Do these in order. Until step 1, a `preview-token` environment created by a
+workflow run accepts every branch, and any pusher could read a minter stored
+there.
+
+1. Create the `preview-token` environment limited to the `master` branch, or
+   approve a production deploy so Alchemy creates it. Check its branch policy
+   under **Settings** > **Environments** before going on.
+2. Approve a production deploy, which writes `PREVIEW_TOKEN_KEY` to `preview`
+   and `preview-token`.
+3. Create the preview minter (see the table above) and store it, with
+   `CLOUDFLARE_ACCOUNT_ID`, in `preview-token`.
+4. Remove **Account API Tokens: Edit** from the production token, so the
+   minter is the only credential that can create tokens.
+5. Open or update a pull request and check that it gets a preview, then
+   that **Account API Tokens** lists no leftover `hackerfeed-preview-pr-*`
+   token.
+
 ## Rotate or revoke
 
 Each preview token is deleted when its upload finishes and expires five
-minutes after it was created. The sealing key is never rotated on its own: it
-opens nothing without a run's job outputs. To replace it, change the `Random`
-id in `infra/src/github/preview.ts`.
+minutes after it was created. If the sealing key may have leaked, replace it
+by changing the `Random` id in `infra/src/github/preview.ts` and deploying
+production; tokens sealed with the old key can no longer be opened.
 
 Rotate the stored Cloudflare tokens, including the preview minter, WorkOS keys and the GitHub App key by
 hand: create the replacement, update the secret, run the workflow, then revoke

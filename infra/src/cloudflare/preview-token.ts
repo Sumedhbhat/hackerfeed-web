@@ -6,7 +6,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 const API = "https://api.cloudflare.com/client/v4";
 
 export const PREVIEW_PARENT = "hackerfeed-web-dev";
-export const TOKEN_PREFIX = "hackerfeed-preview-";
+export const TOKEN_PREFIX = "hackerfeed-preview-pr-";
 export const LIFETIME_MS = 5 * 60_000;
 export const PERMISSION_GROUPS = {
 	"Individual Workers Editor": "7e79ec33834341f28dd431ab73884400",
@@ -133,7 +133,12 @@ export async function sweepExpiredPreviewTokens(cf: Cloudflare, now: Date) {
 			token.expires_on !== undefined &&
 			Date.parse(token.expires_on) <= now.getTime(),
 	);
-	for (const token of expired) await revokePreviewToken(cf, token.id);
+	const failed: string[] = [];
+	for (const token of expired) {
+		await revokePreviewToken(cf, token.id).catch(() => failed.push(token.id));
+	}
+	if (failed.length > 0)
+		throw new Error(`Could not delete ${failed.join(", ")}`);
 	return expired.length;
 }
 
@@ -148,7 +153,7 @@ export async function mintPreviewToken(
 	const { result } = await call<Token>(cf, "/tokens", {
 		method: "POST",
 		body: {
-			name: `${TOKEN_PREFIX}pr-${props.pr}`,
+			name: `${TOKEN_PREFIX}${props.pr}`,
 			policies: previewPolicies(cf.accountId, tag),
 			expires_on: cloudflareTime(new Date(props.now.getTime() + LIFETIME_MS)),
 		},
