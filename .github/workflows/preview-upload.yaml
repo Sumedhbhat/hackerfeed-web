@@ -1,7 +1,9 @@
 name: Upload preview
 
-# Runs master's code, never the pull request's, so the preview token only ever
-# meets files: the static demo the Preview workflow built.
+# Runs master's code, never the pull request's, so a Cloudflare token only ever
+# meets files: the static demo the Preview workflow built. The token job holds
+# the credential that mints tokens and runs nothing but preview-token.ts; the
+# upload job gets a five-minute token for the dev web Worker, revoked after.
 on:
   workflow_run:
     workflows: [Preview on Cloudflare]
@@ -15,12 +17,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  upload:
+  token:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.pull_requests[0] != null &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: preview-token
+    permissions:
+      contents: read
+    outputs:
+      id: ${{ steps.mint.outputs.id }}
+      sealed: ${{ steps.mint.outputs.sealed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            infra/package.json
+            infra/preview-token.ts
+            infra/src/cloudflare/preview-token.ts
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Mint upload token
+        id: mint
+        run: node infra/preview-token.ts mint
+        env:
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PREVIEW_TOKEN_KEY: ${{ secrets.PREVIEW_TOKEN_KEY }}
+
+  upload:
+    needs: [token]
     runs-on: ubuntu-latest
     environment: preview
     permissions:
@@ -74,17 +108,21 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
-      # The preview token can only upload versions of the dev web Worker. State
-      # stays on this runner.
+      # The token can only upload versions of the dev web Worker. State stays
+      # on this runner.
       - name: Upload preview version
         working-directory: infra
         run: |
+          CLOUDFLARE_API_TOKEN=$(node preview-token.ts open)
+          echo "::add-mask::$CLOUDFLARE_API_TOKEN"
+          export CLOUDFLARE_API_TOKEN
           bunx alchemy deploy preview.run.ts --stage "pr-${PR_NUMBER}" --yes --no-input
           bunx alchemy state read --config preview.run.ts "hackerfeed-preview/pr-${PR_NUMBER}/output" --no-input --log-level none > "$RUNNER_TEMP/preview.json"
         env:
           DO_NOT_TRACK: "1"
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SEALED_TOKEN: ${{ needs.token.outputs.sealed }}
+          PREVIEW_TOKEN_KEY: ${{ secrets.PREVIEW_TOKEN_KEY }}
           CLOUDFLARE_WORKERS_SUBDOMAIN: kgqk4vdcfq
 
       - name: Comment preview URL on PR
@@ -111,3 +149,31 @@ jobs:
           else
             gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -f body="$body"
           fi
+
+  revoke:
+    needs: [token, upload]
+    if: always() && needs.token.result == 'success'
+    runs-on: ubuntu-latest
+    environment: preview-token
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            infra/package.json
+            infra/preview-token.ts
+            infra/src/cloudflare/preview-token.ts
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Revoke upload token
+        run: node infra/preview-token.ts revoke
+        env:
+          TOKEN_ID: ${{ needs.token.outputs.id }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
