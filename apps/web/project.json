@@ -3,17 +3,33 @@
 	"name": "web",
 	"projectType": "application",
 	"sourceRoot": "apps/web/src",
-	"tags": ["scope:web", "type:app"],
+	"tags": [
+		"scope:web",
+		"type:app"
+	],
 	"targets": {
 		"typecheck": {},
 		"test": {},
 		"build": {
 			"command": "vite build",
-			"options": { "cwd": "{projectRoot}" }
+			"options": {
+				"cwd": "{projectRoot}"
+			}
+		},
+		"build-dev": {
+			"command": "vite build --mode dev",
+			"options": {
+				"cwd": "{projectRoot}"
+			}
 		},
 		"build-demo": {
 			"command": "vite build",
-			"options": { "cwd": "{projectRoot}", "env": { "VITE_DEMO_DATA": "true" } }
+			"options": {
+				"cwd": "{projectRoot}",
+				"env": {
+					"VITE_DEMO_DATA": "true"
+				}
+			}
 		}
 	}
 }

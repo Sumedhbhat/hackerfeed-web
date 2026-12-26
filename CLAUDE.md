@@ -20,7 +20,7 @@ Every feature should serve this goal.
 ### Priorities
 
 - **Security and privacy.** This is one of the most important things. A person's data is their own, and only they should be able to see or work with it. No one should ever get access to another user's data. Every feature you build must keep the user's data protected.
-- **Recoverable.** Every feature needs a way back if it goes wrong, and every merge should be revertable if I want to undo it. That is why the project uses database migrations and Terraform.
+- **Recoverable.** Every feature needs a way back if it goes wrong, and every merge should be revertable if I want to undo it. That is why the project uses database migrations and Alchemy.
 - **Fast.** The app should feel snappy. If a feature adds 1% convenience but costs 30% more time or compute, leave it out.
 - **Easy to use.** Finding, saving and reading an article/paper should be quick and obvious.
 - **Works as well on mobile as on desktop.** Neither is secondary; check UI changes at both sizes.
@@ -36,7 +36,7 @@ HackerFeed is a Bun + Nx monorepo deployed as two Cloudflare Workers.
   - `auth` ① verifies the WorkOS token and resolves the reader once per request into a principal (`appUserId`, `workosUserId`, `role`). WorkOS only proves identity; every reader has the `base-user` role until roles are stored in D1. It provides `authed`, the builder every controller starts from.
   - `features` ② holds every domain as a folder named after its `entity-state` folder, each with `controller.ts` (the only file that knows oRPC), `service.ts` (takes `appUserId`) and `repository.ts`, plus `router.ts`, which lists the controllers.
   - `pipeline` ③ turns that router into the HTTP API and the demo's in-memory API: batching, a Sentry span per procedure, and domain-error mapping.
-  - `database` holds the Drizzle client and the migrations.
+  - `database` holds the migrations and the two database providers: D1 (`./client`) for production and the preview's in-memory SQLite (`./in-memory`). Both return `DatabaseContext`, the only database type the API uses, so every preview-versus-production difference stays in this library.
 - **`packages/`** also holds code both sides use: `entity-state` (every shared model, one folder per domain: schemas, the oRPC contract, Drizzle tables, feature-flag names) and `runtime` (logger and similar), and web-only code: `ui` (atoms and molecules) and `error-policy` (turns a failure into what the reader sees, logged once). Packages import each other only through their `package.json` `exports`, never by relative path.
 - **Boundaries**: every Nx project has a `scope:` tag (`api`, `web`, `shared`, `infra`, `tooling`) and a `type:` tag that ranks it: app, pipeline, feature, auth, database, util, contract. A project may depend only on ranks below its own, and web reaches the API only through the pipeline. `@nx/conformance` will enforce this once Nx is on 24.1 (ADR 0002). Fix a conflict by restructuring, never with an exception.
 
@@ -54,8 +54,9 @@ HackerFeed is a Bun + Nx monorepo deployed as two Cloudflare Workers.
 
 ### Deploys and recovery
 
-- Database changes go in migrations under `packages/api/database/migrations`, run as their own CI step.
-- Terraform in `infra/` manages Cloudflare resources only and runs only in CI. It doesn't deploy code or run migrations; Wrangler deploys the Workers.
+- Database changes go in migrations under `packages/api/database/migrations`; Alchemy applies them to each stage's database on deploy.
+- Everything deployed is code in `infra/`, applied only by CI with Alchemy: the `dev` and `prod` stages (`infra/app.run.ts`: D1, both Workers, WorkOS sign-in URLs, configured in `infra/src/stages.ts`), the repository (`infra/repo.run.ts`: GitHub environments, master ruleset, collaborators from `infra/people.json`) and PR previews (`infra/preview.run.ts`). `apps/*/wrangler.jsonc` configure local development only. Master deploys dev, then prod after approval. To add a resource, follow `infra/README.md`; for credentials, `docs/infrastructure-runbook.md`. Access changes go in `infra/people.json` through a pull request; the owner can use the Manage access workflow instead.
+- Files stay under 500 lines (Biome enforces it). Split by meaning, not by line count.
 
 ## Commands
 

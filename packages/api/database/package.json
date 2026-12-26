@@ -4,7 +4,7 @@
 	"type": "module",
 	"exports": {
 		"./client": "./src/client.ts",
-		"./migrations": "./src/migrations.ts",
+		"./in-memory": "./src/in-memory.ts",
 		"./testing": "./src/testing/local-d1.ts"
 	},
 	"scripts": {
@@ -12,10 +12,13 @@
 	},
 	"dependencies": {
 		"@hackerfeed/entity-state": "workspace:*",
-		"drizzle-orm": "^0.45.3"
+		"drizzle-orm": "^0.45.3",
+		"sql.js": "1.17.0"
 	},
 	"devDependencies": {
+		"@types/sql.js": "1.16.1",
 		"drizzle-kit": "^0.31.11",
+		"vitest": "^5.1.1",
 		"wrangler": "^4.168.0"
 	}
 }

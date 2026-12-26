@@ -5,13 +5,15 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "packages/api/*"
+    "packages/api/*",
+    "infra"
   ],
   "scripts": {
     "postinstall": "sh scripts/install-git-hooks.sh",
     "dev": "bun run --filter '@hackerfeed/web' --filter '@hackerfeed/api' dev",
     "dev:demo": "bun run --cwd apps/web dev:demo",
-    "build": "nx run-many -t build -p web,api",
+    "build": "nx run-many -t build -p web,api,api-database",
+    "build:dev": "nx run-many -t build -p api,api-database && nx run web:build-dev",
     "build:demo": "nx run web:build-demo",
     "preview": "bun run --cwd apps/web preview",
     "preview:private": "bun run --cwd apps/web preview:private",
@@ -35,7 +37,9 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@types/node": "^26.6.10",
+    "@types/sql.js": "1.16.1",
     "nx": "23.3.0",
+    "sql.js": "1.17.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.1",
     "wrangler": "^4.168.0"

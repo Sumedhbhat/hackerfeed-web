@@ -5,32 +5,26 @@ import {
 	drizzle,
 } from "drizzle-orm/d1";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
-import {
-	type AsyncBatchRemoteCallback,
-	type AsyncRemoteCallback,
-	drizzle as drizzleRemote,
-} from "drizzle-orm/sqlite-proxy";
 
 export type D1DatabaseBinding = AnyD1Database;
 
-/** Any async SQLite database with the app's tables: D1, or the demo's in-memory copy. */
-export type DatabaseContext = BaseSQLiteDatabase<
-	"async",
-	unknown,
-	typeof schema
-> &
-	Pick<DrizzleD1Database<typeof schema>, "batch">;
+/**
+ * The app's tables on D1 or the in-memory SQLite, limited to what both
+ * answer alike: raw `all`/`get` on a `sql` template return objects on D1 but
+ * arrays through sqlite-proxy, and D1 rejects `transaction`.
+ *
+ * A read inside `batch` must give every selected column a distinct SQL name
+ * (`sql\`${column}\`.as("name")`): D1 maps batch rows through objects, so a
+ * join selecting two `id` columns keeps only one of them.
+ */
+export type DatabaseContext = Omit<
+	BaseSQLiteDatabase<"async", unknown, typeof schema> &
+		Pick<DrizzleD1Database<typeof schema>, "batch">,
+	"all" | "get" | "transaction"
+>;
 
 export function createDatabaseContext(
 	binding: D1DatabaseBinding,
 ): DatabaseContext {
 	return drizzle(binding, { schema });
-}
-
-/** A database reached through callbacks: the demo's in-memory SQLite. */
-export function createRemoteDatabaseContext(
-	run: AsyncRemoteCallback,
-	batch: AsyncBatchRemoteCallback,
-): DatabaseContext {
-	return drizzleRemote(run, batch, { schema });
 }
