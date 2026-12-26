@@ -1,4 +1,3 @@
-import { hackerNewsStorySchema } from "@hackerfeed/entity-state/favorites";
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import { reportError } from "@hackerfeed/error-policy";
 import { useEffect, useRef } from "react";
@@ -10,10 +9,15 @@ import { getFavorites } from "#/lib/favorites-store";
 import { getApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
 
-export function getMigratableLocalFavorites(): HackerNewsStoryRecord[] {
-	return getFavorites().filter((story): story is HackerNewsStoryRecord => {
-		return hackerNewsStorySchema.safeParse(story).success;
-	});
+export async function getMigratableLocalFavorites(): Promise<
+	HackerNewsStoryRecord[]
+> {
+	const favorites = getFavorites();
+	if (favorites.length === 0) return [];
+	const { isHackerNewsStory } = await import(
+		"@hackerfeed/entity-state/favorites"
+	);
+	return favorites.filter((story) => isHackerNewsStory(story));
 }
 
 export function useLocalFavoritesMigration(): void {
@@ -36,7 +40,7 @@ export function useLocalFavoritesMigration(): void {
 
 		async function migrateLocalFavorites() {
 			try {
-				const stories = getMigratableLocalFavorites();
+				const stories = await getMigratableLocalFavorites();
 
 				if (stories.length > 0) {
 					await getApiClient().favorites.importLocal({

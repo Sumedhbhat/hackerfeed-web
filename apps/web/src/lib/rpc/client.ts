@@ -1,22 +1,38 @@
-import { createORPCClient } from "@orpc/client";
+import {
+	type ApiClient,
+	createApiClient,
+} from "@hackerfeed/entity-state/client";
 import { env } from "#/env";
 import { getApiHeaders } from "#/lib/auth/authkit";
-import { type ApiClient, type ApiLink, createHttpLink } from "./http-link";
 
-// Dynamic import keeps fixtures out of production chunks.
-const demoLink: ApiLink = {
-	call: async (path, input) =>
-		(await import("./demo")).callDemoApi(path, input),
-};
+export type { ApiClient } from "@hackerfeed/entity-state/client";
+
+// Dynamic imports keep Effect out of the first bundle, and fixtures out of
+// production altogether.
+const loadCall = async () =>
+	import.meta.env.VITE_DEMO_DATA === "true"
+		? (await import("./demo")).createDemoCall()
+		: (await import("./http-call")).createHttpCall(
+				env.VITE_API_URL,
+				getApiHeaders,
+			);
+
+let call: ReturnType<typeof loadCall> | undefined;
+
+function getCall() {
+	call ??= loadCall().catch((error) => {
+		call = undefined;
+		throw error;
+	});
+	return call;
+}
 
 let client: ApiClient | undefined;
 
 /** The app's one API client, so calls made together can share a request. */
 export function getApiClient(): ApiClient {
-	client ??= createORPCClient(
-		import.meta.env.VITE_DEMO_DATA === "true"
-			? demoLink
-			: createHttpLink(env.VITE_API_URL, getApiHeaders),
+	client ??= createApiClient(async (tag, input, options) =>
+		(await getCall())(tag, input, options),
 	);
 	return client;
 }

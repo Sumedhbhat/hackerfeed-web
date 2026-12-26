@@ -1,10 +1,10 @@
 import {
 	DEFAULT_PALETTE,
+	PALETTE_BASE_ROLES,
 	type Palette,
 	type PaletteColors,
-	paletteSchema,
+	THEME_MODES,
 	type ThemeMode,
-	themeModeSchema,
 } from "@hackerfeed/entity-state/appearance";
 import { Store } from "@tanstack/store";
 import { z } from "zod";
@@ -78,7 +78,22 @@ export const APPEARANCE_CACHE_KEY = "hackerfeed:appearance";
 /** Where the mode lived before it was saved to the account. */
 export const LEGACY_MODE_KEY = "theme";
 
-const cacheSchema = z.object({ mode: themeModeSchema, palette: paletteSchema });
+const themeModeSchema = z.enum(THEME_MODES);
+const hexColorSchema = z.string().regex(/^#[0-9A-F]{6}$/);
+
+// This device's own copy, read before first paint: the API's schemas would
+// put Effect in the first bundle.
+const cacheSchema: z.ZodType<Appearance> = z.object({
+	mode: themeModeSchema,
+	palette: z.object({
+		id: z.string(),
+		name: z.string(),
+		baseRole: z.enum(PALETTE_BASE_ROLES),
+		baseColor: hexColorSchema,
+		accentColor: hexColorSchema,
+		builtIn: z.boolean(),
+	}),
+});
 
 export function readCachedAppearance(): Appearance | null {
 	try {

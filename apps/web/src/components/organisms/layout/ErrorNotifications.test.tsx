@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/client";
 import {
 	act,
 	cleanup,
@@ -16,14 +15,14 @@ vi.mock("@hackerfeed/runtime/logger", () => ({
 	logger: { error: vi.fn(() => CLIENT_TRACE_ID), warn: vi.fn() },
 }));
 
-import { reportError } from "@hackerfeed/error-policy";
+import { ApiError, reportError } from "@hackerfeed/error-policy";
 import { attachServerTraceId } from "@hackerfeed/error-policy/server-trace";
 import { ToastProvider } from "@hackerfeed/ui/atoms/Toast";
 import { ui } from "@hackerfeed/ui/testing/roles";
 import { ErrorNotifications } from "./ErrorNotifications";
 
 function serverError() {
-	const error = new ORPCError("INTERNAL_SERVER_ERROR");
+	const error = new ApiError({ kind: "http", status: 500 });
 	attachServerTraceId(error, SERVER_TRACE_ID);
 	return error;
 }

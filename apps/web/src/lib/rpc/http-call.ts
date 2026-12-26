@@ -1,98 +1,64 @@
-import type { ApiContract } from "@hackerfeed/entity-state/contract";
+import type { Call } from "@hackerfeed/entity-state/client";
+import { InternalError } from "@hackerfeed/entity-state/contract";
+import { createRpcCall } from "@hackerfeed/entity-state/rpc-call";
+import { ApiError } from "@hackerfeed/error-policy";
 import { attachServerTraceId } from "@hackerfeed/error-policy/server-trace";
-import {
-	readServerTraceId,
-	SERVER_TRACE_ID_HEADER,
-} from "@hackerfeed/runtime/trace-headers";
-import {
-	type ClientLink,
-	COMMON_ORPC_ERROR_DEFS,
-	type CommonORPCErrorCode,
-	ORPCError,
-} from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
-import { BatchLinkPlugin } from "@orpc/client/plugins";
-import type { ContractRouterClient } from "@orpc/contract";
+import { SERVER_TRACE_ID_HEADER } from "@hackerfeed/runtime/trace-headers";
+import { Predicate } from "effect";
+import { HttpClientError } from "effect/http";
+import { RpcClientError } from "effect/rpc";
 
-export type ApiClient = ContractRouterClient<ApiContract>;
-
-/** Per call: where the link leaves the trace ID of the response it got. */
-type CallContext = { response?: { serverTraceId?: string } };
-
-/** Answers every call: the HTTP link to the API, or the demo's. */
-export type ApiLink = ClientLink<CallContext>;
-
-const BATCH_HEADER = "x-orpc-batch";
-
-function codeFor(status: number): CommonORPCErrorCode {
-	const match = Object.entries(COMMON_ORPC_ERROR_DEFS).find(
-		([, definition]) => definition.status === status,
-	);
-	return (
-		(match?.[0] as CommonORPCErrorCode | undefined) ?? "INTERNAL_SERVER_ERROR"
-	);
-}
-
-/**
- * A batch the API turned away as a whole (its 401 before routing, or a 500
- * outside oRPC) isn't in batch format, so every call in it gets this error.
- */
-function batchRejection(response: Response) {
-	const error = new ORPCError(codeFor(response.status), {
-		status: response.status,
-	});
-	attachServerTraceId(error, readServerTraceId(response));
+function withTraceId(error: ApiError, traceId: string | undefined) {
+	attachServerTraceId(error, traceId);
 	return error;
 }
 
+/** The API client's failure as the rest of the app knows it, with the Worker's trace ID if it answered. */
+function toApiError(error: unknown): unknown {
+	if (error instanceof InternalError)
+		return withTraceId(
+			new ApiError({ kind: "http", status: 500 }, error),
+			error.traceId,
+		);
+	if (!(error instanceof RpcClientError.RpcClientError))
+		return Predicate.hasProperty(error, "_tag")
+			? new ApiError({ kind: "api", tag: String(error._tag) }, error)
+			: error;
+
+	const { reason } = error;
+	if (!(reason instanceof HttpClientError.HttpClientErrorSchema)) return error;
+	const { cause } = reason;
+	if (cause instanceof HttpClientError.StatusCodeError)
+		return withTraceId(
+			new ApiError({ kind: "http", status: cause.response.status }, cause),
+			cause.response.headers[SERVER_TRACE_ID_HEADER],
+		);
+	return reason.kind === "TransportError"
+		? new ApiError({ kind: "network" }, cause)
+		: error;
+}
+
 /**
- * Credentials are set once per HTTP request, not per call, so a batch never
- * carries two tokens: the API authenticates only the outer request.
+ * Calls the API over HTTP. Credentials are set once per request, not per
+ * call: the API authenticates only the request.
  */
-export function createHttpLink(
+export function createHttpCall(
 	apiUrl: string,
 	getHeaders: () => Promise<Record<string, string>>,
-): ApiLink {
-	const url = new URL("/api/rpc", apiUrl).href;
-	return new RPCLink<CallContext>({
-		url,
-		fetch: async (request, init) => {
-			const headers = new Headers(request.headers);
+): Call {
+	const call = createRpcCall({
+		url: new URL("/api/rpc", apiUrl).href,
+		fetch: async (request) => {
 			for (const [name, value] of Object.entries(await getHeaders()))
-				headers.set(name, value);
-			const response = await fetch(new Request(request, { headers }), init);
-			if (request.headers.has(BATCH_HEADER) && !response.ok)
-				throw batchRejection(response);
-			return response;
+				request.headers.set(name, value);
+			return fetch(request);
 		},
-		interceptors: [
-			async ({ next, ...options }) => {
-				const response: CallContext["response"] = {};
-				try {
-					return await next({
-						...options,
-						context: { ...options.context, response },
-					});
-				} catch (error) {
-					attachServerTraceId(error, response.serverTraceId);
-					throw error;
-				}
-			},
-		],
-		clientInterceptors: [
-			async ({ next, context }) => {
-				const response = await next();
-				const traceId = response.headers[SERVER_TRACE_ID_HEADER];
-				if (context.response && typeof traceId === "string")
-					context.response.serverTraceId = traceId;
-				return response;
-			},
-		],
-		plugins: [
-			new BatchLinkPlugin({
-				url: `${url}/__batch__`,
-				groups: [{ condition: () => true, context: {} }],
-			}),
-		],
 	});
+	return async (tag, input, options) => {
+		try {
+			return await call(tag, input, options);
+		} catch (error) {
+			throw toApiError(error);
+		}
+	};
 }

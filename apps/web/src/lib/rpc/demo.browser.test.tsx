@@ -1,8 +1,3 @@
-import { readingDaysOutputSchema } from "@hackerfeed/entity-state/analytics";
-import { favoriteStoriesOutputSchema } from "@hackerfeed/entity-state/favorites";
-import { paperFavoritesListOutputSchema } from "@hackerfeed/entity-state/paper-favorites";
-import { paperEditionOutputSchema } from "@hackerfeed/entity-state/papers";
-import { storiesLastViewedOutputSchema } from "@hackerfeed/entity-state/view-activity";
 import { render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { dailyPapers } from "#/demo-data/entities/daily-papers";
@@ -32,9 +27,7 @@ describe("fixture demo", () => {
 			.mockRejectedValue(new Error("No backend"));
 		const { getApiClient } = await import("./client");
 		const first = getApiClient();
-		const seed = favoriteStoriesOutputSchema.parse(
-			await first.favorites.list(),
-		);
+		const seed = await first.favorites.list();
 		expect(seed).toHaveLength(3);
 		await first.favorites.remove({ hnStoryId: seed[0].id });
 		const second = getApiClient();
@@ -59,19 +52,15 @@ describe("fixture demo", () => {
 		try {
 			const api = await createDemoApi();
 			const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-			const days = readingDaysOutputSchema.parse(
-				await api.analytics.readingDays({ timeZone }),
-			);
+			const days = await api.analytics.readingDays({ timeZone });
 			expect(days.at(-1)).toMatchObject({
 				date: new Intl.DateTimeFormat("en-CA", { timeZone }).format(now),
 				stories: 6,
 				papers: 4,
 			});
-			const views = storiesLastViewedOutputSchema.parse(
-				await api.views.storiesLastViewed({
-					hnStoryIds: stories.rows.map((story) => story.hnStoryId),
-				}),
-			);
+			const views = await api.views.storiesLastViewed({
+				hnStoryIds: stories.rows.map((story) => story.hnStoryId),
+			});
 			expect(views).toHaveLength(6);
 			expect(views.filter(({ lastViewedAt }) => lastViewedAt > now)).toEqual(
 				[],
@@ -83,9 +72,7 @@ describe("fixture demo", () => {
 
 	it("serves the demo day's paper edition, authors, keywords and saved papers", async () => {
 		const api = await createDemoApi();
-		const edition = paperEditionOutputSchema.parse(
-			await api.papers.edition({}),
-		);
+		const edition = await api.papers.edition({});
 		expect(edition.papers).toHaveLength(dailyPapers.length);
 		const withKeywords = dailyPapers.find(
 			({ paper }) => paper.keywords.length > 0 && paper.authors.length > 0,
@@ -103,15 +90,11 @@ describe("fixture demo", () => {
 				matchesFilters(paper, author.name, keyword),
 			),
 		).toBe(true);
-		const first = paperFavoritesListOutputSchema.parse(
-			await api.paperFavorites.list({ limit: 1 }),
-		);
-		const second = paperFavoritesListOutputSchema.parse(
-			await api.paperFavorites.list({
-				limit: 1,
-				cursor: first.nextCursor ?? undefined,
-			}),
-		);
+		const first = await api.paperFavorites.list({ limit: 1 });
+		const second = await api.paperFavorites.list({
+			limit: 1,
+			cursor: first.nextCursor ?? undefined,
+		});
 		expect(second.items[0].arxivId).not.toBe(first.items[0].arxivId);
 		await expect(
 			api.paperFavorites.add({ arxivId: "9999.99999" }),

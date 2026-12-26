@@ -1,6 +1,5 @@
-import { ORPCError } from "@orpc/client";
 import { describe, expect, it } from "vitest";
-import { classifyApiError } from "./classify";
+import { ApiError, classifyApiError } from "./classify";
 
 describe("classifyApiError", () => {
 	it("names a request that never reached the API", () => {
@@ -9,18 +8,10 @@ describe("classifyApiError", () => {
 		});
 	});
 
-	it("names oRPC's common codes", () => {
-		expect(classifyApiError(new ORPCError("NOT_FOUND"))).toEqual({
-			kind: "known",
-			code: "NOT_FOUND",
-			status: 404,
-		});
-	});
-
-	it("keeps a code that isn't a common one apart", () => {
+	it("keeps what the API client worked out", () => {
 		expect(
-			classifyApiError(new ORPCError("PALETTE_LIMIT", { status: 400 })),
-		).toEqual({ kind: "unknown", code: "PALETTE_LIMIT", status: 400 });
+			classifyApiError(new ApiError({ kind: "api", tag: "PaperNotFound" })),
+		).toEqual({ kind: "api", tag: "PaperNotFound" });
 	});
 
 	it("treats anything else as unexpected", () => {

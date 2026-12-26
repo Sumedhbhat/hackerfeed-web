@@ -1,9 +1,8 @@
 import { type LogContext, logger } from "@hackerfeed/runtime/logger";
-import type { CommonORPCErrorCode } from "@orpc/client";
 import { classifyApiError } from "./classify";
 import { getServerTraceId } from "./server-trace";
 
-export { type ApiFailure, classifyApiError } from "./classify";
+export { ApiError, type ApiFailure, classifyApiError } from "./classify";
 export { getServerTraceId } from "./server-trace";
 
 /** What the user was doing when it failed; picks the fallback message. */
@@ -28,28 +27,11 @@ const FALLBACK_MESSAGES: Record<FailedAction, string> = {
 const NETWORK_MESSAGE =
 	"Couldn't reach HackerFeed. Check your connection and try again.";
 
-/** What to tell the reader for each API error code; null uses the action's fallback. */
-const CODE_MESSAGES = {
-	BAD_REQUEST: null,
-	UNAUTHORIZED: "Your session expired. Sign in again to continue.",
-	FORBIDDEN: null,
-	NOT_FOUND: null,
-	METHOD_NOT_SUPPORTED: null,
-	NOT_ACCEPTABLE: null,
-	TIMEOUT: null,
-	CONFLICT: null,
-	PRECONDITION_FAILED: null,
-	PAYLOAD_TOO_LARGE: null,
-	UNSUPPORTED_MEDIA_TYPE: null,
-	UNPROCESSABLE_CONTENT: null,
-	TOO_MANY_REQUESTS: "Too many requests. Wait a moment, then try again.",
-	CLIENT_CLOSED_REQUEST: null,
-	INTERNAL_SERVER_ERROR: null,
-	NOT_IMPLEMENTED: null,
-	BAD_GATEWAY: null,
-	SERVICE_UNAVAILABLE: null,
-	GATEWAY_TIMEOUT: null,
-} satisfies Record<CommonORPCErrorCode, string | null>;
+/** What to tell the reader when the API turns a request away; other statuses use the action's fallback. */
+const STATUS_MESSAGES: Record<number, string> = {
+	401: "Your session expired. Sign in again to continue.",
+	429: "Too many requests. Wait a moment, then try again.",
+};
 
 /**
  * Turns any thrown value into a sentence a user can read. The error's own
@@ -62,7 +44,8 @@ export function toUserMessage(
 ): string {
 	const failure = classifyApiError(error);
 	if (failure.kind === "network") return NETWORK_MESSAGE;
-	if (failure.kind === "known") return CODE_MESSAGES[failure.code] ?? fallback;
+	if (failure.kind === "http")
+		return STATUS_MESSAGES[failure.status] ?? fallback;
 	return fallback;
 }
 
