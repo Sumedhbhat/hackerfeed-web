@@ -16,11 +16,6 @@ import {
 	topicStatuses,
 } from "./models";
 
-/**
- * Public Hacker News stories the alerts job has seen, kept for 90 days. They
- * are the base rate that topic suggestions compare a reader's reading with,
- * and hold no reader data.
- */
 export const interestCandidateStories = sqliteTable(
 	"interest_candidate_stories",
 	{
@@ -37,7 +32,6 @@ export const interestCandidateStories = sqliteTable(
 	],
 );
 
-/** One row per reader who has opened alerts settings; no row means off. */
 export const interestAlertSettings = sqliteTable(
 	"interest_alert_settings",
 	{
@@ -65,7 +59,6 @@ export const interestAlertSettings = sqliteTable(
 	],
 );
 
-/** Topics a reader follows (alerts fire only for these) or has hidden from suggestions. */
 export const interestTopics = sqliteTable(
 	"interest_topics",
 	{
@@ -89,10 +82,6 @@ export const interestTopics = sqliteTable(
 	],
 );
 
-/**
- * Every alert sent, with the story and the reason as they were when it was
- * sent, so later reads can be compared with what the alert promised.
- */
 export const interestAlerts = sqliteTable(
 	"interest_alerts",
 	{
@@ -109,7 +98,6 @@ export const interestAlerts = sqliteTable(
 		topic: text().notNull(),
 		rule: text().notNull(),
 		createdAt: text().notNull().default(sql`CURRENT_TIMESTAMP`),
-		/** When the reader opened the story from this alert, not from a feed. */
 		openedAt: text(),
 		feedback: text({ enum: alertFeedbackValues }),
 	},

@@ -104,10 +104,6 @@ type PostedStory = {
 	postedAt: Date;
 };
 
-/**
- * Hacker News search on Algolia. It answers with the stories a test has
- * `post`ed, filtered by the request's posted-time and points bounds.
- */
 export function createFakeHackerNewsSearch() {
 	const posted: PostedStory[] = [];
 	const failures: number[] = [];

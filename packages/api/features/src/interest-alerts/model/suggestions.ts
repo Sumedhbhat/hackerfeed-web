@@ -11,23 +11,12 @@ export type Suggestion = {
 	lift: number;
 };
 
-/**
- * Shrinks each topic's read rate toward the reader's overall rate as if it
- * had this many more stories read at that rate, so a topic seen twice and
- * read twice doesn't outrank one read 8 times in 20.
- */
 export const PRIOR_STORIES = 20;
 export const MIN_READS = 4;
 export const MIN_SEEN = 10;
 export const MIN_LIFT = 1.5;
 export const MAX_SUGGESTIONS = 12;
 
-/**
- * Topics the reader opens more often than the stories they could have opened.
- * `candidates` are the popular stories of the period; `readIds` the ones the
- * reader opened. Offline, on the owner's history, topics found this way
- * alerted more precisely than points alone (see docs/interest-alerts.md).
- */
 export function suggestTopics(
 	candidates: CandidateStory[],
 	readIds: ReadonlySet<number>,
@@ -75,7 +64,6 @@ export function topicKey(kind: TopicKind, normalized: string): string {
 	return `${kind}:${normalized}`;
 }
 
-/** "rust" already covers "rust compiler" when it explains as many reads. */
 function dropRedundantPhrases(suggestions: Suggestion[]): Suggestion[] {
 	const words = suggestions.filter(
 		(suggestion) =>

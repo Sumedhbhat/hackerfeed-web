@@ -6,7 +6,6 @@ export type ParsedTopic = { kind: TopicKind; normalized: string };
 
 const sitePattern = /^(?:site:)?((?:[a-z0-9-]+\.)+[a-z]{2,})$/i;
 
-/** `site:lwn.net` or `lwn.net` follows a site; anything else follows words in titles. */
 export function parseTopic(label: string): ParsedTopic | null {
 	const site = sitePattern.exec(label.trim().replace(/^https?:\/\//i, ""));
 	if (site?.[1]) {
@@ -19,7 +18,6 @@ export function parseTopic(label: string): ParsedTopic | null {
 	return terms.length ? { kind: "term", normalized: terms.join(" ") } : null;
 }
 
-/** A topic suggested from a story feature, in the form `parseTopic` reads back. */
 export function featureTopic(feature: string): ParsedTopic | null {
 	if (feature.startsWith("kind:")) return null;
 	if (feature.startsWith("site:")) {

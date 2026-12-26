@@ -1,5 +1,6 @@
 import { readingDaysOutputSchema } from "@hackerfeed/entity-state/analytics";
 import { favoriteStoriesOutputSchema } from "@hackerfeed/entity-state/favorites";
+import { featureFlagNames } from "@hackerfeed/entity-state/feature-flags";
 import { paperFavoritesListOutputSchema } from "@hackerfeed/entity-state/paper-favorites";
 import { paperEditionOutputSchema } from "@hackerfeed/entity-state/papers";
 import { storiesLastViewedOutputSchema } from "@hackerfeed/entity-state/view-activity";
@@ -133,6 +134,8 @@ describe("fixture demo", () => {
 			isLoading: false,
 			user: { id: "demo-user", email: "demo@example.com" },
 		});
-		expect(await fetchFeatureFlags()).toEqual({});
+		expect(Object.keys(await fetchFeatureFlags()).sort()).toEqual(
+			[...featureFlagNames].sort(),
+		);
 	});
 });

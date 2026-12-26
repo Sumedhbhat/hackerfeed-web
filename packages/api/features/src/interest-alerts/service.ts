@@ -106,7 +106,6 @@ export function createInterestAlertService(
 			return {
 				settings,
 				topics,
-				// Stories alerts put in front of the reader would only echo the topics already followed.
 				suggestions: suggestTopics(
 					candidates.filter((story) => !alerted.has(story.hnStoryId)),
 					readIds,

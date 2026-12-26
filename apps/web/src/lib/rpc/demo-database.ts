@@ -27,5 +27,11 @@ export async function createDemoDatabase(): Promise<DatabaseContext> {
 	await database.run(
 		sql`UPDATE activity_events SET "occurredAt" = min(datetime("occurredAt", ${days}, ${minutes}), datetime('now')), "lastUpdatedDate" = min(datetime("lastUpdatedDate", ${days}, ${minutes}), datetime('now'))`,
 	);
+	await database.run(
+		sql`UPDATE interest_alerts SET "createdAt" = min(datetime("createdAt", ${days}, ${minutes}), datetime('now')), "postedAt" = min(datetime("postedAt", ${days}, ${minutes}), datetime('now')), "openedAt" = min(datetime("openedAt", ${days}, ${minutes}), datetime('now'))`,
+	);
+	await database.run(
+		sql`UPDATE interest_alert_settings SET "lastCheckedAt" = min(datetime("lastCheckedAt", ${days}, ${minutes}), datetime('now'))`,
+	);
 	return database;
 }

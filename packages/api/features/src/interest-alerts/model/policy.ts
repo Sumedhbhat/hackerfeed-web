@@ -14,12 +14,6 @@ export type FollowedTopic = ParsedTopic & { label: string };
 
 export type AlertDecision = { story: RecentStory; topic: FollowedTopic };
 
-/**
- * Which stories to alert the reader about now: fresh, past the reader's
- * points bar, about a topic they follow and none they hid, not already sent
- * or opened, highest points first, one per topic per run, and never past the
- * day's remaining budget.
- */
 export function chooseAlerts({
 	stories,
 	topics,

@@ -13,7 +13,6 @@ import { createInterestAlertRepository } from "./repository";
 import { interestAlertsEnabled, SUGGESTION_WINDOW_DAYS } from "./service";
 
 const DAY_MS = 86_400_000;
-/** A topic pauses after this many Not for me in `REJECTION_WINDOW_DAYS`. */
 export const REJECTIONS_TO_PAUSE = 2;
 const REJECTION_WINDOW_DAYS = 14;
 const READERS_PER_PAGE = 100;
@@ -32,12 +31,6 @@ export type InterestAlertsRunResult = {
 	failedReaders: number;
 };
 
-/**
- * The alerts job, every 30 minutes: record the last day's popular Hacker News
- * stories (and one more past day, until 90 days are kept for suggestions),
- * then alert each reader with alerts on about fresh stories on topics they
- * follow. One reader's failure is logged and doesn't stop the others.
- */
 export async function runInterestAlerts(
 	database: DatabaseContext,
 	options: RunOptions = {},
@@ -92,7 +85,6 @@ export async function runInterestAlerts(
 	logger.info("Interest alerts run finished", { ...result });
 	return result;
 
-	/** Fills the UTC day before the oldest kept story, until 90 days are kept. */
 	async function backfillOneDay(keepFrom: Date): Promise<string | null> {
 		const oldest = (await repository.oldestCandidatePostedAt()) ?? now;
 		const dayStart = Date.UTC(

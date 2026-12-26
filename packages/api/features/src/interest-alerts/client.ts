@@ -18,11 +18,6 @@ const hitSchema = z.object({
 
 const responseSchema = z.object({ hits: z.array(z.unknown()) });
 
-/**
- * Hacker News stories posted in [from, to) with at least
- * `MIN_CANDIDATE_POINTS`, from HN's Algolia search: one request, with
- * points, so a run doesn't fetch each story.
- */
 export async function fetchStoriesPosted(
 	from: Date,
 	to: Date,

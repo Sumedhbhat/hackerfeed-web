@@ -50,7 +50,6 @@ function chunks<T>(items: T[], size: number): T[][] {
 	return result;
 }
 
-/** The only writer of the interest alert tables. */
 export function createInterestAlertRepository(database: DatabaseContext) {
 	return {
 		async upsertCandidates(candidates: RecentStory[], now: Date) {
@@ -121,7 +120,6 @@ export function createInterestAlertRepository(database: DatabaseContext) {
 				.all();
 		},
 
-		/** Hacker News IDs of stories the reader opened, discussed, chatted about or saved since `since`. */
 		async engagedStoryIds(
 			appUserId: string,
 			since: Date,
@@ -180,7 +178,6 @@ export function createInterestAlertRepository(database: DatabaseContext) {
 				.run();
 		},
 
-		/** Readers with alerts on, a page at a time in `appUserId` order. */
 		async listEnabledReaders(afterAppUserId: string | null, limit: number) {
 			return database
 				.select({
@@ -269,7 +266,6 @@ export function createInterestAlertRepository(database: DatabaseContext) {
 			return new Map(rows.map(({ topic, ...stats }) => [topic, stats]));
 		},
 
-		/** Hacker News IDs of every story the reader was alerted about since `since`. */
 		async alertedSince(appUserId: string, since: Date): Promise<Set<number>> {
 			const rows = await database
 				.select({ hnStoryId: interestAlerts.hnStoryId })
@@ -284,7 +280,6 @@ export function createInterestAlertRepository(database: DatabaseContext) {
 			return new Set(rows.map((row) => row.hnStoryId));
 		},
 
-		/** How many alerts per topic the reader marked Not for me since `since`. */
 		async rejectedTopicCounts(
 			appUserId: string,
 			since: Date,

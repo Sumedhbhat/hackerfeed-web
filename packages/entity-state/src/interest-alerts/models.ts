@@ -7,7 +7,6 @@ export const alertFeedbackValues = ["useful", "not_interested"] as const;
 
 export type AlertSensitivity = (typeof alertSensitivities)[number];
 
-/** The Hacker News points a story about a followed topic needs before it alerts. */
 export const SENSITIVITY_MIN_POINTS: Record<AlertSensitivity, number> = {
 	focused: 300,
 	balanced: 150,
@@ -46,7 +45,6 @@ export const interestTopicSchema = z.object({
 });
 export type InterestTopic = z.infer<typeof interestTopicSchema>;
 
-/** A topic the reader reads more often than Hacker News readers' base rate. */
 export const topicSuggestionSchema = z.object({
 	label: z.string(),
 	kind: topicKindSchema,
@@ -71,7 +69,6 @@ export const saveTopicInputSchema = z
 
 export const topicIdInputSchema = z.object({ id: z.uuid() }).strict();
 
-/** The story an alert was about, as it was when the alert was sent; shown in the reader's notifications. */
 export const alertedStorySchema = z.object({
 	alertId: z.string(),
 	hnStoryId: z.number().int().positive(),

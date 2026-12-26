@@ -45,7 +45,6 @@ export function titleTerms(title: string): string[] {
 		);
 }
 
-/** A story's features: title terms, adjacent term pairs, its site and its kind. */
 export function storyFeatures(story: StoryText): string[] {
 	const features = new Set<string>();
 	const title = story.title ?? "";
