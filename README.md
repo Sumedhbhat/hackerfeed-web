@@ -9,8 +9,8 @@ It runs as two Cloudflare Workers: the web app (`apps/web`) and its API
 
 - TanStack Start, TanStack Router, TanStack Query, React 19
 - Cloudflare Workers: the web app via `@cloudflare/vite-plugin`, the API via Wrangler
-- Cloudflare D1 with Drizzle ORM migrations
-- oRPC for the browser-to-API boundary, contract-first
+- Effect 4 for the API: services, SQL, validation and the contract-first RPC boundary
+- Cloudflare D1, with migrations generated from Drizzle tables
 - WorkOS AuthKit for authentication
 - Sentry for browser and Worker observability
 - Biome and Vitest for quality checks
@@ -40,11 +40,11 @@ checks.
 | `api` | `apps/api` | The API Worker: origin check, CORS, the D1 binding, the papers cron, Wrangler config |
 | `ui` | `packages/ui` | Atoms, molecules and the design tokens stylesheet |
 | `runtime` | `packages/runtime` | Logger, trace headers and client-trace linking, Sentry data policy, HTTP client |
-| `api-pipeline` | `packages/api/pipeline` | ③ The HTTP API and the demo's in-memory API: batching, a Sentry span per procedure, domain-error mapping |
+| `api-pipeline` | `packages/api/pipeline` | ③ The HTTP API and the demo's in-memory API: batching, a Sentry span per procedure, internal errors |
 | `api-features` | `packages/api/features` | ② Every domain as a folder (controller, service, repository) and the router that implements the contract |
-| `api-auth` | `packages/api/auth` | ① WorkOS token check, the reader's principal and role, the `authed` builder controllers start from |
-| `api-database` | `packages/api/database` | The Drizzle client for D1 and the demo's SQLite, and the migrations |
-| `entity-state` | `packages/entity-state` | Every model the web app and the API share, one folder per domain: Zod schemas and types (`models.ts`), the API contract (`contract.ts`), Drizzle tables (`tables.ts`), feature-flag names |
+| `api-auth` | `packages/api/auth` | ① WorkOS token check, the reader's principal and role, as the `CurrentReader` service |
+| `api-database` | `packages/api/database` | `SqlClient` for D1 and the demo's SQLite, and the migrations |
+| `entity-state` | `packages/entity-state` | Every model the web app and the API share, one folder per domain: Effect schemas and types (`models.ts`), the API contract (`contract.ts`), Drizzle tables (`tables.ts`), feature-flag names |
 | `error-policy` | `packages/error-policy` | Turns any failure into a named kind, a message a reader can read and one log entry |
 | `infra` | `infra` | The Alchemy stack: the D1 database, CI's Cloudflare tokens and the preview environment's secret |
 | `workspace` | `tools/workspace` | Tests for the Biome layer rules |
@@ -131,7 +131,7 @@ The web app validates its environment in `apps/web/src/env.ts`. Locally, the
 Workers' settings come from `apps/web/wrangler.jsonc` and
 `apps/api/wrangler.jsonc`; deployed, from `infra/src/cloudflare/workers.ts`.
 The API reads its bindings and variables from its Worker environment and passes what the API needs to
-`createHttpApi` in `apps/api/src/index.ts`; packages never read env
+`httpApi` in `apps/api/src/index.ts`; packages never read env
 themselves. `VITE_API_URL` tells the web app where the API is
 (`apps/web/.env.development` and `.env.production` set it), and the API's
 `ALLOWED_ORIGIN` names the only origin it answers. `bun run dev` sets that to
@@ -188,9 +188,9 @@ bun run db:migrate:local
 gh workflow run deploy.yaml
 ```
 
-The API Worker creates one typed `DatabaseContext` from its D1 binding. The
-oRPC context, services, and repositories receive that Drizzle context; application
-code must not access `env.DB` directly outside the Worker boundary.
+The API Worker provides Effect's `SqlClient` from its D1 binding, and
+repositories take it from there; application code must not access `env.DB`
+directly outside the Worker boundary.
 
 ## Activity analytics
 
@@ -365,8 +365,8 @@ code is in `packages/api/`; `apps/api` is its only host.
   `ALLOWED_ORIGIN` (the web app): any other origin, or none, gets `403`. Its
   CORS headers name that one origin, allow `authorization`, `content-type` and
   `x-client-trace`, expose `x-sentry-trace-id`, and let browsers cache the
-  preflight for a day (`x-orpc-batch` is allowed too, for batched calls).
-  Every other request goes to `createHttpApi`, which verifies the WorkOS
+  preflight for a day.
+  Every other request goes to `httpApi`, which verifies the WorkOS
   access token in `Authorization: Bearer` before any route runs: without a
   valid one, the answer is `401`. The origin check stops
   other websites from calling the API from a visitor's browser; scripts can
@@ -381,10 +381,10 @@ code is in `packages/api/`; `apps/api` is its only host.
   Sentry (`apps/web/src/server/content-security-policy.ts`).
 - The browser reaches the API only over HTTP, through one client
   (`apps/web/src/lib/rpc/`) at `VITE_API_URL`. Calls made in the same tick
-  share one request to `/api/rpc/__batch__`. The API's shape is the oRPC
-  contract in `packages/entity-state`: `packages/api/features` implements it
-  (`implement(contract)`), and the client takes its types from it, so the
-  web side never imports API code.
+  share one request to `/api/rpc/`. The API's shape is the `effect/rpc`
+  contract in `packages/entity-state`: `packages/api/features` implements
+  each domain's group, and the client takes its types from it, so the web
+  side never imports API code. The client loads as a separate chunk.
 - Every model used on both sides lives in `packages/entity-state`: schemas,
   the contract, the Drizzle tables and the feature-flag names. Code only one
   side uses stays on that side.
@@ -408,11 +408,10 @@ from any package, and imports between domain folders inside
 typescript-eslint needs the TypeScript JS API, and TypeScript 7 doesn't ship
 one.
 
-The oRPC contract is the application boundary. Each domain's controller
-adapts its procedures to the domain's service; the pipeline turns domain
-errors into API errors by base class (`NotFoundError` → `NOT_FOUND`,
-`InvalidInputError` → `BAD_REQUEST`); durable domain behavior belongs in
-services, and database details belong in repositories. Each table is written
+The RPC contract is the application boundary. Each domain's controller
+adapts its procedures to the domain's service or repository. Expected
+failures are errors declared in the contract; the pipeline reports any other
+and answers `InternalError`. Durable domain behavior belongs in services, and database details belong in repositories. Each table is written
 only by its owning folder; other folders may read it in a join.
 
 Story freshness is refresh-on-favorite for this rollout. Stale-on-read story
