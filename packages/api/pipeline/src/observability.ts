@@ -42,9 +42,17 @@ const sentryReporter = ErrorReporter.make(({ error }) => {
 	Sentry.captureException(error);
 });
 
+/**
+ * Sentry's tracer without its `context` hook, which sets the active Sentry
+ * span around every step of every fiber: a third of a request's CPU time.
+ */
+const sentryTracer = Tracer.make({
+	span: (options) => SentryEffectTracer.span(options),
+});
+
 /** Sends Effect's spans, logs and unexpected errors to Sentry. */
 export const observability = Layer.mergeAll(
-	Layer.succeed(Tracer.Tracer, SentryEffectTracer),
+	Layer.succeed(Tracer.Tracer, sentryTracer),
 	Logger.layer([runtimeLogger]),
 	ErrorReporter.layer([sentryReporter]),
 );
