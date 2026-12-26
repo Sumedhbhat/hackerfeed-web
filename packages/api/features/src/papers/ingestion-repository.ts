@@ -1,16 +1,6 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type { HuggingFaceDailyPaper } from "@hackerfeed/entity-state/papers/huggingface";
-import {
-	hfAuthors,
-	hfDailyPaperEntries,
-	hfIngestionRuns,
-	hfOrganizations,
-	hfPaperAuthors,
-	hfPaperKeywords,
-	hfPapers,
-} from "@hackerfeed/entity-state/tables";
-import { eq, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+import { Context, Effect, Layer } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
 
 export type IngestionCounts = {
 	papers: number;
@@ -25,252 +15,223 @@ export type IngestionRun = {
 	sourceUrl: string;
 };
 
-type DrizzleBatch = [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]];
+const entityId = (kind: string, externalId: string) => `${kind}:${externalId}`;
 
-function entityId(kind: string, externalId: string): string {
-	return `${kind}:${externalId}`;
-}
+const toBit = (value: boolean) => (value ? 1 : 0);
 
-export function createHuggingFaceIngestionRepository(
-	database: DatabaseContext,
-) {
-	return {
-		async createRun(run: IngestionRun): Promise<string> {
-			const [createdRun] = await database
-				.insert(hfIngestionRuns)
-				.values({
-					editionDate: run.editionDate,
-					status: "running",
-					startedAt: run.startedAt,
-					sourceUrl: run.sourceUrl,
-					limitValue: 100,
-					sortValue: "publishedAt",
-					createdAt: run.startedAt,
-					updatedAt: run.startedAt,
-				})
-				.returning({ id: hfIngestionRuns.id });
-
-			if (!createdRun) {
-				throw new Error("D1 ingestion run insert failed");
-			}
-			return createdRun.id;
-		},
-
-		async persistEdition(
+export class IngestionRepository extends Context.Service<
+	IngestionRepository,
+	{
+		createRun(run: IngestionRun): Effect.Effect<string>;
+		persistEdition(
 			editionDate: string,
-			entries: HuggingFaceDailyPaper[],
+			entries: readonly HuggingFaceDailyPaper[],
 			timestamp: string,
-		): Promise<IngestionCounts> {
-			const authors = new Set<string>();
-			const organizations = new Set<string>();
-			const rankOffset = entries.length + 1;
-			const writes: DrizzleBatch = [
-				database
-					.update(hfDailyPaperEntries)
-					.set({
-						rank: sql`${hfDailyPaperEntries.rank} + (
-							SELECT COALESCE(MAX(${hfDailyPaperEntries.rank}), 0) + ${rankOffset}
-							FROM ${hfDailyPaperEntries}
-							WHERE ${hfDailyPaperEntries.editionDate} = ${editionDate}
-						)`,
-						updatedAt: timestamp,
-					})
-					.where(eq(hfDailyPaperEntries.editionDate, editionDate)),
-			];
-
-			for (const entry of entries) {
-				const paper = entry.paper;
-				const paperId = entityId("paper", paper.arxivId);
-				const organizationId = paper.organization
-					? entityId("organization", paper.organization.hfOrganizationId)
-					: null;
-
-				if (paper.organization) {
-					const organization = paper.organization;
-					organizations.add(organization.hfOrganizationId);
-					writes.push(
-						database
-							.insert(hfOrganizations)
-							.values({
-								id:
-									organizationId ??
-									entityId("organization", organization.hfOrganizationId),
-								hfOrganizationId: organization.hfOrganizationId,
-								name: organization.name,
-								fullname: organization.fullname,
-								createdAt: timestamp,
-								updatedAt: timestamp,
-							})
-							.onConflictDoUpdate({
-								target: hfOrganizations.hfOrganizationId,
-								set: {
-									name: organization.name,
-									fullname: organization.fullname,
-									updatedAt: timestamp,
-								},
-							}),
-					);
-				}
-
-				const paperValues = {
-					organizationId,
-					title: paper.title,
-					summary: paper.summary,
-					aiSummary: paper.aiSummary,
-					aiSummaryModel: paper.aiSummaryModel,
-					paperPublishedAt: paper.paperPublishedAt,
-					upvotes: paper.upvotes,
-					discussionId: paper.discussionId,
-					projectPage: paper.projectPage,
-					githubRepo: paper.githubRepo,
-					thumbnailUrl: paper.thumbnailUrl,
-					withdrawnAt: paper.withdrawnAt,
-					updatedAt: timestamp,
-				};
-				writes.push(
-					database
-						.insert(hfPapers)
-						.values({
-							id: paperId,
-							arxivId: paper.arxivId,
-							...paperValues,
-							createdAt: timestamp,
-						})
-						.onConflictDoUpdate({
-							target: hfPapers.arxivId,
-							set: paperValues,
-						}),
-					database
-						.delete(hfPaperAuthors)
-						.where(eq(hfPaperAuthors.paperId, paperId)),
-					database
-						.delete(hfPaperKeywords)
-						.where(eq(hfPaperKeywords.paperId, paperId)),
-				);
-
-				for (const author of paper.authors) {
-					const authorId = entityId("author", author.hfAuthorId);
-					authors.add(author.hfAuthorId);
-					const authorValues = {
-						name: author.name,
-						hidden: author.hidden,
-						status: author.status,
-						statusLastChangedAt: author.statusLastChangedAt,
-						hfUserId: author.hfUserId,
-						hfUsername: author.hfUsername,
-						hfFullname: author.hfFullname,
-						avatarUrl: author.avatarUrl,
-						updatedAt: timestamp,
-					};
-					writes.push(
-						database
-							.insert(hfAuthors)
-							.values({
-								id: authorId,
-								hfAuthorId: author.hfAuthorId,
-								...authorValues,
-								createdAt: timestamp,
-							})
-							.onConflictDoUpdate({
-								target: hfAuthors.hfAuthorId,
-								set: authorValues,
-							}),
-						database.insert(hfPaperAuthors).values({
-							paperId,
-							authorId,
-							position: author.position,
-							createdAt: timestamp,
-							updatedAt: timestamp,
-						}),
-					);
-				}
-
-				for (const keyword of paper.keywords) {
-					writes.push(
-						database.insert(hfPaperKeywords).values({
-							paperId,
-							keywordOriginal: keyword.keywordOriginal,
-							keywordNormalized: keyword.keywordNormalized,
-							position: keyword.position,
-							createdAt: timestamp,
-							updatedAt: timestamp,
-						}),
-					);
-				}
-
-				const entryValues = {
-					entryPublishedAt: entry.entryPublishedAt,
-					isAuthorParticipating: entry.isAuthorParticipating,
-					rank: entry.rank,
-					updatedAt: timestamp,
-				};
-				writes.push(
-					database
-						.insert(hfDailyPaperEntries)
-						.values({
-							editionDate,
-							paperId,
-							...entryValues,
-							createdAt: timestamp,
-						})
-						.onConflictDoUpdate({
-							target: [
-								hfDailyPaperEntries.editionDate,
-								hfDailyPaperEntries.paperId,
-							],
-							set: entryValues,
-						}),
-				);
-			}
-
-			await database.batch(writes);
-			return {
-				papers: entries.length,
-				authors: authors.size,
-				organizations: organizations.size,
-				dailyEntries: entries.length,
-			};
-		},
-
-		async finishRunSuccess(
+		): Effect.Effect<IngestionCounts>;
+		finishRunSuccess(
 			runId: string,
 			finishedAt: string,
 			fetchedCount: number,
 			counts: IngestionCounts,
-		): Promise<void> {
-			await database
-				.update(hfIngestionRuns)
-				.set({
-					status: "success",
-					finishedAt,
-					fetchedCount,
-					upsertedPaperCount: counts.papers,
-					upsertedAuthorCount: counts.authors,
-					upsertedOrganizationCount: counts.organizations,
-					upsertedDailyEntryCount: counts.dailyEntries,
-					updatedAt: finishedAt,
-				})
-				.where(eq(hfIngestionRuns.id, runId));
-		},
-
-		async finishRunFailed(
+		): Effect.Effect<void>;
+		finishRunFailed(
 			runId: string,
 			finishedAt: string,
 			errorMessage: string,
-		): Promise<void> {
-			await database
-				.update(hfIngestionRuns)
-				.set({
-					status: "failed",
-					finishedAt,
-					errorMessage,
-					updatedAt: finishedAt,
-				})
-				.where(eq(hfIngestionRuns.id, runId));
-		},
-	};
-}
+		): Effect.Effect<void>;
+	}
+>()("@hackerfeed/api-features/IngestionRepository") {
+	static readonly layer = Layer.effect(
+		IngestionRepository,
+		Effect.gen(function* () {
+			const sql = yield* SqlClient;
 
-export type HuggingFaceIngestionRepository = ReturnType<
-	typeof createHuggingFaceIngestionRepository
->;
+			type Row = Record<string, string | number | null>;
+
+			const upsert = (
+				table: string,
+				uniqueColumns: string[],
+				key: Row,
+				values: Row,
+				createdAt: string,
+			) => sql`
+				INSERT INTO ${sql(table)} ${sql.insert({ ...key, ...values, createdAt, updatedAt: createdAt })}
+				ON CONFLICT (${sql.csv(uniqueColumns.map((column) => sql`${sql(column)}`))}) DO UPDATE
+				SET ${sql.update({ ...values, updatedAt: createdAt })}`;
+
+			const insert = (table: string, values: Row, createdAt: string) => sql`
+				INSERT INTO ${sql(table)} ${sql.insert({ id: crypto.randomUUID(), ...values, createdAt, updatedAt: createdAt })}`;
+
+			const finishRun = (runId: string, finishedAt: string, values: Row) => sql`
+				UPDATE hf_ingestion_runs
+				SET ${sql.update({ ...values, finishedAt, updatedAt: finishedAt })}
+				WHERE id = ${runId}`;
+
+			const paperStatements = (
+				editionDate: string,
+				entry: HuggingFaceDailyPaper,
+				timestamp: string,
+			) => {
+				const { paper } = entry;
+				const { organization } = paper;
+				const paperId = entityId("paper", paper.arxivId);
+				const organizationId =
+					organization &&
+					entityId("organization", organization.hfOrganizationId);
+
+				return [
+					...(organization
+						? [
+								upsert(
+									"hf_organizations",
+									["hfOrganizationId"],
+									{
+										id: organizationId,
+										hfOrganizationId: organization.hfOrganizationId,
+									},
+									{ name: organization.name, fullname: organization.fullname },
+									timestamp,
+								),
+							]
+						: []),
+					upsert(
+						"hf_papers",
+						["arxivId"],
+						{ id: paperId, arxivId: paper.arxivId },
+						{
+							organizationId,
+							title: paper.title,
+							summary: paper.summary,
+							aiSummary: paper.aiSummary,
+							aiSummaryModel: paper.aiSummaryModel,
+							paperPublishedAt: paper.paperPublishedAt,
+							upvotes: paper.upvotes,
+							discussionId: paper.discussionId,
+							projectPage: paper.projectPage,
+							githubRepo: paper.githubRepo,
+							thumbnailUrl: paper.thumbnailUrl,
+							withdrawnAt: paper.withdrawnAt,
+						},
+						timestamp,
+					),
+					sql`DELETE FROM hf_paper_authors WHERE paperId = ${paperId}`,
+					sql`DELETE FROM hf_paper_keywords WHERE paperId = ${paperId}`,
+					...paper.authors.flatMap(({ hfAuthorId, position, ...author }) => {
+						const authorId = entityId("author", hfAuthorId);
+						return [
+							upsert(
+								"hf_authors",
+								["hfAuthorId"],
+								{ id: authorId, hfAuthorId },
+								{ ...author, hidden: toBit(author.hidden) },
+								timestamp,
+							),
+							insert(
+								"hf_paper_authors",
+								{ paperId, authorId, position },
+								timestamp,
+							),
+						];
+					}),
+					...paper.keywords.map((keyword) =>
+						insert("hf_paper_keywords", { paperId, ...keyword }, timestamp),
+					),
+					upsert(
+						"hf_daily_paper_entries",
+						["editionDate", "paperId"],
+						{ id: crypto.randomUUID(), editionDate, paperId },
+						{
+							entryPublishedAt: entry.entryPublishedAt,
+							isAuthorParticipating: toBit(entry.isAuthorParticipating),
+							rank: entry.rank,
+						},
+						timestamp,
+					),
+				];
+			};
+
+			return {
+				createRun: Effect.fn("IngestionRepository.createRun")(function* ({
+					editionDate,
+					startedAt,
+					sourceUrl,
+				}) {
+					const id = crypto.randomUUID();
+					yield* sql`INSERT INTO hf_ingestion_runs ${sql.insert({
+						id,
+						editionDate,
+						status: "running",
+						startedAt,
+						sourceUrl,
+						limitValue: 100,
+						sortValue: "publishedAt",
+						createdAt: startedAt,
+						updatedAt: startedAt,
+					})}`;
+					return id;
+				}, Effect.orDie),
+
+				persistEdition: Effect.fn("IngestionRepository.persistEdition")(
+					function* (editionDate, entries, timestamp) {
+						// Ranks are unique per edition, so the stored ones move out of the way first.
+						const makeRoom = sql`
+							UPDATE hf_daily_paper_entries
+							SET updatedAt = ${timestamp}, rank = rank + (
+								SELECT COALESCE(MAX(rank), 0) + ${entries.length + 1}
+								FROM hf_daily_paper_entries
+								WHERE editionDate = ${editionDate}
+							)
+							WHERE editionDate = ${editionDate}`;
+						yield* sql.batch([
+							makeRoom,
+							...entries.flatMap((entry) =>
+								paperStatements(editionDate, entry, timestamp),
+							),
+						]);
+
+						const papers = entries.map(({ paper }) => paper);
+						return {
+							papers: entries.length,
+							authors: new Set(
+								papers.flatMap(({ authors }) =>
+									authors.map(({ hfAuthorId }) => hfAuthorId),
+								),
+							).size,
+							organizations: new Set(
+								papers.flatMap(({ organization }) =>
+									organization ? [organization.hfOrganizationId] : [],
+								),
+							).size,
+							dailyEntries: entries.length,
+						};
+					},
+					Effect.orDie,
+				),
+
+				finishRunSuccess: Effect.fn("IngestionRepository.finishRunSuccess")(
+					function* (runId, finishedAt, fetchedCount, counts) {
+						yield* finishRun(runId, finishedAt, {
+							status: "success",
+							fetchedCount,
+							upsertedPaperCount: counts.papers,
+							upsertedAuthorCount: counts.authors,
+							upsertedOrganizationCount: counts.organizations,
+							upsertedDailyEntryCount: counts.dailyEntries,
+						});
+					},
+					Effect.orDie,
+				),
+
+				finishRunFailed: Effect.fn("IngestionRepository.finishRunFailed")(
+					function* (runId, finishedAt, errorMessage) {
+						yield* finishRun(runId, finishedAt, {
+							status: "failed",
+							errorMessage,
+						});
+					},
+					Effect.orDie,
+				),
+			};
+		}),
+	);
+}

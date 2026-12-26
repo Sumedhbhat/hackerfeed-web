@@ -1,31 +1,27 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type {
 	PaperEdition,
 	PopularPaperKeyword,
 } from "@hackerfeed/entity-state/papers";
+import { Context, Effect, Layer, Option } from "effect";
 import { projectPaperPresentation } from "./paper-presentation";
-import {
-	createHuggingFacePaperFeedRepository,
-	type PaperFeedRecord,
-} from "./repository";
+import { type EditionPaper, PaperRepository } from "./repository";
 
-function getPopularKeywords(papers: PaperFeedRecord[]): PopularPaperKeyword[] {
-	const keywords = new Map<string, PopularPaperKeyword>();
+function getPopularKeywords(papers: EditionPaper[]): PopularPaperKeyword[] {
+	const keywords = new Map<
+		string,
+		{ keyword: string; paperCount: number; totalUpvotes: number }
+	>();
 
 	for (const paper of papers) {
 		for (const keyword of new Set(paper.keywords)) {
-			const existing = keywords.get(keyword);
-			if (existing) {
-				existing.paperCount += 1;
-				existing.totalUpvotes += paper.upvotes;
-				continue;
-			}
-
-			keywords.set(keyword, {
+			const total = keywords.get(keyword) ?? {
 				keyword,
-				paperCount: 1,
-				totalUpvotes: paper.upvotes,
-			});
+				paperCount: 0,
+				totalUpvotes: 0,
+			};
+			total.paperCount += 1;
+			total.totalUpvotes += paper.upvotes;
+			keywords.set(keyword, total);
 		}
 	}
 
@@ -37,32 +33,35 @@ function getPopularKeywords(papers: PaperFeedRecord[]): PopularPaperKeyword[] {
 	);
 }
 
-export function createHuggingFacePaperFeedService(database: DatabaseContext) {
-	const repository = createHuggingFacePaperFeedRepository(database);
+export class PaperFeedService extends Context.Service<
+	PaperFeedService,
+	{ getEdition(requestedDate?: string): Effect.Effect<PaperEdition> }
+>()("@hackerfeed/api-features/PaperFeedService") {
+	static readonly layer = Layer.effect(
+		PaperFeedService,
+		Effect.gen(function* () {
+			const repository = yield* PaperRepository;
 
-	return {
-		async getEdition(requestedDate?: string): Promise<PaperEdition> {
-			const editionDate = await repository.findEditionDate(requestedDate);
-			if (!editionDate) {
-				return { editionDate: null, papers: [], popularKeywords: [] };
-			}
-
-			const papers = await repository.listPapers(editionDate);
 			return {
-				editionDate,
-				papers: papers.map((paper) => ({
-					...projectPaperPresentation(paper),
-					arxivId: paper.arxivId,
-					authors: paper.authors,
-					entryPublishedAt: paper.entryPublishedAt,
-					keywords: paper.keywords,
-					paperPublishedAt: paper.paperPublishedAt,
-					rank: paper.rank,
-					title: paper.title,
-					upvotes: paper.upvotes,
-				})),
-				popularKeywords: getPopularKeywords(papers),
+				getEdition: Effect.fn("PaperFeedService.getEdition")(
+					function* (requestedDate) {
+						const found = yield* repository.findEditionDate(requestedDate);
+						if (Option.isNone(found))
+							return { editionDate: null, papers: [], popularKeywords: [] };
+
+						const papers = yield* repository.listEdition(found.value);
+						return {
+							editionDate: found.value,
+							papers: papers.map((paper) => ({
+								...projectPaperPresentation(paper),
+								entryPublishedAt: paper.entryPublishedAt,
+								rank: paper.rank,
+							})),
+							popularKeywords: getPopularKeywords(papers),
+						};
+					},
+				),
 			};
-		},
-	};
+		}),
+	).pipe(Layer.provide(PaperRepository.layer));
 }

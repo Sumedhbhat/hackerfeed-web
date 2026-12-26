@@ -1,47 +1,25 @@
-import { authed } from "@hackerfeed/api-auth";
-import { createAppearanceService } from "./service";
+import { CurrentReader } from "@hackerfeed/api-auth";
+import { appearanceRpcs } from "@hackerfeed/entity-state/contract";
+import { Effect, Layer } from "effect";
+import { AppearanceService } from "./service";
 
-export const accountController = {
-	me: authed.account.me.handler(({ context }) =>
-		createAppearanceService(context.database).getAccount(
-			context.principal.appUserId,
-		),
-	),
-};
+export const appearanceController = appearanceRpcs
+	.toLayer(
+		Effect.gen(function* () {
+			const { appUserId } = yield* CurrentReader;
+			const appearance = yield* AppearanceService;
 
-export const preferencesController = {
-	update: authed.preferences.update.handler(({ context, input }) =>
-		createAppearanceService(context.database).updatePreferences(
-			context.principal.appUserId,
-			input,
-		),
-	),
-};
-
-export const palettesController = {
-	list: authed.palettes.list.handler(({ context }) =>
-		createAppearanceService(context.database).listPalettes(
-			context.principal.appUserId,
-		),
-	),
-	create: authed.palettes.create.handler(({ context, input }) =>
-		createAppearanceService(context.database).createPalette(
-			context.principal.appUserId,
-			input,
-		),
-	),
-	update: authed.palettes.update.handler(
-		({ context, input: { id, ...palette } }) =>
-			createAppearanceService(context.database).updatePalette(
-				context.principal.appUserId,
-				id,
-				palette,
-			),
-	),
-	delete: authed.palettes.delete.handler(({ context, input }) =>
-		createAppearanceService(context.database).deletePalette(
-			context.principal.appUserId,
-			input.id,
-		),
-	),
-};
+			return appearanceRpcs.of({
+				"account.me": () => appearance.getAccount(appUserId),
+				"preferences.update": (changes) =>
+					appearance.updatePreferences(appUserId, changes),
+				"palettes.list": () => appearance.listPalettes(appUserId),
+				"palettes.create": (palette) =>
+					appearance.createPalette(appUserId, palette),
+				"palettes.update": ({ id, ...palette }) =>
+					appearance.updatePalette(appUserId, id, palette),
+				"palettes.delete": ({ id }) => appearance.deletePalette(appUserId, id),
+			});
+		}),
+	)
+	.pipe(Layer.provide(AppearanceService.layer));

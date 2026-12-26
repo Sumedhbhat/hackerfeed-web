@@ -1,122 +1,180 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type {
+	Palette,
 	PaletteInput,
 	PreferencesUpdateInput,
 } from "@hackerfeed/entity-state/appearance";
-import { palettes, userPreferences } from "@hackerfeed/entity-state/tables";
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import {
+	paletteColorsSchema,
+	preferencesUpdateInputSchema,
+} from "@hackerfeed/entity-state/appearance/schemas";
+import { DEFAULT_CHAT_PROVIDER } from "@hackerfeed/entity-state/chat-providers";
+import { Context, Effect, Layer, Option, Schema } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
 
-export type PaletteRow = typeof palettes.$inferSelect;
-export type PreferencesRow = typeof userPreferences.$inferSelect;
+const decodePalettes = Schema.decodeUnknownEffect(
+	Schema.Array(
+		Schema.Struct({
+			...paletteColorsSchema.fields,
+			id: Schema.String,
+			name: Schema.String,
+		}),
+	),
+);
 
-export function createAppearanceRepository(database: DatabaseContext) {
-	const ownPalette = (appUserId: string, id: string) =>
-		and(eq(palettes.appUserId, appUserId), eq(palettes.id, id));
+const { mode, chatProvider } = preferencesUpdateInputSchema.fields;
+const decodePreferences = Schema.decodeUnknownEffect(
+	Schema.Array(
+		Schema.Struct({
+			mode,
+			chatProvider,
+			paletteId: Schema.NullOr(Schema.String),
+		}),
+	),
+);
+type PreferencesRow = Effect.Success<
+	ReturnType<typeof decodePreferences>
+>[number];
 
-	return {
-		async getPreferences(appUserId: string): Promise<PreferencesRow | null> {
-			const [row] = await database
-				.select()
-				.from(userPreferences)
-				.where(eq(userPreferences.appUserId, appUserId))
-				.limit(1)
-				.all();
-
-			return row ?? null;
-		},
-
-		async savePreferences(appUserId: string, changes: PreferencesUpdateInput) {
-			await database
-				.insert(userPreferences)
-				.values({
-					appUserId,
-					mode: changes.mode ?? "auto",
-					paletteId: changes.paletteId ?? null,
-					chatProvider: changes.chatProvider,
-				})
-				.onConflictDoUpdate({
-					target: userPreferences.appUserId,
-					set: { ...changes, updatedAt: sql`CURRENT_TIMESTAMP` },
-				})
-				.run();
-		},
-
-		listPalettes(appUserId: string) {
-			return database
-				.select()
-				.from(palettes)
-				.where(eq(palettes.appUserId, appUserId))
-				.orderBy(asc(palettes.createdAt), asc(palettes.id))
-				.all();
-		},
-
-		async getPalette(
+export class AppearanceRepository extends Context.Service<
+	AppearanceRepository,
+	{
+		getPreferences(
+			appUserId: string,
+		): Effect.Effect<Option.Option<PreferencesRow>>;
+		savePreferences(
+			appUserId: string,
+			changes: PreferencesUpdateInput,
+		): Effect.Effect<void>;
+		listPalettes(appUserId: string): Effect.Effect<Palette[]>;
+		getPalette(
 			appUserId: string,
 			id: string,
-		): Promise<PaletteRow | null> {
-			const [row] = await database
-				.select()
-				.from(palettes)
-				.where(ownPalette(appUserId, id))
-				.limit(1)
-				.all();
-
-			return row ?? null;
-		},
-
-		async countPalettes(appUserId: string) {
-			const [row] = await database
-				.select({ total: count() })
-				.from(palettes)
-				.where(eq(palettes.appUserId, appUserId))
-				.all();
-
-			return row?.total ?? 0;
-		},
-
-		async createPalette(appUserId: string, input: PaletteInput) {
-			const [row] = await database
-				.insert(palettes)
-				.values({ appUserId, ...input })
-				.returning()
-				.all();
-			if (!row) throw new Error("D1 palette insert failed");
-
-			return row;
-		},
-
-		async updatePalette(
+		): Effect.Effect<Option.Option<Palette>>;
+		countPalettes(appUserId: string): Effect.Effect<number>;
+		createPalette(
+			appUserId: string,
+			input: PaletteInput,
+		): Effect.Effect<Palette>;
+		updatePalette(
 			appUserId: string,
 			id: string,
 			input: PaletteInput,
-		): Promise<PaletteRow | null> {
-			const [row] = await database
-				.update(palettes)
-				.set({ ...input, updatedAt: sql`CURRENT_TIMESTAMP` })
-				.where(ownPalette(appUserId, id))
-				.returning()
-				.all();
+		): Effect.Effect<Option.Option<Palette>>;
+		deletePalette(appUserId: string, id: string): Effect.Effect<void>;
+	}
+>()("@hackerfeed/api-features/AppearanceRepository") {
+	static readonly layer = Layer.effect(
+		AppearanceRepository,
+		Effect.gen(function* () {
+			const sql = yield* SqlClient;
 
-			return row ?? null;
-		},
+			const paletteColumns = sql`id, name, baseRole, baseColor, accentColor`;
+			const toPalettes = (rows: readonly unknown[]) =>
+				Effect.map(decodePalettes(rows), (palettes) =>
+					palettes.map((palette): Palette => ({ ...palette, builtIn: false })),
+				);
+			const toPalette = (rows: readonly unknown[]) =>
+				Effect.map(toPalettes(rows), ([palette]) =>
+					Option.fromUndefinedOr(palette),
+				);
 
-		async deletePalette(appUserId: string, id: string) {
-			await database.batch([
-				database
-					.update(userPreferences)
-					.set({ paletteId: null, updatedAt: sql`CURRENT_TIMESTAMP` })
-					.where(
-						and(
-							eq(userPreferences.appUserId, appUserId),
-							eq(userPreferences.paletteId, id),
-						),
-					),
-				database.delete(palettes).where(ownPalette(appUserId, id)),
-			]);
-		},
-	};
+			return {
+				getPreferences: Effect.fn("AppearanceRepository.getPreferences")(
+					function* (appUserId) {
+						const [row] = yield* decodePreferences(
+							yield* sql`SELECT mode, paletteId, chatProvider FROM user_preferences WHERE appUserId = ${appUserId}`,
+						);
+						return Option.fromUndefinedOr(row);
+					},
+					Effect.orDie,
+				),
+
+				savePreferences: Effect.fn("AppearanceRepository.savePreferences")(
+					function* (appUserId, changes) {
+						const { mode, paletteId, chatProvider } = changes;
+						const updates = Object.entries({ mode, paletteId, chatProvider })
+							.filter(([, value]) => value !== undefined)
+							.map(([column, value]) => sql`${sql(column)} = ${value}`);
+						yield* sql`
+							INSERT INTO user_preferences ${sql.insert({
+								appUserId,
+								mode: mode ?? "auto",
+								paletteId: paletteId ?? null,
+								chatProvider: chatProvider ?? DEFAULT_CHAT_PROVIDER,
+							})}
+							ON CONFLICT (appUserId) DO UPDATE
+							SET ${sql.csv([...updates, "updatedAt = CURRENT_TIMESTAMP"])}`;
+					},
+					Effect.orDie,
+				),
+
+				listPalettes: Effect.fn("AppearanceRepository.listPalettes")(function* (
+					appUserId,
+				) {
+					return yield* toPalettes(
+						yield* sql`
+								SELECT ${paletteColumns} FROM palettes
+								WHERE appUserId = ${appUserId}
+								ORDER BY createdAt, id`,
+					);
+				}, Effect.orDie),
+
+				getPalette: Effect.fn("AppearanceRepository.getPalette")(function* (
+					appUserId,
+					id,
+				) {
+					return yield* toPalette(
+						yield* sql`
+								SELECT ${paletteColumns} FROM palettes
+								WHERE appUserId = ${appUserId} AND id = ${id}`,
+					);
+				}, Effect.orDie),
+
+				countPalettes: Effect.fn("AppearanceRepository.countPalettes")(
+					function* (appUserId) {
+						const [row] = yield* sql<{
+							total: number;
+						}>`SELECT count(*) AS total FROM palettes WHERE appUserId = ${appUserId}`;
+						return row?.total ?? 0;
+					},
+					Effect.orDie,
+				),
+
+				createPalette: Effect.fn("AppearanceRepository.createPalette")(
+					function* (appUserId, input) {
+						const id = crypto.randomUUID();
+						yield* sql`INSERT INTO palettes ${sql.insert({ ...input, id, appUserId })}`;
+						return { ...input, id, builtIn: false };
+					},
+					Effect.orDie,
+				),
+
+				updatePalette: Effect.fn("AppearanceRepository.updatePalette")(
+					function* (appUserId, id, input) {
+						return yield* toPalette(
+							yield* sql`
+								UPDATE palettes
+								SET ${sql.update(input)}, updatedAt = CURRENT_TIMESTAMP
+								WHERE appUserId = ${appUserId} AND id = ${id}
+								RETURNING ${paletteColumns}`,
+						);
+					},
+					Effect.orDie,
+				),
+
+				deletePalette: Effect.fn("AppearanceRepository.deletePalette")(
+					function* (appUserId, id) {
+						yield* sql.batch([
+							sql`
+								UPDATE user_preferences
+								SET paletteId = NULL, updatedAt = CURRENT_TIMESTAMP
+								WHERE appUserId = ${appUserId} AND paletteId = ${id}`,
+							sql`DELETE FROM palettes WHERE appUserId = ${appUserId} AND id = ${id}`,
+						]);
+					},
+					Effect.orDie,
+				),
+			};
+		}),
+	);
 }
-
-export type AppearanceRepository = ReturnType<
-	typeof createAppearanceRepository
->;

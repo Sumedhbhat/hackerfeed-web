@@ -3,7 +3,6 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		"./errors": "./src/errors.ts",
 		"./feature-flags": "./src/feature-flags/service.ts",
 		"./ingestion": "./src/papers/ingestion.ts",
 		"./router": "./src/router.ts",
@@ -11,13 +10,12 @@
 	},
 	"dependencies": {
 		"@hackerfeed/api-auth": "workspace:*",
-		"@hackerfeed/api-database": "workspace:*",
 		"@hackerfeed/entity-state": "workspace:*",
-		"@hackerfeed/runtime": "workspace:*",
-		"drizzle-orm": "^0.45.3",
-		"zod": "^4.6.5"
+		"effect": "4.2.1"
 	},
 	"devDependencies": {
+		"@hackerfeed/api-database": "workspace:*",
+		"drizzle-orm": "^0.45.3",
 		"vitest": "^5.1.1"
 	}
 }

@@ -1,78 +1,60 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
-import {
-	createReadingDateFormatter,
-	type ReadingDay,
-} from "@hackerfeed/entity-state/analytics";
-import { storyViewedActions } from "@hackerfeed/entity-state/tables";
-import { and, inArray, sql } from "drizzle-orm";
+import { storyViewedActions } from "@hackerfeed/entity-state/activity";
+import { Context, Effect, Layer, Schema } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
 import { readerActivityEvents } from "../activity/events";
-import { parseActivityTimestamp } from "../activity/last-viewed";
+import { DateFromTimestamp } from "../activity/last-viewed";
 
-const readingActions = [...storyViewedActions, "paper.read"] as const;
+const readingActions = [...storyViewedActions, "paper.read"];
 const pageSize = 1000;
 
-export function createReadingActivityRepository(database: DatabaseContext) {
-	return {
-		async listReadingDays(
+const decodeReads = Schema.decodeUnknownEffect(
+	Schema.Array(
+		Schema.Struct({
+			id: Schema.Int,
+			occurredAt: DateFromTimestamp,
+			storyId: Schema.NullOr(Schema.String),
+			paperId: Schema.NullOr(Schema.String),
+		}),
+	),
+);
+type Read = Effect.Success<ReturnType<typeof decodeReads>>[number];
+
+export class ReadingActivityRepository extends Context.Service<
+	ReadingActivityRepository,
+	{
+		/** Every read, oldest first, passed to `onRead` a page at a time. */
+		forEachRead(
 			appUserId: string,
-			timeZone: string,
-		): Promise<ReadingDay[]> {
-			const events = readerActivityEvents(database, appUserId);
-			const formatDate = createReadingDateFormatter(timeZone);
-			const days = new Map<
-				string,
-				{ stories: Set<string>; papers: Set<string> }
-			>();
-			let cursor: { occurredAt: string; id: number } | undefined;
+			onRead: (read: Read) => void,
+		): Effect.Effect<void>;
+	}
+>()("@hackerfeed/api-features/ReadingActivityRepository") {
+	static readonly layer = Layer.effect(
+		ReadingActivityRepository,
+		Effect.gen(function* () {
+			const sql = yield* SqlClient;
 
-			// Fetch bounded batches while grouping by the offset in effect at each read.
-			for (;;) {
-				const rows = await database
-					.with(events)
-					.select({
-						id: events.id,
-						occurredAt: events.occurredAt,
-						storyId: events.storyId,
-						paperId: events.paperId,
-					})
-					.from(events)
-					.where(
-						and(
-							inArray(events.action, readingActions),
-							cursor &&
-								sql`(${events.occurredAt}, ${events.id}) > (${cursor.occurredAt}, ${cursor.id})`,
-						),
-					)
-					.orderBy(events.occurredAt, events.id)
-					.limit(pageSize)
-					.all();
+			const forEachRead = Effect.fn("ReadingActivityRepository.forEachRead")(
+				function* (appUserId: string, onRead: (read: Read) => void) {
+					let after = sql`1 = 1`;
+					for (;;) {
+						const rows = yield* sql<{ id: number; occurredAt: string }>`
+							SELECT id, occurredAt, storyId, paperId
+							FROM ${readerActivityEvents(sql, appUserId)}
+							WHERE ${sql.in("action", readingActions)} AND ${after}
+							ORDER BY occurredAt, id
+							LIMIT ${pageSize}`;
+						for (const read of yield* decodeReads(rows)) onRead(read);
 
-				for (const { occurredAt, storyId, paperId } of rows) {
-					const date = formatDate(parseActivityTimestamp(occurredAt).getTime());
-					const day = days.get(date) ?? {
-						stories: new Set<string>(),
-						papers: new Set<string>(),
-					};
-					if (storyId !== null) day.stories.add(storyId);
-					if (paperId !== null) day.papers.add(paperId);
-					days.set(date, day);
-				}
+						const last = rows.at(-1);
+						if (!last || rows.length < pageSize) return;
+						after = sql`(occurredAt, id) > (${last.occurredAt}, ${last.id})`;
+					}
+				},
+				Effect.orDie,
+			);
 
-				if (rows.length < pageSize) break;
-				cursor = rows.at(-1);
-			}
-
-			return [...days]
-				.sort(([left], [right]) => left.localeCompare(right))
-				.map(([date, { stories, papers }]) => ({
-					date,
-					stories: stories.size,
-					papers: papers.size,
-				}));
-		},
-	};
+			return { forEachRead };
+		}),
+	);
 }
-
-export type ReadingActivityRepository = ReturnType<
-	typeof createReadingActivityRepository
->;

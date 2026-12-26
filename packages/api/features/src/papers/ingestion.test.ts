@@ -1,6 +1,8 @@
+import { layerD1 } from "@hackerfeed/api-database/client";
+import type { TestDatabase } from "@hackerfeed/api-database/testing";
 import {
+	decodeHuggingFaceDailyPapers,
 	normalizeKeyword,
-	validateHuggingFaceDailyPapersResponse,
 } from "@hackerfeed/entity-state/papers/huggingface";
 import {
 	hfDailyPaperEntries,
@@ -10,16 +12,25 @@ import {
 	hfPapers,
 } from "@hackerfeed/entity-state/tables";
 import { asc, eq } from "drizzle-orm";
-import { describe, expect, vi } from "vitest";
+import { Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { describe, expect } from "vitest";
 import { INTEGRATION, test } from "../test";
+import { createTestClock } from "../testing/clock";
 import { dailyPapersEntry } from "../testing/data";
 import { ingestEdition, nightlyRunFor } from "../testing/seed";
-import { fetchHuggingFaceDailyPapersEdition } from "./client";
 import { getPreviousIndiaEditionDate } from "./edition-date";
-import { runHuggingFaceDailyPapersIngestion } from "./ingestion";
-import { createHuggingFacePaperFeedService } from "./service";
+import { HuggingFace } from "./hugging-face";
+import { PaperFeedService } from "./service";
 
 const EDITION = "2026-06-20";
+
+const readEdition = (database: TestDatabase) =>
+	PaperFeedService.use((feed) => feed.getEdition(EDITION)).pipe(
+		Effect.provide(PaperFeedService.layer),
+		Effect.provide(layerD1(database.$client)),
+		Effect.runPromise,
+	);
 
 describe("which edition the nightly job ingests", () => {
 	test("the previous India-local calendar date", () => {
@@ -72,8 +83,7 @@ describe("a successful nightly run", () => {
 				organizations: 1,
 				dailyEntries: 2,
 			});
-			const edition =
-				await createHuggingFacePaperFeedService(database).getEdition(EDITION);
+			const edition = await readEdition(database);
 			expect(edition.papers.map((paper) => paper.title)).toEqual([
 				"First",
 				"Second",
@@ -121,8 +131,7 @@ describe("running the same edition again", () => {
 			]);
 
 			expect(await database.select().from(hfPapers)).toHaveLength(2);
-			const edition =
-				await createHuggingFacePaperFeedService(database).getEdition(EDITION);
+			const edition = await readEdition(database);
 			expect(edition.papers.map((paper) => paper.title)).toEqual([
 				"Second, revised",
 				"First",
@@ -218,9 +227,7 @@ describe("when Hugging Face is unavailable", () => {
 			huggingFace.respondNext(() => Response.json([{ title: "No paper" }]));
 
 			await expect(
-				runHuggingFaceDailyPapersIngestion(database, {
-					now: () => nightlyRunFor(EDITION),
-				}),
+				ingestEdition({ database, huggingFace }, EDITION),
 			).rejects.toThrow();
 
 			expect(await database.select().from(hfIngestionRuns)).toMatchObject([
@@ -232,22 +239,30 @@ describe("when Hugging Face is unavailable", () => {
 });
 
 describe("retrying Hugging Face", () => {
-	const fetchEdition = (sleep = vi.fn(async (_ms: number) => undefined)) =>
-		Object.assign(fetchHuggingFaceDailyPapersEdition("2026-06-19", { sleep }), {
-			sleep,
-		});
+	const fetchEdition = (editionDate = "2026-06-19") => {
+		const clock = createTestClock(new Date("2026-06-21T00:00:00.000Z"));
+		const request = HuggingFace.use((huggingFace) =>
+			huggingFace.fetchEdition(editionDate),
+		).pipe(
+			Effect.provide(HuggingFace.layer),
+			Effect.provide(FetchHttpClient.layer),
+			clock.use,
+			Effect.runPromise,
+		);
+		return { request, sleeps: clock.sleeps };
+	};
 
 	test.for([429, 500, 503])(
 		"backs off 1s then 3s after %s",
 		INTEGRATION,
 		async (status, { huggingFace }) => {
 			huggingFace.failNext(status, { times: 2, retryAfter: null });
-			const request = fetchEdition();
+			const { request, sleeps } = fetchEdition();
 
 			await request;
 
 			expect(huggingFace.requests).toHaveLength(3);
-			expect(request.sleep.mock.calls).toEqual([[1_000], [3_000]]);
+			expect(sleeps).toEqual([1_000, 3_000]);
 		},
 	);
 
@@ -255,12 +270,12 @@ describe("retrying Hugging Face", () => {
 		huggingFace.respondNext(() => {
 			throw new TypeError("network failure");
 		});
-		const request = fetchEdition();
+		const { request, sleeps } = fetchEdition();
 
 		await request;
 
 		expect(huggingFace.requests).toHaveLength(2);
-		expect(request.sleep).toHaveBeenCalledWith(1_000);
+		expect(sleeps).toEqual([1_000]);
 	});
 
 	test(
@@ -277,10 +292,12 @@ describe("retrying Hugging Face", () => {
 			huggingFace.respondNext(() => {
 				throw finalError;
 			});
-			const request = fetchEdition();
+			const { request, sleeps } = fetchEdition();
 
-			await expect(request).rejects.toBe(finalError);
-			expect(request.sleep.mock.calls).toEqual([[1_000], [3_000]]);
+			await expect(request).rejects.toMatchObject({
+				cause: { reason: { cause: finalError } },
+			});
+			expect(sleeps).toEqual([1_000, 3_000]);
 		},
 	);
 
@@ -289,11 +306,11 @@ describe("retrying Hugging Face", () => {
 		INTEGRATION,
 		async ({ huggingFace }) => {
 			huggingFace.failNext(400);
-			const request = fetchEdition();
+			const { request, sleeps } = fetchEdition();
 
 			await expect(request).rejects.toThrow("failed with 400");
 			expect(huggingFace.requests).toHaveLength(1);
-			expect(request.sleep).not.toHaveBeenCalled();
+			expect(sleeps).toEqual([]);
 		},
 	);
 
@@ -307,24 +324,36 @@ describe("retrying Hugging Face", () => {
 						headers: { "Content-Type": "application/json" },
 					}),
 			);
-			const request = fetchEdition();
+			const { request, sleeps } = fetchEdition();
 
 			await expect(request).rejects.toThrow();
 			expect(huggingFace.requests).toHaveLength(1);
-			expect(request.sleep).not.toHaveBeenCalled();
+			expect(sleeps).toEqual([]);
 		},
 	);
 
 	test(
-		"waits as long as Retry-After asks, up to 30s",
+		"waits as long as Retry-After asks",
 		INTEGRATION,
 		async ({ huggingFace }) => {
 			huggingFace.failNext(429, { retryAfter: "120" });
-			const request = fetchEdition();
+			const { request, sleeps } = fetchEdition();
 
 			await request;
 
-			expect(request.sleep).toHaveBeenCalledWith(30_000);
+			expect(sleeps).toEqual([120_000]);
+		},
+	);
+
+	test(
+		"gives up when Retry-After asks for more than two minutes",
+		INTEGRATION,
+		async ({ huggingFace }) => {
+			huggingFace.failNext(429, { retryAfter: "121" });
+			const { request, sleeps } = fetchEdition();
+
+			await expect(request).rejects.toThrow("failed with 429");
+			expect(sleeps).toEqual([]);
 		},
 	);
 
@@ -332,21 +361,14 @@ describe("retrying Hugging Face", () => {
 		"reads an HTTP-date Retry-After",
 		INTEGRATION,
 		async ({ huggingFace }) => {
-			vi.spyOn(Date, "now").mockReturnValue(
-				Date.parse("2026-06-21T00:00:00.000Z"),
-			);
 			huggingFace.failNext(503, {
 				retryAfter: "Sun, 21 Jun 2026 00:00:05 GMT",
 			});
-			const request = fetchEdition();
+			const { request, sleeps } = fetchEdition();
 
-			try {
-				await request;
-			} finally {
-				vi.mocked(Date.now).mockRestore();
-			}
+			await request;
 
-			expect(request.sleep).toHaveBeenCalledWith(5_000);
+			expect(sleeps).toEqual([5_000]);
 		},
 	);
 
@@ -355,11 +377,11 @@ describe("retrying Hugging Face", () => {
 		INTEGRATION,
 		async ({ huggingFace }) => {
 			huggingFace.failNext(429, { retryAfter: "not-a-delay" });
-			const request = fetchEdition();
+			const { request, sleeps } = fetchEdition();
 
 			await request;
 
-			expect(request.sleep).toHaveBeenCalledWith(1_000);
+			expect(sleeps).toEqual([1_000]);
 		},
 	);
 
@@ -367,23 +389,26 @@ describe("retrying Hugging Face", () => {
 		"rejects the impossible date %s without asking",
 		INTEGRATION,
 		async (invalidDate, { huggingFace }) => {
-			await expect(
-				fetchHuggingFaceDailyPapersEdition(invalidDate),
-			).rejects.toThrow(`Invalid Hugging Face edition date: ${invalidDate}`);
+			await expect(fetchEdition(invalidDate).request).rejects.toThrow(
+				`Invalid Hugging Face edition date: ${invalidDate}`,
+			);
 			expect(huggingFace.requests).toEqual([]);
 		},
 	);
 });
 
 describe("reading Hugging Face's payload", () => {
+	const decode = (payload: unknown) =>
+		Effect.runPromise(decodeHuggingFaceDailyPapers(payload));
+
 	test("normalizes keywords: trimmed, lower-case, single spaces", () => {
 		expect(normalizeKeyword("  Large\t Language\n Models  ")).toBe(
 			"large language models",
 		);
 	});
 
-	test("returns typed entries with ordered authors and keywords", () => {
-		const [entry] = validateHuggingFaceDailyPapersResponse([
+	test("returns typed entries with ordered authors and keywords", async () => {
+		const [entry] = await decode([
 			dailyPapersEntry({
 				arxivId: "2606.12345",
 				keywords: ["  Large   Language Models ", "Agents"],
@@ -414,22 +439,18 @@ describe("reading Hugging Face's payload", () => {
 		});
 	});
 
-	test("rejects a malformed payload", () => {
+	test("rejects a malformed payload", async () => {
 		const entry = dailyPapersEntry();
-		expect(() =>
-			validateHuggingFaceDailyPapersResponse([
-				{ ...entry, paper: { ...entry.paper, authors: null } },
-			]),
-		).toThrow();
-		expect(() => validateHuggingFaceDailyPapersResponse({})).toThrow();
+		await expect(
+			decode([{ ...entry, paper: { ...entry.paper, authors: null } }]),
+		).rejects.toThrow();
+		await expect(decode({})).rejects.toThrow();
 	});
 
 	test.each([
 		["collide once normalized", ["AI Agents", "  ai   agents "]],
 		["are blank once normalized", [" \t\n "]],
-	])("rejects keywords that %s", (_, keywords) => {
-		expect(() =>
-			validateHuggingFaceDailyPapersResponse([dailyPapersEntry({ keywords })]),
-		).toThrow();
+	])("rejects keywords that %s", async (_, keywords) => {
+		await expect(decode([dailyPapersEntry({ keywords })])).rejects.toThrow();
 	});
 });

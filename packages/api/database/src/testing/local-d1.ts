@@ -1,7 +1,17 @@
 import { fileURLToPath } from "node:url";
+import * as schema from "@hackerfeed/entity-state/tables";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { D1DatabaseBinding } from "../client";
+
+/**
+ * The database as tests arrange and inspect it: through Drizzle, apart from the
+ * API's own SQL. `database.$client` is the binding `layerD1` takes.
+ */
+export const openTestDatabase = (binding: D1DatabaseBinding) =>
+	Object.assign(drizzle(binding, { schema }), { $client: binding });
+
+export type TestDatabase = ReturnType<typeof openTestDatabase>;
 
 /**
  * A real local D1 (workerd, through wrangler) with every migration in
@@ -33,10 +43,10 @@ export async function startLocalD1() {
 	const worker = server.getWorker<{ DB: D1DatabaseBinding }>();
 	await worker.applyD1Migrations("DB");
 	const { DB: binding } = await worker.getEnv();
-	const database = drizzle(binding);
+	const database = openTestDatabase(binding);
 
 	return {
-		binding,
+		database,
 		/** Deletes every row, keeping the schema and the migration history. */
 		async wipe() {
 			const tables = await database.all<{ name: string }>(

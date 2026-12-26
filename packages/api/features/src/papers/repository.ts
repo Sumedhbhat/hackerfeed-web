@@ -1,88 +1,137 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
-import {
-	hfDailyPaperEntries,
-	hfIngestionRuns,
-	hfPapers,
-} from "@hackerfeed/entity-state/tables";
-import { and, desc, eq } from "drizzle-orm";
-import { loadPaperMetadata } from "./paper-metadata";
+import { PaperNotFound } from "@hackerfeed/entity-state/contract";
+import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
 
-export type PaperFeedRecord = {
-	rank: number;
-	entryPublishedAt: string;
-	arxivId: string;
-	title: string;
-	summary: string;
-	aiSummary: string | null;
-	paperPublishedAt: string;
-	upvotes: number;
-	projectPage: string | null;
-	githubRepo: string | null;
-	authors: string[];
-	keywords: string[];
+/** The columns of `hf_papers` that {@link paperRowFields} reads. */
+export const PAPER_COLUMNS = `
+	hf_papers.id AS paperId,
+	hf_papers.arxivId,
+	hf_papers.title,
+	hf_papers.summary,
+	hf_papers.aiSummary,
+	hf_papers.paperPublishedAt,
+	hf_papers.upvotes,
+	hf_papers.projectPage,
+	hf_papers.githubRepo`;
+
+export const paperRowFields = {
+	paperId: Schema.String,
+	arxivId: Schema.String,
+	title: Schema.String,
+	summary: Schema.String,
+	aiSummary: Schema.NullOr(Schema.String),
+	paperPublishedAt: Schema.String,
+	upvotes: Schema.Int,
+	projectPage: Schema.NullOr(Schema.String),
+	githubRepo: Schema.NullOr(Schema.String),
 };
 
-export function createHuggingFacePaperFeedRepository(
-	database: DatabaseContext,
-) {
-	return {
-		async findEditionDate(requestedDate?: string): Promise<string | null> {
-			const where = requestedDate
-				? and(
-						eq(hfIngestionRuns.status, "success"),
-						eq(hfIngestionRuns.editionDate, requestedDate),
-					)
-				: eq(hfIngestionRuns.status, "success");
-			const [run] = await database
-				.select({ editionDate: hfIngestionRuns.editionDate })
-				.from(hfIngestionRuns)
-				.where(where)
-				.orderBy(
-					desc(hfIngestionRuns.editionDate),
-					desc(hfIngestionRuns.startedAt),
-				)
-				.limit(1);
+const editionPaperRow = Schema.Struct({
+	...paperRowFields,
+	rank: Schema.Int,
+	entryPublishedAt: Schema.String,
+});
+const decodeEditionPapers = Schema.decodeUnknownEffect(
+	Schema.Array(editionPaperRow),
+);
 
-			return run?.editionDate ?? null;
-		},
+type PaperMetadata = { authors: string[]; keywords: string[] };
+export type EditionPaper = typeof editionPaperRow.Type & PaperMetadata;
 
-		async listPapers(editionDate: string): Promise<PaperFeedRecord[]> {
-			const paperRows = await database
-				.select({
-					paperId: hfPapers.id,
-					rank: hfDailyPaperEntries.rank,
-					entryPublishedAt: hfDailyPaperEntries.entryPublishedAt,
-					arxivId: hfPapers.arxivId,
-					title: hfPapers.title,
-					summary: hfPapers.summary,
-					aiSummary: hfPapers.aiSummary,
-					paperPublishedAt: hfPapers.paperPublishedAt,
-					upvotes: hfPapers.upvotes,
-					projectPage: hfPapers.projectPage,
-					githubRepo: hfPapers.githubRepo,
-				})
-				.from(hfDailyPaperEntries)
-				.innerJoin(hfPapers, eq(hfDailyPaperEntries.paperId, hfPapers.id))
-				.where(eq(hfDailyPaperEntries.editionDate, editionDate))
-				.orderBy(hfDailyPaperEntries.rank);
+export class PaperRepository extends Context.Service<
+	PaperRepository,
+	{
+		getId(arxivId: string): Effect.Effect<string, PaperNotFound>;
+		/** The latest successful edition's date, or `requestedDate` if that edition succeeded. */
+		findEditionDate(
+			requestedDate?: string,
+		): Effect.Effect<Option.Option<string>>;
+		listEdition(editionDate: string): Effect.Effect<EditionPaper[]>;
+		/** Adds each paper's authors and keywords, in order. */
+		withMetadata<Paper extends { paperId: string }>(
+			papers: readonly Paper[],
+		): Effect.Effect<(Paper & PaperMetadata)[]>;
+	}
+>()("@hackerfeed/api-features/PaperRepository") {
+	static readonly layer = Layer.effect(
+		PaperRepository,
+		Effect.gen(function* () {
+			const sql = yield* SqlClient;
 
-			if (paperRows.length === 0) return [];
+			const withMetadata = Effect.fn("PaperRepository.withMetadata")(function* <
+				Paper extends { paperId: string },
+			>(papers: readonly Paper[]) {
+				if (papers.length === 0) return [];
 
-			const paperIds = paperRows.map((paper) => paper.paperId);
-			const { authorsByPaper, keywordsByPaper } = await loadPaperMetadata(
-				database,
-				paperIds,
-			);
+				// One JSON parameter, because D1 binds at most 100 per statement.
+				const paperIds = sql`(SELECT value FROM json_each(${JSON.stringify(papers.map(({ paperId }) => paperId))}))`;
+				const [authorRows, keywordRows] = yield* sql.batch([
+					sql<{ paperId: string; name: string }>`
+						SELECT hf_paper_authors.paperId, hf_authors.name
+						FROM hf_paper_authors
+						INNER JOIN hf_authors ON hf_authors.id = hf_paper_authors.authorId
+						WHERE hf_paper_authors.paperId IN ${paperIds} AND NOT hf_authors.hidden
+						ORDER BY hf_paper_authors.paperId, hf_paper_authors.position`,
+					sql<{ paperId: string; keyword: string }>`
+						SELECT paperId, keywordNormalized AS keyword
+						FROM hf_paper_keywords
+						WHERE paperId IN ${paperIds}
+						ORDER BY paperId, position`,
+				]);
+				const authors = Arr.groupBy(authorRows, ({ paperId }) => paperId);
+				const keywords = Arr.groupBy(keywordRows, ({ paperId }) => paperId);
 
-			return paperRows.map(({ paperId, ...paper }) => ({
-				...paper,
-				authors: authorsByPaper.get(paperId) ?? [],
-				keywords: keywordsByPaper.get(paperId) ?? [],
-			}));
-		},
-	};
+				return papers.map((paper) => ({
+					...paper,
+					authors: authors[paper.paperId]?.map(({ name }) => name) ?? [],
+					keywords:
+						keywords[paper.paperId]?.map(({ keyword }) => keyword) ?? [],
+				}));
+			}, Effect.orDie);
+
+			return {
+				getId: Effect.fn("PaperRepository.getId")(function* (arxivId) {
+					const [paper] = yield* Effect.orDie(
+						sql<{
+							id: string;
+						}>`SELECT id FROM hf_papers WHERE arxivId = ${arxivId}`,
+					);
+					return paper ? paper.id : yield* new PaperNotFound({ arxivId });
+				}),
+
+				findEditionDate: Effect.fn("PaperRepository.findEditionDate")(
+					function* (requestedDate) {
+						const [run] = yield* sql<{ editionDate: string }>`
+							SELECT editionDate FROM hf_ingestion_runs
+							WHERE status = 'success'
+								AND ${requestedDate ? sql`editionDate = ${requestedDate}` : sql`1 = 1`}
+							ORDER BY editionDate DESC, startedAt DESC
+							LIMIT 1`;
+						return Option.fromUndefinedOr(run?.editionDate);
+					},
+					Effect.orDie,
+				),
+
+				listEdition: Effect.fn("PaperRepository.listEdition")(function* (
+					editionDate,
+				) {
+					const papers = yield* decodeEditionPapers(
+						yield* sql`
+								SELECT
+									${sql.literal(PAPER_COLUMNS)},
+									hf_daily_paper_entries.rank,
+									hf_daily_paper_entries.entryPublishedAt
+								FROM hf_daily_paper_entries
+								INNER JOIN hf_papers
+									ON hf_papers.id = hf_daily_paper_entries.paperId
+								WHERE hf_daily_paper_entries.editionDate = ${editionDate}
+								ORDER BY hf_daily_paper_entries.rank`,
+					);
+					return yield* withMetadata(papers);
+				}, Effect.orDie),
+
+				withMetadata,
+			};
+		}),
+	);
 }
-
-export type HuggingFacePaperFeedRepository = ReturnType<
-	typeof createHuggingFacePaperFeedRepository
->;

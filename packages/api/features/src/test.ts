@@ -1,4 +1,3 @@
-import { createDatabaseContext } from "@hackerfeed/api-database/client";
 import { startLocalD1 } from "@hackerfeed/api-database/testing";
 import { test as base, type TestContext } from "vitest";
 import {
@@ -48,5 +47,5 @@ export const test = base
 	})
 	.extend("database", async ({ localD1, huggingFace: _ }) => {
 		await localD1.wipe();
-		return createDatabaseContext(localD1.binding);
+		return localD1.database;
 	});

@@ -1,40 +1,53 @@
-import { resolvePrincipal } from "@hackerfeed/api-auth";
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import { layerD1 } from "@hackerfeed/api-database/client";
+import type { TestDatabase } from "@hackerfeed/api-database/testing";
 import { activityEvents, stories } from "@hackerfeed/entity-state/tables";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
 import { describe, expect } from "vitest";
 import { INTEGRATION, test } from "../test";
-import { insertActivityEvent, readerActivityEvents } from "./events";
+import { appUserIdOf } from "../testing/seed";
+import { readerActivityEvents, recordActivity } from "./events";
 
-async function seedReaders(database: DatabaseContext) {
-	const alice = await resolvePrincipal(database, "user_alice");
-	const bob = await resolvePrincipal(database, "user_bob");
+async function seedReaders(database: TestDatabase) {
 	const [story] = await database
 		.insert(stories)
 		.values({ hnStoryId: 123 })
-		.returning()
-		.all();
+		.returning();
 	return {
-		alice: alice.appUserId,
-		bob: bob.appUserId,
+		alice: await appUserIdOf(database, "user_alice"),
+		bob: await appUserIdOf(database, "user_bob"),
 		storyId: story?.id ?? "",
 	};
 }
 
+const run = <A, E>(
+	database: TestDatabase,
+	use: (sql: SqlClient) => Effect.Effect<A, E>,
+) =>
+	SqlClient.use(use).pipe(
+		Effect.provide(layerD1(database.$client)),
+		Effect.runPromise,
+	);
+
+const readStory = (database: TestDatabase, appUserId: string) =>
+	run(database, (sql) =>
+		recordActivity(
+			sql,
+			appUserId,
+			"story.read",
+			sql`id FROM stories WHERE hnStoryId = 123`,
+		),
+	);
+
 describe("a reader's activity events", () => {
 	test("show only that reader's events", INTEGRATION, async ({ database }) => {
-		const { alice, bob, storyId } = await seedReaders(database);
-		for (const reader of [alice, bob, alice])
-			await insertActivityEvent(database, reader, {
-				action: "story.read",
-				storyId,
-			}).run();
+		const { alice, bob } = await seedReaders(database);
+		for (const reader of [alice, bob, alice]) await readStory(database, reader);
 
-		const events = readerActivityEvents(database, alice);
-		const rows = await database
-			.with(events)
-			.select({ appUserId: events.appUserId })
-			.from(events)
-			.all();
+		const rows = await run(
+			database,
+			(sql) => sql`SELECT appUserId FROM ${readerActivityEvents(sql, alice)}`,
+		);
 
 		expect(rows).toEqual([{ appUserId: alice }, { appUserId: alice }]);
 	});
@@ -45,12 +58,9 @@ describe("a reader's activity events", () => {
 		async ({ database }) => {
 			const { alice, storyId } = await seedReaders(database);
 
-			await insertActivityEvent(database, alice, {
-				action: "story.read",
-				storyId,
-			}).run();
+			await readStory(database, alice);
 
-			expect(await database.select().from(activityEvents).all()).toEqual([
+			expect(await database.select().from(activityEvents)).toEqual([
 				expect.objectContaining({
 					appUserId: alice,
 					lastUpdatedBy: alice,

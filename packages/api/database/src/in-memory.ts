@@ -1,56 +1,98 @@
 /// <reference path="./sql-js.d.ts" />
-import * as schema from "@hackerfeed/entity-state/tables";
-import { drizzle } from "drizzle-orm/sqlite-proxy";
+import { Effect } from "effect";
+import { Reactivity } from "effect/reactivity";
+import { SqlClient, SqlError, Statement } from "effect/sql";
+import type { Connection } from "effect/sql/SqlConnection";
 import type { Database, SqlValue } from "sql.js";
 import initSqlJs from "sql.js/dist/sql-wasm-inline.js";
-import type { DatabaseContext } from "./client";
 import { migrations } from "./migrations";
 
 let sqlJs: ReturnType<typeof initSqlJs> | undefined;
 
-function execute(
+function readRows<Row>(
 	sqlite: Database,
 	sql: string,
-	params: SqlValue[],
-	method: "run" | "all" | "values" | "get",
+	params: readonly unknown[],
+	rowMode: "object" | "array",
 ) {
-	const statement = sqlite.prepare(sql, params);
+	const statement = sqlite.prepare(sql, params as SqlValue[]);
 	try {
-		const rows: SqlValue[][] = [];
-		while (statement.step()) rows.push(statement.get());
-		// Drizzle reads `rows: undefined` from get as "no row", as D1 returns.
-		return { rows: method === "get" ? rows[0] : rows };
+		const rows: Row[] = [];
+		while (statement.step())
+			rows.push(
+				(rowMode === "object"
+					? statement.getAsObject()
+					: statement.get()) as Row,
+			);
+		return rows;
 	} finally {
 		statement.free();
 	}
 }
 
+const attempt = <A>(run: () => A) =>
+	Effect.try({
+		try: run,
+		catch: (cause) =>
+			new SqlError.SqlError({
+				reason: SqlError.classifySqliteError(cause, {
+					message: "Failed to execute statement",
+					operation: "execute",
+				}),
+			}),
+	});
+
+function createConnection(sqlite: Database): Connection {
+	const execute: Connection["execute"] = (sql, params, transformRows) =>
+		attempt(() => {
+			const rows = readRows<object>(sqlite, sql, params, "object");
+			return transformRows ? transformRows(rows) : rows;
+		});
+	const executeValues: Connection["executeValues"] = (sql, params) =>
+		attempt(() => readRows<unknown[]>(sqlite, sql, params, "array"));
+
+	return {
+		execute,
+		executeUnprepared: execute,
+		executeRaw: (sql, params) => execute(sql, params, undefined),
+		executeValues,
+		executeValuesUnprepared: executeValues,
+		executeStream: () => {
+			throw new Error("The in-memory database does not stream");
+		},
+		executeBatch: (statements) =>
+			attempt(() => {
+				sqlite.exec("BEGIN");
+				try {
+					const results = statements.map(([sql, params]) =>
+						readRows<object>(sqlite, sql, params, "object"),
+					);
+					sqlite.exec("COMMIT");
+					return results;
+				} catch (error) {
+					sqlite.exec("ROLLBACK");
+					throw error;
+				}
+			}),
+	};
+}
+
 /**
  * A new, empty database with every migration applied, held in memory by
- * SQLite compiled to WebAssembly. A batch runs in one transaction, so it is
- * all-or-nothing as on D1.
+ * SQLite compiled to WebAssembly. As on D1, a batch is all-or-nothing.
  */
-export async function createInMemoryDatabase(): Promise<DatabaseContext> {
+export async function createInMemoryDatabase(): Promise<SqlClient.SqlClient> {
 	sqlJs ??= initSqlJs();
 	const sqlite = new (await sqlJs).Database();
 	sqlite.exec("PRAGMA foreign_keys = ON;");
 	for (const migration of migrations) sqlite.exec(migration);
 
-	return drizzle(
-		async (sql, params, method) => execute(sqlite, sql, params, method),
-		async (queries) => {
-			sqlite.exec("BEGIN");
-			try {
-				const results = queries.map(({ sql, params, method }) =>
-					execute(sqlite, sql, params, method),
-				);
-				sqlite.exec("COMMIT");
-				return results;
-			} catch (error) {
-				sqlite.exec("ROLLBACK");
-				throw error;
-			}
-		},
-		{ schema },
+	return Effect.runPromise(
+		SqlClient.make({
+			driver: "sql.js",
+			acquirer: Effect.succeed(createConnection(sqlite)),
+			compiler: Statement.makeCompilerSqlite(),
+			spanAttributes: [["db.system.name", "sqlite"]],
+		}).pipe(Effect.provide(Reactivity.layer)),
 	);
 }
