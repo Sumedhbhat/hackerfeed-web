@@ -84,7 +84,7 @@ describe("StoryAlertItem", () => {
 
 	it("sends Not for me, and clears it when pressed again", () => {
 		const { rerender } = renderItem();
-		fireEvent.click(ui.button({ name: "Not interested: Rust 2.0 is out" }));
+		fireEvent.click(ui.button({ name: "Not for me: Rust 2.0 is out" }));
 		rerender(
 			<ul>
 				<StoryAlertItem
@@ -93,7 +93,7 @@ describe("StoryAlertItem", () => {
 				/>
 			</ul>,
 		);
-		fireEvent.click(ui.button({ name: "Not interested: Rust 2.0 is out" }));
+		fireEvent.click(ui.button({ name: "Not for me: Rust 2.0 is out" }));
 		expect(calls.feedback).toEqual([
 			{ id: ALERT_ID, feedback: "not_interested" },
 			{ id: ALERT_ID, feedback: null },

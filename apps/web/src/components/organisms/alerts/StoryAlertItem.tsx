@@ -1,9 +1,11 @@
 import type { AlertFeedback } from "@hackerfeed/entity-state/interest-alerts";
 import type { StoryAlertNotification } from "@hackerfeed/entity-state/notifications";
 import { ButtonLink } from "@hackerfeed/ui/atoms/Button";
+import { Icon } from "@hackerfeed/ui/atoms/Icon";
 import { ExternalLink } from "@hackerfeed/ui/atoms/Link";
 import { Text } from "@hackerfeed/ui/atoms/Text";
 import { ToggleButton } from "@hackerfeed/ui/atoms/Toggle";
+import { WideText } from "@hackerfeed/ui/atoms/WideText";
 import { NotificationRow } from "@hackerfeed/ui/molecules/NotificationRow";
 import { MessageSquare, TrendingUp } from "lucide-react";
 import { useInterestAlertActions } from "#/hooks/useInterestAlerts";
@@ -87,20 +89,25 @@ export function StoryAlertItem({
 							open("discussion_opened");
 						}}
 					>
-						<MessageSquare size={14} aria-hidden="true" />
-						{comments}
+						<Icon icon={MessageSquare} />
+						<span>
+							{story.commentCount}
+							<WideText>
+								{story.commentCount === 1 ? " comment" : " comments"}
+							</WideText>
+						</span>
 					</ButtonLink>
 					<ToggleButton
 						pressed={story.feedback === "useful"}
 						onPressedChange={choose("useful")}
-						aria-label={`Useful alert: ${story.title}`}
+						aria-label={`Useful: ${story.title}`}
 					>
 						Useful
 					</ToggleButton>
 					<ToggleButton
 						pressed={story.feedback === "not_interested"}
 						onPressedChange={choose("not_interested")}
-						aria-label={`Not interested: ${story.title}`}
+						aria-label={`Not for me: ${story.title}`}
 					>
 						Not for me
 					</ToggleButton>
