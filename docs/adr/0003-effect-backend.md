@@ -19,7 +19,7 @@ The API's request path is built from Effect 4: `effect/rpc` for the contract and
 - Everything behind the token check is built per request. Workers can't share I/O between requests, and no service can outlive the reader it was built for.
 - A handler gets its reader from `CurrentReader`, which only a verified token or the demo provides. Without it the code doesn't compile.
 - Expected failures are errors in the contract. Any other becomes `InternalError`, which carries only a trace ID; the cause goes to Sentry.
-- Request CPU rises. For `account.me` in Node with a stub database: about 1.6 ms to 4.5 ms warm, and 50 ms to 130 ms for an isolate's first request. The Worker grows from 352 KB to 489 KB gzipped.
+- Request CPU rises. For `account.me` in Node with a stub database: about 1.6 ms to 4.5 ms warm, and 50 ms to 130 ms for an isolate's first request. The Worker grows from 352 KB to 489 KB gzipped (measured before notifications were added).
 - The browser loads Effect in a separate chunk of about 64 KB gzipped on its first API call. The first load shrinks from 321 KB to 316 KB, as long as constants the pages use stay out of files that import `effect`.
 - The wire format changes, so tabs open during the deploy, or during a revert, fail their API calls until they are reloaded.
 - The `effect/rpc`, `effect/sql` and `effect/http` modules are marked unstable, so minor releases may break them. `effect` is pinned.

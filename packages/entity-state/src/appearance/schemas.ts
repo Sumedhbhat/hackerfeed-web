@@ -1,9 +1,6 @@
 import { Schema, SchemaTransformation } from "effect";
-import { CHAT_PROVIDER_IDS } from "../chat-providers/models";
 import { trimmed } from "../strings";
-import { PALETTE_BASE_ROLES, THEME_MODES } from "./models";
-
-const chatProviderSchema = Schema.Literals(CHAT_PROVIDER_IDS);
+import { paletteBaseRoles } from "./models";
 
 /** Only `#RRGGBB`: palette colours end up in CSS, so no other CSS text is accepted. */
 export const hexColorSchema = Schema.String.check(
@@ -13,7 +10,7 @@ export const hexColorSchema = Schema.String.check(
 ).pipe(Schema.decode(SchemaTransformation.toUpperCase()));
 
 export const paletteColorsSchema = Schema.Struct({
-	baseRole: Schema.Literals(PALETTE_BASE_ROLES),
+	baseRole: Schema.Literals(paletteBaseRoles),
 	baseColor: hexColorSchema,
 	accentColor: hexColorSchema,
 });
@@ -37,22 +34,4 @@ export const paletteSchema = Schema.Struct({
 	id: Schema.String,
 	name: Schema.String,
 	builtIn: Schema.Boolean,
-});
-
-export const accountOutputSchema = Schema.Struct({
-	preferences: Schema.Struct({
-		mode: Schema.Literals(THEME_MODES),
-		palette: paletteSchema,
-		chatProvider: chatProviderSchema,
-		/** False until the reader first chooses something; the defaults are not stored. */
-		saved: Schema.Boolean,
-	}),
-});
-
-export const preferencesUpdateInputSchema = Schema.Struct({
-	mode: Schema.optional(Schema.Literals(THEME_MODES)),
-	paletteId: Schema.optional(
-		Schema.String.check(Schema.isBetweenLength(1, 64)),
-	),
-	chatProvider: Schema.optional(chatProviderSchema),
 });

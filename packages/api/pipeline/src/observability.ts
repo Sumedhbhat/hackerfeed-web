@@ -15,6 +15,7 @@ import {
 	Predicate,
 	Tracer,
 } from "effect";
+import { HttpClient } from "effect/http";
 
 const LEVELS: Record<LogLevel.LogLevel, keyof typeof logger> = {
 	All: "debug",
@@ -50,8 +51,9 @@ const sentryTracer = Tracer.make({
 	span: (options) => SentryEffectTracer.span(options),
 });
 
-/** Sends Effect's spans, logs and unexpected errors to Sentry. */
+/** Sends Effect's spans, logs and unexpected errors to Sentry, and no trace headers to other services. */
 export const observability = Layer.mergeAll(
+	Layer.succeed(HttpClient.TracerPropagationEnabled, false),
 	Layer.succeed(Tracer.Tracer, sentryTracer),
 	Logger.layer([runtimeLogger]),
 	ErrorReporter.layer([sentryReporter]),

@@ -3,6 +3,8 @@ import { adopt } from "alchemy/AdoptPolicy";
 import * as Output from "alchemy/Output";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import type { StageConfig } from "../stages.ts";
 
 export const API_BUNDLE = "../apps/api/dist/index.js";
@@ -29,6 +31,22 @@ const sentry = (stage: StageConfig) =>
 		};
 	});
 
+export const pushKeys = Effect.gen(function* () {
+	const publicKey = yield* Config.option(Config.String("VAPID_PUBLIC_KEY"));
+	const privateKey = yield* Config.option(Config.Redacted("VAPID_PRIVATE_KEY"));
+	const keys: Record<string, string | Redacted.Redacted<string>> = {};
+	if (
+		Option.isSome(publicKey) &&
+		Option.isSome(privateKey) &&
+		publicKey.value !== "" &&
+		Redacted.value(privateKey.value) !== ""
+	) {
+		keys.VAPID_PUBLIC_KEY = publicKey.value;
+		keys.VAPID_PRIVATE_KEY = privateKey.value;
+	}
+	return keys;
+});
+
 // Built by `nx run api:build`. The Worker that existed before Alchemy is
 // adopted on the first deploy.
 export const apiWorker = (
@@ -40,13 +58,14 @@ export const apiWorker = (
 			...runtime,
 			name: stage.workers.api,
 			main: API_BUNDLE,
-			crons: ["30 23 * * *"],
+			crons: ["30 23 * * *", "*/5 * * * *"],
 			env: {
 				...(yield* sentry(stage)),
 				DB: database,
 				ALLOWED_ORIGIN: stage.webUrl,
 				WORKOS_API_HOSTNAME: "api.workos.com",
 				WORKOS_CLIENT_ID: yield* Config.Redacted("WORKOS_CLIENT_ID"),
+				...(yield* pushKeys),
 			},
 		}).pipe(adopt(true));
 	});

@@ -1,6 +1,7 @@
 import { PaperNotFound } from "@hackerfeed/entity-state/contract";
 import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
+import { listOf } from "../sql";
 
 /** The columns of `hf_papers` that {@link paperRowFields} reads. */
 export const PAPER_COLUMNS = `
@@ -63,8 +64,10 @@ export class PaperRepository extends Context.Service<
 			>(papers: readonly Paper[]) {
 				if (papers.length === 0) return [];
 
-				// One JSON parameter, because D1 binds at most 100 per statement.
-				const paperIds = sql`(SELECT value FROM json_each(${JSON.stringify(papers.map(({ paperId }) => paperId))}))`;
+				const paperIds = listOf(
+					sql,
+					papers.map(({ paperId }) => paperId),
+				);
 				const [authorRows, keywordRows] = yield* sql.batch([
 					sql<{ paperId: string; name: string }>`
 						SELECT hf_paper_authors.paperId, hf_authors.name

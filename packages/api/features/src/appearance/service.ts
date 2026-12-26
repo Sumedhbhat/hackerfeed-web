@@ -1,13 +1,9 @@
 import {
-	type Account,
 	BUILT_IN_PALETTES,
-	DEFAULT_PALETTE,
 	MAX_PALETTES_PER_USER,
 	type Palette,
 	type PaletteInput,
-	type PreferencesUpdateInput,
 } from "@hackerfeed/entity-state/appearance";
-import { DEFAULT_CHAT_PROVIDER } from "@hackerfeed/entity-state/chat-providers";
 import {
 	PaletteLimitReached,
 	PaletteNotFound,
@@ -18,11 +14,11 @@ import { AppearanceRepository } from "./repository";
 export class AppearanceService extends Context.Service<
 	AppearanceService,
 	{
-		getAccount(appUserId: string): Effect.Effect<Account>;
-		updatePreferences(
+		/** A built-in palette or one of the reader's own. */
+		findPalette(
 			appUserId: string,
-			changes: PreferencesUpdateInput,
-		): Effect.Effect<Account, PaletteNotFound>;
+			id: string,
+		): Effect.Effect<Option.Option<Palette>>;
 		listPalettes(appUserId: string): Effect.Effect<Palette[]>;
 		createPalette(
 			appUserId: string,
@@ -48,42 +44,8 @@ export class AppearanceService extends Context.Service<
 					: appearance.getPalette(appUserId, id);
 			};
 
-			const getAccount = Effect.fn("AppearanceService.getAccount")(function* (
-				appUserId: string,
-			) {
-				const saved = Option.getOrUndefined(
-					yield* appearance.getPreferences(appUserId),
-				);
-				const palette = saved?.paletteId
-					? yield* findPalette(appUserId, saved.paletteId)
-					: Option.none<Palette>();
-
-				return {
-					preferences: {
-						mode: saved?.mode ?? "auto",
-						palette: Option.getOrElse(palette, () => DEFAULT_PALETTE),
-						chatProvider: saved?.chatProvider ?? DEFAULT_CHAT_PROVIDER,
-						saved: saved !== undefined,
-					},
-				} satisfies Account;
-			});
-
 			return {
-				getAccount,
-
-				updatePreferences: Effect.fn("AppearanceService.updatePreferences")(
-					function* (appUserId, changes) {
-						const { paletteId } = changes;
-						if (
-							paletteId &&
-							Option.isNone(yield* findPalette(appUserId, paletteId))
-						)
-							return yield* new PaletteNotFound({ paletteId });
-
-						yield* appearance.savePreferences(appUserId, changes);
-						return yield* getAccount(appUserId);
-					},
-				),
+				findPalette,
 
 				listPalettes: (appUserId) =>
 					Effect.map(appearance.listPalettes(appUserId), (own) => [

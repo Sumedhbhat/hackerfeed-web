@@ -47,7 +47,7 @@ describe("one call", () => {
 		const { client } = clientAnswering(() => {
 			throw new TypeError("Failed to fetch");
 		});
-		const error = await client.account.me().catch((cause) => cause);
+		const error = await client.settings.get().catch((cause) => cause);
 
 		expect(classifyApiError(error)).toEqual({ kind: "network" });
 	});
@@ -119,7 +119,7 @@ describe("calls made together", () => {
 		);
 
 		const results = await Promise.allSettled([
-			client.account.me(),
+			client.settings.get(),
 			client.palettes.list(),
 		]);
 

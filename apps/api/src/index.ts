@@ -1,5 +1,9 @@
 import { layerD1 } from "@hackerfeed/api-database/client";
 import { PaperIngestion } from "@hackerfeed/api-features/ingestion";
+import {
+	NotificationDelivery,
+	WebPush,
+} from "@hackerfeed/api-features/notifications";
 import { httpApi, observability } from "@hackerfeed/api-pipeline/http";
 import {
 	linkClientTrace,
@@ -9,7 +13,7 @@ import {
 import { getTraceId, logger } from "@hackerfeed/runtime/logger";
 import { sentryDataCollection } from "@hackerfeed/runtime/sentry-data-collection";
 import * as Sentry from "@sentry/cloudflare";
-import { Cause, Effect } from "effect";
+import { Cause, Effect, Layer } from "effect";
 import {
 	FetchHttpClient,
 	HttpEffect,
@@ -18,6 +22,8 @@ import {
 } from "effect/http";
 import { readConfig, type WorkerEnv } from "./config";
 import { onlyFromOrigin } from "./cors";
+
+const INGESTION_CRON = "30 23 * * *";
 
 function getSentrySampleRate(value: string | undefined, fallback: number) {
 	if (!value) return fallback;
@@ -54,15 +60,33 @@ const api = (env: WorkerEnv) =>
 		),
 	).pipe(Effect.provide(observability));
 
+const webPush = Effect.fnUntraced(function* (env: WorkerEnv) {
+	const { vapid, allowedOrigin } = yield* readConfig(env);
+	const { publicKey, privateKey } = vapid;
+	return publicKey && privateKey
+		? WebPush.layer({ publicKey, privateKey, subject: allowedOrigin })
+		: WebPush.off;
+}, Effect.orDie);
+
+const runJobs = Effect.fnUntraced(function* (cron: string, env: WorkerEnv) {
+	if (cron === INGESTION_CRON)
+		yield* PaperIngestion.use((ingestion) => ingestion.run).pipe(
+			Effect.provide(PaperIngestion.layer),
+		);
+	yield* NotificationDelivery.use((delivery) => delivery.run()).pipe(
+		Effect.provide(NotificationDelivery.layer),
+		Effect.provide(Layer.unwrap(webPush(env))),
+	);
+});
+
 const worker = {
 	async fetch(request, env) {
 		linkClientTrace(request);
 		const response = await HttpEffect.toWebHandler(api(env))(request);
 		return withServerTraceId(response, getTraceId());
 	},
-	async scheduled(_controller, env) {
-		await PaperIngestion.use((ingestion) => ingestion.run).pipe(
-			Effect.provide(PaperIngestion.layer),
+	async scheduled(controller, env) {
+		await runJobs(controller.cron, env).pipe(
 			Effect.provide([layerD1(env.DB), FetchHttpClient.layer, observability]),
 			Effect.runPromise,
 		);

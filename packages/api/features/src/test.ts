@@ -2,6 +2,7 @@ import { startLocalD1 } from "@hackerfeed/api-database/testing";
 import { test as base, type TestContext } from "vitest";
 import {
 	createFakeHuggingFace,
+	createFakePushService,
 	interceptExternalServices,
 } from "./testing/external-services";
 
@@ -27,8 +28,11 @@ function requireIntegrationTag(task: TestContext["task"]) {
  *
  * - `database`: the real schema on a local D1, emptied before each test.
  * - `huggingFace`: a fake Hugging Face (`huggingFace.failNext(503)`,
- *   `huggingFace.publish(...)`). Asking for either turns it on, so `fetch`
- *   never leaves the machine.
+ *   `huggingFace.publish(...)`).
+ * - `pushService`: a fake browser push service (`pushService.requests`,
+ *   `pushService.respondTo(endpoint, 410)`).
+ *
+ * Asking for any of them turns the fakes on, so `fetch` never leaves the machine.
  *
  * Tests that call the API as a reader live in packages/api/pipeline.
  */
@@ -39,13 +43,18 @@ export const test = base
 		onCleanup(() => d1.close());
 		return d1;
 	})
-	.extend("huggingFace", ({ task }, { onCleanup }) => {
+	.extend("externalServices", ({ task }, { onCleanup }) => {
 		requireIntegrationTag(task);
-		const huggingFace = createFakeHuggingFace();
-		onCleanup(interceptExternalServices([huggingFace]));
-		return huggingFace;
+		const services = {
+			huggingFace: createFakeHuggingFace(),
+			pushService: createFakePushService(),
+		};
+		onCleanup(interceptExternalServices(Object.values(services)));
+		return services;
 	})
-	.extend("database", async ({ localD1, huggingFace: _ }) => {
+	.extend("huggingFace", ({ externalServices }) => externalServices.huggingFace)
+	.extend("pushService", ({ externalServices }) => externalServices.pushService)
+	.extend("database", async ({ localD1, externalServices: _ }) => {
 		await localD1.wipe();
 		return localD1.database;
 	});

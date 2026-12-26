@@ -39,7 +39,7 @@ describe("calls sent together in one request", () => {
 			const client = api.as(alice.workosUserId, requests);
 
 			const [account, favorites, missing] = await Promise.allSettled([
-				client.account.me(),
+				client.settings.get(),
 				client.favorites.list(),
 				client.palettes.update({ id: crypto.randomUUID(), ...SUNSET }),
 			]);
@@ -47,7 +47,7 @@ describe("calls sent together in one request", () => {
 			expect(requests).toHaveLength(1);
 			expect(account).toMatchObject({
 				status: "fulfilled",
-				value: { preferences: { mode: "dark" } },
+				value: { theme: "dark" },
 			});
 			expect(
 				favorites.status === "fulfilled" &&
@@ -70,7 +70,7 @@ describe("calls sent together in one request", () => {
 				token: await workos.accessToken(alice.workosUserId),
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify([
-					call("1", "account.me", null, {
+					call("1", "settings.get", null, {
 						authorization: `Bearer ${await workos.accessToken(bob.workosUserId)}`,
 					}),
 				]),
@@ -79,7 +79,7 @@ describe("calls sent together in one request", () => {
 			expect(await response.json()).toMatchObject([
 				{
 					requestId: "1",
-					exit: { _tag: "Success", value: { preferences: { mode: "dark" } } },
+					exit: { _tag: "Success", value: { theme: "dark" } },
 				},
 			]);
 		},

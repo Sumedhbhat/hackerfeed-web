@@ -1,15 +1,17 @@
 import {
-	type Account,
 	BUILT_IN_PALETTES,
 	type Palette,
 	type PaletteInput,
-	type PreferencesUpdateInput,
 	type ThemeMode,
 } from "@hackerfeed/entity-state/appearance";
 import {
 	type ChatProviderId,
 	DEFAULT_CHAT_PROVIDER,
 } from "@hackerfeed/entity-state/chat-providers";
+import type {
+	SettingChange,
+	Settings,
+} from "@hackerfeed/entity-state/settings";
 import {
 	useIsMutating,
 	useMutation,
@@ -29,49 +31,41 @@ import {
 } from "#/lib/appearance/appearance";
 import { getApiClient } from "#/lib/rpc/client";
 import { useAuthSession } from "./useAuthSession";
+import {
+	SAVE_SETTINGS_KEY,
+	saveSettingsOptions,
+	settingsQueryKey,
+	useSettings,
+} from "./useSettings";
 
-const accountQueryKey = (userId: string | undefined) =>
-	["account", userId ?? null] as const;
-
-/** What HackerFeed stores about the signed-in reader. Refetched on window focus, so a change made on another device shows up here. */
-export function useAccount() {
-	const { user } = useAuthSession();
-	return useQuery({
-		queryKey: accountQueryKey(user?.id),
-		queryFn: () => getApiClient().account.me(),
-		enabled: Boolean(user),
-		retry: 1,
-	});
-}
-
-const SAVE_MUTATION_KEY = ["preferences", "update"] as const;
-
-type SaveVariables = { changes: PreferencesUpdateInput; previous: Appearance };
+type SaveVariables = { changes: SettingChange[]; previous: Appearance };
 
 export const chatProviderStore = new Store<ChatProviderId>(
 	DEFAULT_CHAT_PROVIDER,
 );
 
-function useSavePreferences() {
+const shownBy = (settings: Settings): Appearance => ({
+	mode: settings.theme,
+	palette: settings.palette,
+});
+
+function useSaveAppearance() {
 	const { user } = useAuthSession();
 	const queryClient = useQueryClient();
-	const queryKey = accountQueryKey(user?.id);
+	const queryKey = settingsQueryKey(user?.id);
 	return useMutation({
-		mutationKey: SAVE_MUTATION_KEY,
-		// One save at a time, in the order they were made, so the last choice wins.
-		scope: { id: "preferences" },
+		...saveSettingsOptions,
 		mutationFn: ({ changes }: SaveVariables) =>
-			getApiClient().preferences.update(changes),
-		// An account fetch already on its way would bring back the old choice.
+			saveSettingsOptions.mutationFn(changes),
+		// A settings fetch already on its way would bring back the old choice.
 		onMutate: () => queryClient.cancelQueries({ queryKey }),
-		onSuccess: (account) => queryClient.setQueryData(queryKey, account),
+		onSuccess: (settings) => queryClient.setQueryData(queryKey, settings),
 		onError: (_error, { previous }) => {
 			showAppearance(previous);
 			// Later choices still saving decide what shows; the last failure falls back to the saved one.
-			if (queryClient.isMutating({ mutationKey: SAVE_MUTATION_KEY }) === 1) {
-				const saved = queryClient.getQueryData<Account>(queryKey);
-				if (saved)
-					chatProviderStore.setState(() => saved.preferences.chatProvider);
+			if (queryClient.isMutating({ mutationKey: SAVE_SETTINGS_KEY }) === 1) {
+				const saved = queryClient.getQueryData<Settings>(queryKey);
+				if (saved) chatProviderStore.setState(() => saved.chatProvider);
 			}
 			return queryClient.invalidateQueries({ queryKey });
 		},
@@ -87,9 +81,9 @@ export type UseAppearanceReturn = Appearance & {
 export function useAppearance(): UseAppearanceReturn {
 	const appearance = useStore(appearanceStore, (state) => state);
 	const { user } = useAuthSession();
-	const save = useSavePreferences();
+	const save = useSaveAppearance();
 
-	function change(next: Appearance, changes: PreferencesUpdateInput) {
+	function change(next: Appearance, changes: SettingChange[]) {
 		const previous = appearanceStore.state;
 		showAppearance(next);
 		if (user) save.mutate({ changes, previous });
@@ -97,9 +91,14 @@ export function useAppearance(): UseAppearanceReturn {
 
 	return {
 		...appearance,
-		setMode: (mode) => change({ ...appearanceStore.state, mode }, { mode }),
+		setMode: (mode) =>
+			change({ ...appearanceStore.state, mode }, [
+				{ name: "theme", value: mode },
+			]),
 		setPalette: (palette) =>
-			change({ ...appearanceStore.state, palette }, { paletteId: palette.id }),
+			change({ ...appearanceStore.state, palette }, [
+				{ name: "palette", value: palette.id },
+			]),
 	};
 }
 
@@ -107,7 +106,7 @@ export function useAppearance(): UseAppearanceReturn {
 export function useChatProvider() {
 	const chatProvider = useStore(chatProviderStore, (state) => state);
 	const { user } = useAuthSession();
-	const save = useSavePreferences();
+	const save = useSaveAppearance();
 
 	return {
 		chatProvider,
@@ -115,7 +114,7 @@ export function useChatProvider() {
 			chatProviderStore.setState(() => next);
 			if (user)
 				save.mutate({
-					changes: { chatProvider: next },
+					changes: [{ name: "chatProvider", value: next }],
 					previous: appearanceStore.state,
 				});
 		},
@@ -124,8 +123,8 @@ export function useChatProvider() {
 
 /** Mounted once at the root: shows this device's cached look, then the account's, which always wins. */
 export function useAppearanceSync() {
-	const { data: account } = useAccount();
-	const save = useSavePreferences();
+	const { data: settings } = useSettings();
+	const save = useSaveAppearance();
 	const migrated = useRef(false);
 
 	useLayoutEffect(() => {
@@ -133,29 +132,32 @@ export function useAppearanceSync() {
 		if (cached) showAppearance(cached);
 	}, []);
 
-	// An account fetched before a change was saved must not undo that change.
-	const saving = useIsMutating({ mutationKey: SAVE_MUTATION_KEY }) > 0;
+	// Settings fetched before a change was saved must not undo that change.
+	const saving = useIsMutating({ mutationKey: SAVE_SETTINGS_KEY }) > 0;
 	useLayoutEffect(() => {
-		if (!account || saving) return;
-		showAppearance(account.preferences);
-		chatProviderStore.setState(() => account.preferences.chatProvider);
-	}, [account, saving]);
+		if (!settings || saving) return;
+		showAppearance(shownBy(settings));
+		chatProviderStore.setState(() => settings.chatProvider);
+	}, [settings, saving]);
 
 	// The mode used to live only in this browser. Move it to an account that
 	// has no preferences yet, once.
 	const { mutate } = save;
 	useEffect(() => {
-		if (!account || migrated.current) return;
+		if (!settings || migrated.current) return;
 		migrated.current = true;
 		const legacyMode = readLegacyMode();
 		if (!legacyMode) return;
-		if (account.preferences.saved) forgetLegacyMode();
+		if (settings.saved) forgetLegacyMode();
 		else
 			mutate(
-				{ changes: { mode: legacyMode }, previous: appearanceStore.state },
+				{
+					changes: [{ name: "theme", value: legacyMode }],
+					previous: appearanceStore.state,
+				},
 				{ onSuccess: forgetLegacyMode },
 			);
-	}, [account, mutate]);
+	}, [settings, mutate]);
 }
 
 /** The built-in palettes plus the reader's own, with the calls that change the reader's own. */
@@ -185,7 +187,7 @@ export function usePalettes() {
 			Promise.all([
 				refresh(),
 				queryClient.invalidateQueries({
-					queryKey: accountQueryKey(user?.id),
+					queryKey: settingsQueryKey(user?.id),
 				}),
 			]),
 	});

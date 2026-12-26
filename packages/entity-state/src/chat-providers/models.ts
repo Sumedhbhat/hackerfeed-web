@@ -1,10 +1,10 @@
-export const CHAT_PROVIDER_IDS = [
+export const chatProviderIds = [
 	"chatgpt",
 	"claude",
 	"perplexity",
 	"grok",
 ] as const;
-export type ChatProviderId = (typeof CHAT_PROVIDER_IDS)[number];
+export type ChatProviderId = (typeof chatProviderIds)[number];
 
 /** `promptUrl` opens a new chat with `?q=` already typed in. */
 export const CHAT_PROVIDERS: Record<

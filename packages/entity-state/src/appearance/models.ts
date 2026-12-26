@@ -1,23 +1,18 @@
 import type {
-	accountOutputSchema,
 	paletteColorsSchema,
 	paletteInputSchema,
 	paletteSchema,
-	preferencesUpdateInputSchema,
 } from "./schemas";
 
-export const THEME_MODES = ["light", "dark", "auto"] as const;
-export type ThemeMode = (typeof THEME_MODES)[number];
+export const themeModes = ["light", "dark", "auto"] as const;
+export type ThemeMode = (typeof themeModes)[number];
 
-export const PALETTE_BASE_ROLES = ["background", "text"] as const;
-export type PaletteBaseRole = (typeof PALETTE_BASE_ROLES)[number];
+export const paletteBaseRoles = ["background", "text"] as const;
+export type PaletteBaseRole = (typeof paletteBaseRoles)[number];
 
 export type PaletteColors = typeof paletteColorsSchema.Type;
 export type PaletteInput = typeof paletteInputSchema.Type;
 export type Palette = typeof paletteSchema.Type;
-export type Account = typeof accountOutputSchema.Type;
-export type Preferences = Account["preferences"];
-export type PreferencesUpdateInput = typeof preferencesUpdateInputSchema.Type;
 
 export const DEFAULT_PALETTE = {
 	id: "reading-room",

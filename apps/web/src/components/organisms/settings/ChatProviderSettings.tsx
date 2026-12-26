@@ -1,6 +1,6 @@
 import {
-	CHAT_PROVIDER_IDS,
 	CHAT_PROVIDERS,
+	chatProviderIds,
 } from "@hackerfeed/entity-state/chat-providers";
 import { PanelSection } from "@hackerfeed/ui/atoms/PanelSection";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
@@ -32,7 +32,7 @@ export function ChatProviderSettings() {
 					layout="segmented"
 					aria-labelledby="chat-provider-heading"
 				>
-					{CHAT_PROVIDER_IDS.map((id) => (
+					{chatProviderIds.map((id) => (
 						<ToggleGroupItem key={id} variant="segment" value={id}>
 							{CHAT_PROVIDERS[id].name}
 						</ToggleGroupItem>

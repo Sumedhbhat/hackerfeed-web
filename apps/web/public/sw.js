@@ -67,3 +67,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 });
+
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    self.registration.showNotification('HackerFeed', {
+      body: 'New research papers are waiting for you.',
+      icon: '/logo192.png',
+      tag: 'hackerfeed-papers',
+      data: { url: '/notifications' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url ?? '/', self.location.origin);
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((windows) => {
+        const open = windows.find((client) => new URL(client.url).pathname === url.pathname);
+        return open ? open.focus() : self.clients.openWindow(url.href);
+      })
+  );
+});

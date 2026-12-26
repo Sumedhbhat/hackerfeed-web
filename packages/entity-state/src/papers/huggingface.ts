@@ -1,21 +1,13 @@
 import { Effect, Schema } from "effect";
+import { isoDateTime } from "../strings";
 
 export function normalizeKeyword(keyword: string): string {
 	return keyword.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z$/;
-
 const nonEmpty = Schema.String.check(Schema.isNonEmpty());
 const nullableString = Schema.optional(Schema.NullOr(Schema.String));
-const dateTime = Schema.String.check(
-	Schema.makeFilter(
-		(value) =>
-			(ISO_DATE_TIME.test(value) && !Number.isNaN(Date.parse(value))) ||
-			"Expected an ISO date-time",
-	),
-);
-const nullableDateTime = Schema.optional(Schema.NullOr(dateTime));
+const nullableDateTime = Schema.optional(Schema.NullOr(isoDateTime));
 
 const keywordsSchema = Schema.Array(Schema.String).check(
 	Schema.makeFilter((keywords) => {
@@ -65,7 +57,7 @@ const paperSchema = Schema.Struct({
 	id: nonEmpty,
 	organization: nullableOrganization,
 	projectPage: nullableString,
-	publishedAt: dateTime,
+	publishedAt: isoDateTime,
 	summary: Schema.String,
 	title: nonEmpty,
 	upvotes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
@@ -77,7 +69,7 @@ const dailyPapersResponseSchema = Schema.Array(
 		isAuthorParticipating: Schema.Boolean,
 		organization: nullableOrganization,
 		paper: paperSchema,
-		publishedAt: dateTime,
+		publishedAt: isoDateTime,
 		summary: Schema.String,
 		thumbnail: nullableString,
 		title: nonEmpty,

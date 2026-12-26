@@ -1,12 +1,10 @@
 import { ErrorReporter, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import {
-	accountOutputSchema,
 	paletteIdInputSchema,
 	paletteInputSchema,
 	paletteSchema,
 	paletteUpdateInputSchema,
-	preferencesUpdateInputSchema,
 } from "./schemas";
 
 export class PaletteNotFound extends Schema.TaggedError<PaletteNotFound>()(
@@ -23,13 +21,7 @@ export class PaletteLimitReached extends Schema.TaggedError<PaletteLimitReached>
 	readonly [ErrorReporter.ignore] = true;
 }
 
-export const appearanceRpcs = RpcGroup.make(
-	Rpc.make("account.me", { success: accountOutputSchema }),
-	Rpc.make("preferences.update", {
-		payload: preferencesUpdateInputSchema,
-		success: accountOutputSchema,
-		error: PaletteNotFound,
-	}),
+export const palettesRpcs = RpcGroup.make(
 	Rpc.make("palettes.list", {
 		success: Schema.mutable(Schema.Array(paletteSchema)),
 	}),
