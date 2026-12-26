@@ -486,13 +486,13 @@ A palette is two picked colours (a background or a text colour, plus an
 accent); `derivePalette` in `apps/web/src/lib/appearance/` works out the other
 fifteen for light and dark mode and keeps text readable (4.5:1) whatever was
 picked. Only the picked colours are stored, as `#RRGGBB`. The default palette
-is the stylesheet itself, and readers who never chose have no row, so changing
-the default reaches them.
+is the stylesheet itself, and a setting a reader never chose is stored as null,
+so changing the default reaches them.
 
 ### AI chat
 
 "Chat with AI" on stories and papers opens a new chat with a prompt about the
 item already written. Readers pick the chat on `/settings` (ChatGPT, Claude,
-Perplexity or Grok); the choice is `user_preferences.chatProvider`, returned by
-`account.me`, so it follows them too. Providers and their prompt URLs live in
+Perplexity or Grok); the choice is `user_settings.chatProvider`, returned by
+`settings.get`, so it follows them too. Providers and their prompt URLs live in
 `@hackerfeed/entity-state/chat-providers`.

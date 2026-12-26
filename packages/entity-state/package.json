@@ -10,9 +10,11 @@
 		"./favorites": "./src/favorites/models.ts",
 		"./feature-flags": "./src/feature-flags/models.ts",
 		"./hacker-news": "./src/hacker-news/models.ts",
+		"./notifications": "./src/notifications/models.ts",
 		"./paper-favorites": "./src/paper-favorites/models.ts",
 		"./papers": "./src/papers/models.ts",
 		"./papers/huggingface": "./src/papers/huggingface.ts",
+		"./settings": "./src/settings/models.ts",
 		"./tables": "./src/tables.ts",
 		"./view-activity": "./src/view-activity/models.ts"
 	},

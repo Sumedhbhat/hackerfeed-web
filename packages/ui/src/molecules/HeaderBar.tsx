@@ -39,17 +39,15 @@ export function HeaderBar({
 			ref={headerRef}
 			className="sticky top-0 z-50 [@media(max-height:500px)]:static border-b border-line bg-header backdrop-blur-md"
 		>
-			{/* Below 360px the nav takes its own row. Above that its links wrap rather
-			    than slide under the actions. */}
-			<div className="page-wrap flex min-h-14 items-center gap-1.5 px-3 flex-wrap max-[359px]:py-1.5 sm:gap-6 sm:px-6">
+			<div className="page-wrap grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 gap-y-1 px-3 py-1.5 min-[30rem]:py-0 sm:gap-x-6 sm:px-6">
 				{brand}
 				<nav
 					aria-label="Main"
-					className="flex flex-wrap items-center gap-0.5 max-[359px]:order-last max-[359px]:w-full"
+					className="col-span-3 row-start-2 flex flex-wrap items-center gap-0.5 min-[30rem]:col-span-1 min-[30rem]:col-start-2 min-[30rem]:row-start-1"
 				>
 					{links}
 				</nav>
-				<div className="ml-auto flex shrink-0 items-center gap-1 xs:gap-1.5 sm:gap-2">
+				<div className="col-start-3 row-start-1 flex items-center gap-1 xs:gap-1.5 sm:gap-2">
 					{actions}
 				</div>
 			</div>

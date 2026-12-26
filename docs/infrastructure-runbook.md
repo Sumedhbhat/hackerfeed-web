@@ -23,6 +23,11 @@ values `VITE_WORKOS_CLIENT_ID` (that WorkOS environment's client ID),
 `VITE_SENTRY_DSN` and `SENTRY_AUTH_TOKEN`. `preview` needs only
 `CLOUDFLARE_ACCOUNT_ID`; Alchemy writes its token.
 
+`VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are optional, per environment. With
+both set, the API Worker sends Web Push and the web build offers it; with either
+missing, notifications stay in the in-app inbox. `production` has them; `dev`
+does not, so dev has no push.
+
 ## Create the Cloudflare tokens
 
 In Cloudflare, go to **Manage Account** > **Account API Tokens** > **Create
