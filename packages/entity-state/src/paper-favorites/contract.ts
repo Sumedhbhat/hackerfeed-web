@@ -1,16 +1,30 @@
-import { oc } from "@orpc/contract";
-import { z } from "zod";
+import { ErrorReporter, Schema } from "effect";
+import { Rpc, RpcGroup } from "effect/rpc";
+import { PaperNotFound } from "../papers/contract";
 import {
 	paperFavoriteInputSchema,
 	paperFavoritesListInputSchema,
 	paperFavoritesListOutputSchema,
 } from "./models";
 
-export const paperFavoritesContract = {
-	list: oc
-		.input(paperFavoritesListInputSchema)
-		.output(paperFavoritesListOutputSchema),
-	add: oc.input(paperFavoriteInputSchema).output(paperFavoriteInputSchema),
-	remove: oc.input(paperFavoriteInputSchema).output(z.void()),
-	clear: oc.output(z.void()),
-};
+export class InvalidPaperFavoritesCursor extends Schema.TaggedError<InvalidPaperFavoritesCursor>()(
+	"InvalidPaperFavoritesCursor",
+	{},
+) {
+	readonly [ErrorReporter.ignore] = true;
+}
+
+export const paperFavoritesRpcs = RpcGroup.make(
+	Rpc.make("paperFavorites.list", {
+		payload: paperFavoritesListInputSchema,
+		success: paperFavoritesListOutputSchema,
+		error: InvalidPaperFavoritesCursor,
+	}),
+	Rpc.make("paperFavorites.add", {
+		payload: paperFavoriteInputSchema,
+		success: paperFavoriteInputSchema,
+		error: PaperNotFound,
+	}),
+	Rpc.make("paperFavorites.remove", { payload: paperFavoriteInputSchema }),
+	Rpc.make("paperFavorites.clear"),
+);

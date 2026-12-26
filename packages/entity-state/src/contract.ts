@@ -1,26 +1,40 @@
-import { analyticsContract } from "./analytics/contract";
-import {
-	accountContract,
-	palettesContract,
-	preferencesContract,
-} from "./appearance/contract";
-import { favoritesContract } from "./favorites/contract";
-import { featureFlagsContract } from "./feature-flags/contract";
-import { paperFavoritesContract } from "./paper-favorites/contract";
-import { papersContract } from "./papers/contract";
-import { viewsContract } from "./view-activity/contract";
+import type { RpcGroup } from "effect/rpc";
+import { analyticsRpcs } from "./analytics/contract";
+import { appearanceRpcs } from "./appearance/contract";
+import { InternalErrors } from "./errors";
+import { favoritesRpcs } from "./favorites/contract";
+import { featureFlagsRpcs } from "./feature-flags/contract";
+import { paperFavoritesRpcs } from "./paper-favorites/contract";
+import { papersRpcs } from "./papers/contract";
+import { viewsRpcs } from "./view-activity/contract";
 
-/** The API: every procedure the web app can call, with its input and output. */
-export const contract = {
-	analytics: analyticsContract,
-	account: accountContract,
-	preferences: preferencesContract,
-	palettes: palettesContract,
-	favorites: favoritesContract,
-	papers: papersContract,
-	paperFavorites: paperFavoritesContract,
-	views: viewsContract,
-	featureFlags: featureFlagsContract,
+export {
+	PaletteLimitReached,
+	PaletteNotFound,
+} from "./appearance/contract";
+export { InternalError, InternalErrors } from "./errors";
+export { InvalidPaperFavoritesCursor } from "./paper-favorites/contract";
+export { PaperNotFound } from "./papers/contract";
+export {
+	analyticsRpcs,
+	appearanceRpcs,
+	favoritesRpcs,
+	featureFlagsRpcs,
+	paperFavoritesRpcs,
+	papersRpcs,
+	viewsRpcs,
 };
 
-export type ApiContract = typeof contract;
+/** The API: every procedure the web app can call, with its input, output and errors. */
+export const contract = analyticsRpcs
+	.merge(
+		appearanceRpcs,
+		favoritesRpcs,
+		featureFlagsRpcs,
+		paperFavoritesRpcs,
+		papersRpcs,
+		viewsRpcs,
+	)
+	.middleware(InternalErrors);
+
+export type Procedures = RpcGroup.Rpcs<typeof contract>;

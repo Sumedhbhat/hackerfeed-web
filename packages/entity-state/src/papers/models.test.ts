@@ -1,3 +1,4 @@
+import { Exit, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	arxivIdSchema,
@@ -19,31 +20,34 @@ const paper = {
 	upvotes: 12,
 };
 
+const accepts = (schema: Schema.Codec<unknown, unknown>, value: unknown) =>
+	Exit.isSuccess(Schema.decodeUnknownExit(schema)(value));
+
 describe("paper schemas", () => {
 	it.each(["2607.00001", "2607.00001v2", "hep-th/9901001"])(
 		"accepts the supported arXiv ID form %s",
 		(arxivId) => {
-			expect(arxivIdSchema.safeParse(arxivId).success).toBe(true);
+			expect(accepts(arxivIdSchema, arxivId)).toBe(true);
 		},
 	);
 
 	it("derives edition papers from the common presentation schema", () => {
-		expect(paperPresentationSchema.safeParse(paper).success).toBe(true);
+		expect(accepts(paperPresentationSchema, paper)).toBe(true);
 		expect(
-			editionPaperSchema.safeParse({
+			accepts(editionPaperSchema, {
 				...paper,
 				entryPublishedAt: "2026-07-02T00:00:00.000Z",
 				rank: 1,
-			}).success,
+			}),
 		).toBe(true);
 	});
 
 	it("rejects non-HTTPS presentation URLs", () => {
 		expect(
-			paperPresentationSchema.safeParse({
+			accepts(paperPresentationSchema, {
 				...paper,
 				projectPage: "http://example.com/project",
-			}).success,
+			}),
 		).toBe(false);
 	});
 });

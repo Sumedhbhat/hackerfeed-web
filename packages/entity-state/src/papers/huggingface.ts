@@ -1,89 +1,88 @@
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 
 export function normalizeKeyword(keyword: string): string {
 	return keyword.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-const nullableString = z.string().nullish();
-const dateTime = z.iso.datetime();
-const keywordArraySchema = z
-	.array(z.string())
-	.superRefine((keywords, context) => {
-		const normalizedKeywords = new Set<string>();
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z$/;
 
-		for (const [index, keyword] of keywords.entries()) {
-			const normalized = normalizeKeyword(keyword);
-			if (normalized.length === 0) {
-				context.addIssue({
-					code: "custom",
-					message: "Keyword must not be blank after normalization",
-					path: [index],
-				});
-				continue;
-			}
+const nonEmpty = Schema.String.check(Schema.isNonEmpty());
+const nullableString = Schema.optional(Schema.NullOr(Schema.String));
+const dateTime = Schema.String.check(
+	Schema.makeFilter(
+		(value) =>
+			(ISO_DATE_TIME.test(value) && !Number.isNaN(Date.parse(value))) ||
+			"Expected an ISO date-time",
+	),
+);
+const nullableDateTime = Schema.optional(Schema.NullOr(dateTime));
 
-			if (normalizedKeywords.has(normalized)) {
-				context.addIssue({
-					code: "custom",
-					message: "Keywords must be unique after normalization",
-					path: [index],
-				});
-			}
-			normalizedKeywords.add(normalized);
-		}
-	});
+const keywordsSchema = Schema.Array(Schema.String).check(
+	Schema.makeFilter((keywords) => {
+		const normalized = keywords.map(normalizeKeyword);
+		if (normalized.includes(""))
+			return "Keyword must not be blank after normalization";
+		return (
+			new Set(normalized).size === normalized.length ||
+			"Keywords must be unique after normalization"
+		);
+	}),
+);
 
-const organizationSchema = z.object({
-	_id: z.string().min(1),
+const organizationSchema = Schema.Struct({
+	_id: nonEmpty,
 	fullname: nullableString,
-	name: z.string().min(1),
+	name: nonEmpty,
 });
+const nullableOrganization = Schema.optional(Schema.NullOr(organizationSchema));
 
-const authorUserSchema = z.object({
-	_id: z.string().min(1),
-	avatarUrl: nullableString,
-	fullname: nullableString,
-	name: nullableString,
-	user: nullableString,
-});
-
-const authorSchema = z.object({
-	_id: z.string().min(1),
-	hidden: z.boolean(),
-	name: z.string().min(1),
+const authorSchema = Schema.Struct({
+	_id: nonEmpty,
+	hidden: Schema.Boolean,
+	name: nonEmpty,
 	status: nullableString,
-	statusLastChangedAt: dateTime.nullish(),
-	user: authorUserSchema.nullish(),
+	statusLastChangedAt: nullableDateTime,
+	user: Schema.optional(
+		Schema.NullOr(
+			Schema.Struct({
+				_id: nonEmpty,
+				avatarUrl: nullableString,
+				fullname: nullableString,
+				name: nullableString,
+				user: nullableString,
+			}),
+		),
+	),
 });
 
-const paperSchema = z.object({
-	ai_keywords: keywordArraySchema.optional().default([]),
+const paperSchema = Schema.Struct({
+	ai_keywords: Schema.optional(keywordsSchema),
 	ai_summary: nullableString,
 	ai_summary_model: nullableString,
-	authors: z.array(authorSchema),
-	discussionId: z.string().min(1),
+	authors: Schema.Array(authorSchema),
+	discussionId: nonEmpty,
 	githubRepo: nullableString,
-	id: z.string().min(1),
-	organization: organizationSchema.nullish(),
+	id: nonEmpty,
+	organization: nullableOrganization,
 	projectPage: nullableString,
 	publishedAt: dateTime,
-	summary: z.string(),
-	title: z.string().min(1),
-	upvotes: z.number().int().nonnegative(),
-	withdrawnAt: dateTime.nullish(),
+	summary: Schema.String,
+	title: nonEmpty,
+	upvotes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+	withdrawnAt: nullableDateTime,
 });
 
-const dailyPaperSchema = z.object({
-	isAuthorParticipating: z.boolean(),
-	organization: organizationSchema.nullish(),
-	paper: paperSchema,
-	publishedAt: dateTime,
-	summary: z.string(),
-	thumbnail: nullableString,
-	title: z.string().min(1),
-});
-
-const dailyPapersResponseSchema = z.array(dailyPaperSchema).max(100);
+const dailyPapersResponseSchema = Schema.Array(
+	Schema.Struct({
+		isAuthorParticipating: Schema.Boolean,
+		organization: nullableOrganization,
+		paper: paperSchema,
+		publishedAt: dateTime,
+		summary: Schema.String,
+		thumbnail: nullableString,
+		title: nonEmpty,
+	}),
+).check(Schema.isMaxLength(100));
 
 export type HuggingFaceOrganization = {
 	hfOrganizationId: string;
@@ -137,12 +136,10 @@ function nullable(value: string | null | undefined): string | null {
 	return value ?? null;
 }
 
-export function validateHuggingFaceDailyPapersResponse(
-	payload: unknown,
-): HuggingFaceDailyPaper[] {
-	const entries = dailyPapersResponseSchema.parse(payload);
-
-	return entries.map((entry, index) => {
+const toDailyPapers = (
+	entries: typeof dailyPapersResponseSchema.Type,
+): HuggingFaceDailyPaper[] =>
+	entries.map((entry, index) => {
 		const paper = entry.paper;
 		const organization = paper.organization ?? entry.organization;
 
@@ -167,7 +164,7 @@ export function validateHuggingFaceDailyPapersResponse(
 				})),
 				discussionId: paper.discussionId,
 				githubRepo: nullable(paper.githubRepo),
-				keywords: paper.ai_keywords.map((keyword, keywordIndex) => ({
+				keywords: (paper.ai_keywords ?? []).map((keyword, keywordIndex) => ({
 					keywordNormalized: normalizeKeyword(keyword),
 					keywordOriginal: keyword,
 					position: keywordIndex + 1,
@@ -190,4 +187,9 @@ export function validateHuggingFaceDailyPapersResponse(
 			rank: index + 1,
 		};
 	});
-}
+
+/** Hugging Face's response as our own records, in its order; fails on anything it can't read. */
+export const decodeHuggingFaceDailyPapers = (payload: unknown) =>
+	Schema.decodeUnknownEffect(dailyPapersResponseSchema)(payload).pipe(
+		Effect.map(toDailyPapers),
+	);

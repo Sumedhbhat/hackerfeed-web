@@ -1,6 +1,8 @@
-import { oc } from "@orpc/contract";
-import { z } from "zod";
+import { Schema } from "effect";
+import { Rpc, RpcGroup } from "effect/rpc";
 
-export const featureFlagsContract = {
-	get: oc.output(z.record(z.string(), z.boolean())),
-};
+export const featureFlagsRpcs = RpcGroup.make(
+	Rpc.make("featureFlags.get", {
+		success: Schema.Record(Schema.String, Schema.Boolean),
+	}),
+);

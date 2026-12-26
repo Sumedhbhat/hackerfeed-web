@@ -1,5 +1,4 @@
-import { oc } from "@orpc/contract";
-import { z } from "zod";
+import { Rpc, RpcGroup } from "effect/rpc";
 import {
 	favoriteStoriesOutputSchema,
 	favoriteStoryIdInputSchema,
@@ -8,12 +7,16 @@ import {
 	importLocalFavoritesInputSchema,
 } from "./models";
 
-export const favoritesContract = {
-	list: oc.output(favoriteStoriesOutputSchema),
-	add: oc.input(hackerNewsStorySchema).output(hackerNewsStorySchema),
-	remove: oc.input(favoriteStoryIdInputSchema).output(z.void()),
-	clear: oc.output(z.void()),
-	importLocal: oc
-		.input(importLocalFavoritesInputSchema)
-		.output(importedFavoritesOutputSchema),
-};
+export const favoritesRpcs = RpcGroup.make(
+	Rpc.make("favorites.list", { success: favoriteStoriesOutputSchema }),
+	Rpc.make("favorites.add", {
+		payload: hackerNewsStorySchema,
+		success: hackerNewsStorySchema,
+	}),
+	Rpc.make("favorites.remove", { payload: favoriteStoryIdInputSchema }),
+	Rpc.make("favorites.clear"),
+	Rpc.make("favorites.importLocal", {
+		payload: importLocalFavoritesInputSchema,
+		success: importedFavoritesOutputSchema,
+	}),
+);

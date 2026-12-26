@@ -1,6 +1,9 @@
-import { oc } from "@orpc/contract";
+import { Rpc, RpcGroup } from "effect/rpc";
 import { readingDaysInputSchema, readingDaysOutputSchema } from "./models";
 
-export const analyticsContract = {
-	readingDays: oc.input(readingDaysInputSchema).output(readingDaysOutputSchema),
-};
+export const analyticsRpcs = RpcGroup.make(
+	Rpc.make("analytics.readingDays", {
+		payload: readingDaysInputSchema,
+		success: readingDaysOutputSchema,
+	}),
+);

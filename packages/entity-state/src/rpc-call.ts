@@ -1,0 +1,49 @@
+import { Context, Effect, Layer, ManagedRuntime } from "effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
+import { RpcClient, type RpcClientError, RpcSerialization } from "effect/rpc";
+import type { Call } from "./client";
+import { contract, type Procedures } from "./contract";
+
+class Rpcs extends Context.Service<
+	Rpcs,
+	RpcClient.RpcClient.Flat<Procedures, RpcClientError.RpcClientError>
+>()("@hackerfeed/entity-state/Rpcs") {
+	static readonly layer = Layer.effect(
+		Rpcs,
+		RpcClient.make(contract, { flatten: true, disableTracing: true }),
+	);
+}
+
+/** Calls the API at `url` through `fetch`. Calls made in the same tick share one request. */
+export function createRpcCall({
+	url,
+	fetch,
+}: {
+	url: string;
+	fetch: (request: Request) => Promise<Response>;
+}): Call {
+	const http = Layer.effect(
+		HttpClient.HttpClient,
+		Effect.map(HttpClient.HttpClient, HttpClient.filterStatusOk),
+	).pipe(
+		Layer.provide(FetchHttpClient.layer),
+		Layer.provide(
+			Layer.succeed(FetchHttpClient.Fetch, (input, init) =>
+				fetch(new Request(input, init)),
+			),
+		),
+	);
+	const runtime = ManagedRuntime.make(
+		Rpcs.layer.pipe(
+			Layer.provide(RpcClient.layerProtocolHttp({ url, batch: { window: 0 } })),
+			Layer.provide([http, RpcSerialization.layerJson]),
+		),
+	);
+	return (tag, input, options) =>
+		runtime.runPromise(
+			Rpcs.use(
+				(rpcs): Effect.Effect<unknown, unknown> => rpcs(tag, input as never),
+			),
+			options,
+		);
+}

@@ -3,9 +3,12 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./activity": "./src/activity/models.ts",
 		"./analytics": "./src/analytics/models.ts",
 		"./appearance": "./src/appearance/models.ts",
+		"./appearance/schemas": "./src/appearance/schemas.ts",
 		"./chat-providers": "./src/chat-providers/models.ts",
+		"./client": "./src/client.ts",
 		"./contract": "./src/contract.ts",
 		"./favorites": "./src/favorites/models.ts",
 		"./feature-flags": "./src/feature-flags/models.ts",
@@ -13,13 +16,13 @@
 		"./paper-favorites": "./src/paper-favorites/models.ts",
 		"./papers": "./src/papers/models.ts",
 		"./papers/huggingface": "./src/papers/huggingface.ts",
+		"./rpc-call": "./src/rpc-call.ts",
 		"./tables": "./src/tables.ts",
 		"./view-activity": "./src/view-activity/models.ts"
 	},
 	"dependencies": {
-		"@orpc/contract": "1.16.6",
 		"drizzle-orm": "^0.45.3",
-		"zod": "^4.6.5"
+		"effect": "4.2.1"
 	},
 	"devDependencies": {
 		"vitest": "^5.1.1"

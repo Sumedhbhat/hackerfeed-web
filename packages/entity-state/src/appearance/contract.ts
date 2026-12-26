@@ -1,26 +1,47 @@
-import { oc } from "@orpc/contract";
-import { z } from "zod";
+import { ErrorReporter, Schema } from "effect";
+import { Rpc, RpcGroup } from "effect/rpc";
 import {
 	accountOutputSchema,
 	paletteIdInputSchema,
 	paletteInputSchema,
-	paletteListOutputSchema,
 	paletteSchema,
 	paletteUpdateInputSchema,
 	preferencesUpdateInputSchema,
-} from "./models";
+} from "./schemas";
 
-export const accountContract = {
-	me: oc.output(accountOutputSchema),
-};
+export class PaletteNotFound extends Schema.TaggedError<PaletteNotFound>()(
+	"PaletteNotFound",
+	{ paletteId: Schema.String },
+) {
+	readonly [ErrorReporter.ignore] = true;
+}
 
-export const preferencesContract = {
-	update: oc.input(preferencesUpdateInputSchema).output(accountOutputSchema),
-};
+export class PaletteLimitReached extends Schema.TaggedError<PaletteLimitReached>()(
+	"PaletteLimitReached",
+	{ limit: Schema.Int },
+) {
+	readonly [ErrorReporter.ignore] = true;
+}
 
-export const palettesContract = {
-	list: oc.output(paletteListOutputSchema),
-	create: oc.input(paletteInputSchema).output(paletteSchema),
-	update: oc.input(paletteUpdateInputSchema).output(paletteSchema),
-	delete: oc.input(paletteIdInputSchema).output(z.void()),
-};
+export const appearanceRpcs = RpcGroup.make(
+	Rpc.make("account.me", { success: accountOutputSchema }),
+	Rpc.make("preferences.update", {
+		payload: preferencesUpdateInputSchema,
+		success: accountOutputSchema,
+		error: PaletteNotFound,
+	}),
+	Rpc.make("palettes.list", {
+		success: Schema.mutable(Schema.Array(paletteSchema)),
+	}),
+	Rpc.make("palettes.create", {
+		payload: paletteInputSchema,
+		success: paletteSchema,
+		error: PaletteLimitReached,
+	}),
+	Rpc.make("palettes.update", {
+		payload: paletteUpdateInputSchema,
+		success: paletteSchema,
+		error: PaletteNotFound,
+	}),
+	Rpc.make("palettes.delete", { payload: paletteIdInputSchema }),
+);
