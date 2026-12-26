@@ -13,8 +13,11 @@ import { useAuthSession } from "./useAuthSession";
 
 export type UseFavoritesReturn = {
 	count: number;
+	/** False while a signed-in reader's saved stories are still loading. */
+	ready: boolean;
 	isFavorited: (id: number) => boolean;
-	toggleFavorite: (story: ViewedStoryRecord) => void;
+	/** Resolves false when the change could not be stored and was rolled back. */
+	toggleFavorite: (story: ViewedStoryRecord) => Promise<boolean>;
 	/** Most recent first. */
 	getFavorites: () => ViewedStoryRecord[];
 	clearAllFavorites: () => void;
@@ -23,14 +26,19 @@ export type UseFavoritesReturn = {
 type BackendFavoritesState = {
 	items: ViewedStoryRecord[] | null;
 	userId: string | null;
+	/** Set only once the server list has loaded, never by an optimistic write. */
+	loadedUserId: string | null;
 };
 
 const backendFavoritesStore = new Store<BackendFavoritesState>({
 	items: null,
 	userId: null,
+	loadedUserId: null,
 });
 
 let loadingUserId: string | null = null;
+
+const pendingWrites = new Map<number, Promise<boolean>>();
 
 async function loadLastViewed(hnStoryId: number) {
 	const [view] = await getApiClient().views.storiesLastViewed({
@@ -68,7 +76,11 @@ export function useFavorites(): UseFavoritesReturn {
 				backendFavoritesStore.state.items !== null ||
 				backendFavoritesStore.state.userId !== null
 			) {
-				backendFavoritesStore.setState(() => ({ items: null, userId: null }));
+				backendFavoritesStore.setState(() => ({
+					items: null,
+					userId: null,
+					loadedUserId: null,
+				}));
 			}
 			return;
 		}
@@ -92,6 +104,7 @@ export function useFavorites(): UseFavoritesReturn {
 					backendFavoritesStore.setState(() => ({
 						items: stories,
 						userId: authenticatedUserId,
+						loadedUserId: authenticatedUserId,
 					}));
 				}
 			} catch (error) {
@@ -118,25 +131,26 @@ export function useFavorites(): UseFavoritesReturn {
 		return activeFavorites.some((story) => story.id === id);
 	}
 
-	function toggleActiveFavorite(story: ViewedStoryRecord): void {
+	function toggleActiveFavorite(story: ViewedStoryRecord): Promise<boolean> {
 		if (!workosUserId) {
 			toggleFavorite(story);
-			return;
+			return Promise.resolve(true);
 		}
 
 		const authenticatedUserId = workosUserId;
 		const wasFavorited = isFavorited(story.id);
-		const previousBackendFavorites = activeFavorites;
-		const nextBackendFavorites = wasFavorited
-			? activeFavorites.filter((favorite) => favorite.id !== story.id)
-			: [story, ...activeFavorites];
+		const withoutStory = (items: ViewedStoryRecord[]) =>
+			items.filter((favorite) => favorite.id !== story.id);
 
-		backendFavoritesStore.setState(() => ({
-			items: nextBackendFavorites,
+		backendFavoritesStore.setState((state) => ({
+			...state,
+			items: wasFavorited
+				? withoutStory(activeFavorites)
+				: [story, ...activeFavorites],
 			userId: authenticatedUserId,
 		}));
 
-		async function persistFavoriteChange() {
+		async function persistFavoriteChange(): Promise<boolean> {
 			try {
 				const client = getApiClient();
 
@@ -148,10 +162,15 @@ export function useFavorites(): UseFavoritesReturn {
 						void loadLastViewed(story.id).catch(() => undefined);
 					}
 				}
+				return true;
 			} catch (error) {
-				backendFavoritesStore.setState(() => ({
-					items: previousBackendFavorites,
-					userId: authenticatedUserId,
+				backendFavoritesStore.setState((state) => ({
+					...state,
+					items: state.items
+						? wasFavorited
+							? [story, ...withoutStory(state.items)]
+							: withoutStory(state.items)
+						: null,
 				}));
 				reportError("Database favorite mutation failed", error, {
 					action: wasFavorited ? "remove" : "save",
@@ -161,10 +180,19 @@ export function useFavorites(): UseFavoritesReturn {
 					hnStoryId: story.id,
 					workosUserId: authenticatedUserId,
 				});
+				return false;
 			}
 		}
 
-		void persistFavoriteChange();
+		const pending = pendingWrites.get(story.id);
+		const write = pending
+			? pending.then(persistFavoriteChange)
+			: persistFavoriteChange();
+		pendingWrites.set(story.id, write);
+		void write.finally(() => {
+			if (pendingWrites.get(story.id) === write) pendingWrites.delete(story.id);
+		});
+		return write;
 	}
 
 	function clearActiveFavorites(): void {
@@ -175,7 +203,8 @@ export function useFavorites(): UseFavoritesReturn {
 
 		const authenticatedUserId = workosUserId;
 		const previousBackendFavorites = activeFavorites;
-		backendFavoritesStore.setState(() => ({
+		backendFavoritesStore.setState((state) => ({
+			...state,
 			items: [],
 			userId: authenticatedUserId,
 		}));
@@ -184,7 +213,8 @@ export function useFavorites(): UseFavoritesReturn {
 			try {
 				await getApiClient().favorites.clear();
 			} catch (error) {
-				backendFavoritesStore.setState(() => ({
+				backendFavoritesStore.setState((state) => ({
+					...state,
 					items: previousBackendFavorites,
 					userId: authenticatedUserId,
 				}));
@@ -201,6 +231,7 @@ export function useFavorites(): UseFavoritesReturn {
 
 	return {
 		count: activeFavorites.length,
+		ready: !workosUserId || backendFavorites.loadedUserId === workosUserId,
 		isFavorited,
 		toggleFavorite: toggleActiveFavorite,
 		getFavorites: () => activeFavorites,
