@@ -59,6 +59,10 @@ describe("a followed topic", () => {
 			kind: "site",
 			normalized: "lwn.net",
 		});
+		expect(parseTopic("https://lwn.net/")).toEqual({
+			kind: "site",
+			normalized: "lwn.net",
+		});
 		expect(parseTopic("site:anthropic.com")).toEqual({
 			kind: "site",
 			normalized: "anthropic.com",
@@ -213,6 +217,22 @@ describe("topic suggestions", () => {
 				(suggestion) => suggestion.label,
 			),
 		).not.toContain("rust");
+	});
+
+	test("leave out a site too long to follow", () => {
+		const longSite = `${"a".repeat(56)}.com`;
+		const fromLongSite = Array.from({ length: 10 }, (_, index) =>
+			story(index + 1, `Note ${index}`, {
+				url: `https://${longSite}/${index}`,
+			}),
+		);
+		expect(
+			suggestTopics(
+				[...fromLongSite, ...candidates.slice(10)],
+				reads,
+				new Set(),
+			).map((suggestion) => suggestion.label),
+		).not.toContain(longSite);
 	});
 
 	test("need a few reads before suggesting anything", () => {

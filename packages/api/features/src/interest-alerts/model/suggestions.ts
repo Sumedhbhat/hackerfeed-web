@@ -1,3 +1,7 @@
+import {
+	MAX_TOPIC_LABEL_LENGTH,
+	topicSaveLabel,
+} from "@hackerfeed/entity-state/interest-alerts";
 import { type StoryText, storyFeatures } from "./features";
 import { featureTopic, type TopicKind } from "./topics";
 
@@ -42,6 +46,11 @@ export function suggestTopics(
 		if (read < MIN_READS || seen < MIN_SEEN) continue;
 		const topic = featureTopic(feature);
 		if (!topic || excluded.has(topicKey(topic.kind, topic.normalized)))
+			continue;
+		if (
+			topicSaveLabel({ kind: topic.kind, label: topic.normalized }).length >
+			MAX_TOPIC_LABEL_LENGTH
+		)
 			continue;
 		const rate = (read + PRIOR_STORIES * baseRate) / (seen + PRIOR_STORIES);
 		const lift = rate / baseRate;

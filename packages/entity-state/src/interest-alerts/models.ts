@@ -61,7 +61,17 @@ export const interestOverviewSchema = z.object({
 });
 export type InterestOverview = z.infer<typeof interestOverviewSchema>;
 
-export const topicLabelSchema = z.string().trim().min(1).max(60);
+export const MAX_TOPIC_LABEL_LENGTH = 60;
+export const topicLabelSchema = z
+	.string()
+	.trim()
+	.min(1)
+	.max(MAX_TOPIC_LABEL_LENGTH);
+
+export const topicSaveLabel = (topic: {
+	kind: "term" | "site";
+	label: string;
+}) => (topic.kind === "site" ? `site:${topic.label}` : topic.label);
 
 export const saveTopicInputSchema = z
 	.object({ label: topicLabelSchema, status: topicStatusSchema })

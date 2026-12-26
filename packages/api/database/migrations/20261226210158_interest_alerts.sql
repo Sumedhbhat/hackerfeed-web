@@ -25,6 +25,7 @@ CREATE TABLE `interest_alerts` (
 	`createdAt` text DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	`openedAt` text,
 	`feedback` text,
+	`feedbackAt` text,
 	FOREIGN KEY (`appUserId`) REFERENCES `app_users`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "interest_alerts_feedback_check" CHECK("interest_alerts"."feedback" is null or "interest_alerts"."feedback" in ('useful', 'not_interested'))
 );

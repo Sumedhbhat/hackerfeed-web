@@ -34,13 +34,15 @@ export const settingsRows: InterestAlertSettings[] = [
 	},
 ];
 
+let topicNumber = 1;
+
 const topic = (
 	label: string,
 	kind: InterestTopic["kind"],
 	normalized: string,
 	status: InterestTopic["status"] = "followed",
 ): InterestTopic => ({
-	id: `demo-topic-${normalized}`,
+	id: `00000000-0000-4000-9000-${String(topicNumber++).padStart(12, "0")}`,
 	appUserId: demoUser.id,
 	label,
 	kind,
@@ -79,6 +81,7 @@ export const createFrom = (
 		rule: "followed-topic-points-v1",
 		openedAt: null,
 		feedback: null,
+		feedbackAt: null,
 		...fields,
 	};
 };
@@ -95,6 +98,7 @@ export const rows: InterestAlert[] = [
 		createdAt: sqliteAt("07:30:00"),
 		openedAt: sqliteAt("07:50:00"),
 		feedback: "useful",
+		feedbackAt: sqliteAt("07:55:00"),
 	}),
 	createFrom(200, {
 		topic: "kevinboone.me",

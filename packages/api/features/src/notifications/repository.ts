@@ -211,6 +211,8 @@ export function createNotificationRepository(database: DatabaseContext) {
 			const rows = await insertNotifications(sql`
 				SELECT ${UUID_V4}, a."appUserId", 'story_alert', 'story_alert:' || a."id", NULL, NULL, ${now}, NULL, a."id"
 				FROM "interest_alerts" a
+				JOIN "interest_alert_settings" s
+					ON s."appUserId" = a."appUserId" AND s."enabled" = 1
 				WHERE a."createdAt" > strftime('%Y-%m-%d %H:%M:%S', ${since})
 					AND a."createdAt" <= strftime('%Y-%m-%d %H:%M:%S', ${now})
 				ORDER BY a."createdAt"

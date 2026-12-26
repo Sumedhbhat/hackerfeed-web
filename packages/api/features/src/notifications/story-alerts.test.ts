@@ -83,6 +83,29 @@ describe("story alert notifications", () => {
 	);
 
 	test(
+		"don't deliver an alert to a reader who turned alerts off before delivery",
+		INTEGRATION,
+		async ({ database, hackerNews }) => {
+			hackerNews.post({
+				hnStoryId: 1,
+				title: "Rust 2.0 is out",
+				url: null,
+				points: 420,
+				commentCount: 80,
+				postedAt: new Date("2026-12-16T09:00:00Z"),
+			});
+			const reader = await followRust(database, "user_reader");
+			await alertAt(database, NOW);
+			await createInterestAlertService(database).updateSettings(reader, {
+				enabled: false,
+			});
+
+			expect(await deliverAt(database, NOW)).toMatchObject({ stories: 0 });
+			expect(await inboxOf(database, reader)).toEqual([]);
+		},
+	);
+
+	test(
 		"drop the notification when its alert is deleted",
 		INTEGRATION,
 		async ({ database, hackerNews }) => {

@@ -100,6 +100,7 @@ export const interestAlerts = sqliteTable(
 		createdAt: text().notNull().default(sql`CURRENT_TIMESTAMP`),
 		openedAt: text(),
 		feedback: text({ enum: alertFeedbackValues }),
+		feedbackAt: text(),
 	},
 	(table) => [
 		unique().on(table.appUserId, table.hnStoryId),

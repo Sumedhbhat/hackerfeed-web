@@ -7,7 +7,12 @@ export type ParsedTopic = { kind: TopicKind; normalized: string };
 const sitePattern = /^(?:site:)?((?:[a-z0-9-]+\.)+[a-z]{2,})$/i;
 
 export function parseTopic(label: string): ParsedTopic | null {
-	const site = sitePattern.exec(label.trim().replace(/^https?:\/\//i, ""));
+	const site = sitePattern.exec(
+		label
+			.trim()
+			.replace(/^https?:\/\//i, "")
+			.replace(/\/$/, ""),
+	);
 	if (site?.[1]) {
 		return {
 			kind: "site",

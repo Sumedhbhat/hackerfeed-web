@@ -1,5 +1,6 @@
 import type { AlertFeedback } from "@hackerfeed/entity-state/interest-alerts";
 import type { StoryAlertNotification } from "@hackerfeed/entity-state/notifications";
+import { logger } from "@hackerfeed/runtime/logger";
 import { ButtonLink } from "@hackerfeed/ui/atoms/Button";
 import { Icon } from "@hackerfeed/ui/atoms/Icon";
 import { ExternalLink } from "@hackerfeed/ui/atoms/Link";
@@ -7,27 +8,14 @@ import { Text } from "@hackerfeed/ui/atoms/Text";
 import { ToggleButton } from "@hackerfeed/ui/atoms/Toggle";
 import { WideText } from "@hackerfeed/ui/atoms/WideText";
 import { NotificationRow } from "@hackerfeed/ui/molecules/NotificationRow";
+import { useQueryClient } from "@tanstack/react-query";
 import { MessageSquare, TrendingUp } from "lucide-react";
 import { useInterestAlertActions } from "#/hooks/useInterestAlerts";
 import { useViewActivity } from "#/hooks/useViewActivity";
 import { rememberReturnFocus } from "#/lib/a11y/return-focus";
 import { getDiscussionUrl, getStoryDomain } from "#/lib/hacker-news/display";
+import { storyQueryOptions } from "#/lib/hacker-news/queries";
 import { formatInZone } from "#/lib/notifications/time";
-
-type AlertedStory = StoryAlertNotification["story"];
-
-const toStoryRecord = (story: AlertedStory) => ({
-	by: null,
-	descendants: story.commentCount,
-	id: story.hnStoryId,
-	kids: [],
-	score: story.points,
-	text: null,
-	time: Math.floor(Date.parse(story.postedAt) / 1000),
-	title: story.title,
-	type: "story" as const,
-	url: story.url,
-});
 
 export function StoryAlertItem({
 	notification,
@@ -39,11 +27,18 @@ export function StoryAlertItem({
 	const { story } = notification;
 	const { opened, feedback } = useInterestAlertActions();
 	const { recordStoryView } = useViewActivity();
-	const record = toStoryRecord(story);
+	const queryClient = useQueryClient();
 
 	const open = (action: "read" | "discussion_opened") => {
-		recordStoryView(record, action);
 		if (!story.openedAt) opened.mutate(story.alertId);
+		queryClient
+			.fetchQuery(storyQueryOptions(story.hnStoryId))
+			.then((full) => {
+				if (full) recordStoryView(full, action);
+			})
+			.catch((error: unknown) =>
+				logger.warn("Couldn't record opening a story alert", { error }),
+			);
 	};
 	const choose = (value: AlertFeedback) => (pressed: boolean) =>
 		feedback.mutate({ id: story.alertId, feedback: pressed ? value : null });

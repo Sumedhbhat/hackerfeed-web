@@ -1,8 +1,9 @@
-import { ButtonLink } from "@hackerfeed/ui/atoms/Button";
+import { Button, ButtonLink } from "@hackerfeed/ui/atoms/Button";
 import { PageContainer } from "@hackerfeed/ui/atoms/PageContainer";
 import { Panel } from "@hackerfeed/ui/atoms/Panel";
 import { Skeleton, SkeletonGroup } from "@hackerfeed/ui/atoms/Skeleton";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
+import { EmptyState } from "@hackerfeed/ui/molecules/EmptyState";
 import { PageHeader } from "@hackerfeed/ui/molecules/PageHeader";
 import { Navigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
@@ -13,6 +14,20 @@ import { useInterestOverview } from "#/hooks/useInterestAlerts";
 
 function AlertControls() {
 	const overview = useInterestOverview();
+	if (!overview.data && overview.isError) {
+		return (
+			<EmptyState
+				headingSize="section"
+				title="Couldn't load your alerts"
+				description="Check your connection and try again."
+				action={
+					<Button variant="secondary" onClick={() => overview.refetch()}>
+						Try again
+					</Button>
+				}
+			/>
+		);
+	}
 	if (!overview.data) {
 		return (
 			<SkeletonGroup>

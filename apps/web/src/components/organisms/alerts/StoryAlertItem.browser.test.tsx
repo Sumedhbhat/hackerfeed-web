@@ -1,13 +1,14 @@
 import type { StoryAlertNotification } from "@hackerfeed/entity-state/notifications";
 import { ui } from "@hackerfeed/ui/testing/roles";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderWithQueryClient } from "#/test/renderWithQueryClient";
 import { StoryAlertItem } from "./StoryAlertItem";
 
 const calls = vi.hoisted(() => ({
 	opened: [] as string[],
 	feedback: [] as unknown[],
-	views: [] as string[],
+	views: [] as { by: string | null; action: string }[],
 }));
 
 vi.mock("#/hooks/useInterestAlerts", () => ({
@@ -18,8 +19,14 @@ vi.mock("#/hooks/useInterestAlerts", () => ({
 }));
 vi.mock("#/hooks/useViewActivity", () => ({
 	useViewActivity: () => ({
-		recordStoryView: (_story: unknown, action: string) =>
-			calls.views.push(action),
+		recordStoryView: (story: { by: string | null }, action: string) =>
+			calls.views.push({ by: story.by, action }),
+	}),
+}));
+vi.mock("#/lib/hacker-news/queries", () => ({
+	storyQueryOptions: (id: number) => ({
+		queryKey: ["hacker-news", "story", id],
+		queryFn: async () => ({ id, by: "pg", title: "Rust 2.0 is out" }),
 	}),
 }));
 vi.mock("@tanstack/react-router", async () => ({
@@ -53,7 +60,7 @@ function notification(
 }
 
 function renderItem(item = notification()) {
-	return render(
+	return renderWithQueryClient(
 		<ul>
 			<StoryAlertItem notification={item} timeZone="UTC" />
 		</ul>,
@@ -68,18 +75,20 @@ afterEach(() => {
 });
 
 describe("StoryAlertItem", () => {
-	it("records an open from the alert, once", () => {
+	it("records an open from the alert, and the read with the full story", async () => {
 		renderItem();
 		fireEvent.click(ui.link({ name: "Rust 2.0 is out" }));
 		expect(calls.opened).toEqual([ALERT_ID]);
-		expect(calls.views).toEqual(["read"]);
+		await waitFor(() =>
+			expect(calls.views).toEqual([{ by: "pg", action: "read" }]),
+		);
 	});
 
-	it("doesn't record the open again for an alert already opened", () => {
+	it("doesn't record the open again for an alert already opened", async () => {
 		renderItem(notification({ openedAt: "2026-12-16T12:05:00.000Z" }));
 		fireEvent.click(ui.link({ name: "Rust 2.0 is out" }));
 		expect(calls.opened).toEqual([]);
-		expect(calls.views).toEqual(["read"]);
+		await waitFor(() => expect(calls.views).toHaveLength(1));
 	});
 
 	it("sends Not for me, and clears it when pressed again", () => {

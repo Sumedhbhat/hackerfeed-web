@@ -155,7 +155,7 @@ export function createInterestAlertService(
 			id: string,
 			feedback: AlertFeedback | null,
 		): Promise<void> {
-			if (!(await repository.setFeedback(appUserId, id, feedback))) {
+			if (!(await repository.setFeedback(appUserId, id, feedback, now()))) {
 				throw new AlertNotFoundError(id);
 			}
 		},

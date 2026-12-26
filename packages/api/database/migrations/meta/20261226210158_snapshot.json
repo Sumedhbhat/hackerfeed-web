@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e72eb95b-5a3d-46ba-9fde-77b9f4d75c75",
+  "id": "b2e7157a-87eb-439f-b56c-fbee082770ef",
   "prevId": "f125cfa5-adc7-4f3f-bdd5-88933cbfa4ae",
   "tables": {
     "activity_events": {
@@ -684,6 +684,13 @@
         },
         "feedback": {
           "name": "feedback",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feedbackAt": {
+          "name": "feedbackAt",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

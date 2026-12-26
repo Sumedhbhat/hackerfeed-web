@@ -118,8 +118,9 @@ the notification inbox, as it already did for papers.
 
 ## Turning it off
 
-- For everyone: set `interestAlerts` to off in
-  `packages/api/features/src/feature-flags/config.ts`. The procedures answer
+- For everyone: in `packages/api/features/src/feature-flags/config.ts`, keep
+  `interestAlerts.enabled` false and empty its `enabledForUserIds` (the owner
+  and the demo reader are on through that list). The procedures answer
   `NOT_FOUND`, the page and the inbox's Topics link disappear, and the job
   skips readers the flag is off for. Story alerts already in the inbox stay
   until they age out after 90 days.

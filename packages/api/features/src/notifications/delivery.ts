@@ -172,10 +172,15 @@ export async function runNotificationDelivery(
 		nowIso,
 		new Date(now.getTime() - INSTANT_WINDOW_MS).toISOString(),
 	);
-	const stories = await repository.fanOutStoryAlerts(
-		nowIso,
-		new Date(now.getTime() - INSTANT_WINDOW_MS).toISOString(),
-	);
+	let stories: string[] = [];
+	try {
+		stories = await repository.fanOutStoryAlerts(
+			nowIso,
+			new Date(now.getTime() - INSTANT_WINDOW_MS).toISOString(),
+		);
+	} catch (error) {
+		logger.error("Story alert notifications could not be created", { error });
+	}
 	const notified = new Set([...instant, ...stories]);
 
 	const digested = await deliverDigests(repository, now, digestsPerRun);

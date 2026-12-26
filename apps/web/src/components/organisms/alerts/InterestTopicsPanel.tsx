@@ -1,6 +1,7 @@
-import type {
-	InterestTopic,
-	TopicSuggestion,
+import {
+	type InterestTopic,
+	type TopicSuggestion,
+	topicSaveLabel,
 } from "@hackerfeed/entity-state/interest-alerts";
 import { Button } from "@hackerfeed/ui/atoms/Button";
 import { Card } from "@hackerfeed/ui/atoms/Card";
@@ -27,9 +28,13 @@ function FollowForm() {
 			onSubmit={(event) => {
 				event.preventDefault();
 				if (!label.trim()) return;
+				const submitted = label;
 				saveTopic.mutate(
-					{ label, status: "followed" },
-					{ onSuccess: () => setLabel("") },
+					{ label: submitted, status: "followed" },
+					{
+						onSuccess: () =>
+							setLabel((current) => (current === submitted ? "" : current)),
+					},
 				);
 			}}
 		>
@@ -103,13 +108,7 @@ function Suggestions({ suggestions }: { suggestions: TopicSuggestion[] }) {
 		);
 	}
 	const save = (suggestion: TopicSuggestion, status: "followed" | "muted") =>
-		saveTopic.mutate({
-			label:
-				suggestion.kind === "site"
-					? `site:${suggestion.label}`
-					: suggestion.label,
-			status,
-		});
+		saveTopic.mutate({ label: topicSaveLabel(suggestion), status });
 	return (
 		<Stack as="ul" gap="sm" aria-label="Suggested topics">
 			{suggestions.map((suggestion) => (

@@ -138,6 +138,37 @@ describe("the interest alerts job", () => {
 	);
 
 	test(
+		"pauses a topic after two recent Not for me, even on old alerts",
+		INTEGRATION,
+		async ({ database, hackerNews }) => {
+			const later = new Date(NOW.getTime() + 20 * DAY);
+			const postedLater = (id: number, title: string, points: number) => ({
+				...posted(id, title, { points }),
+				postedAt: new Date(later.getTime() - 2 * HOUR),
+			});
+			hackerNews.post(
+				posted(1, "Go one", { points: 400 }),
+				posted(2, "Go two", { points: 300, hoursOld: 3 }),
+				postedLater(3, "Go three", 500),
+			);
+			const alice = await reader(database, "user_alice", ["go"], {
+				dailyLimit: 10,
+			});
+			await run(database);
+			await run(database, new Date(NOW.getTime() + HOUR));
+			const old = await alertsOf(database, alice);
+			expect(old).toHaveLength(2);
+
+			const service = createInterestAlertService(database, () => later);
+			for (const alert of old)
+				await service.feedback(alice, alert.id, "not_interested");
+			await run(database, later);
+
+			expect(await alertsOf(database, alice)).toHaveLength(2);
+		},
+	);
+
+	test(
 		"never alerts twice about a story and keeps to the daily limit",
 		INTEGRATION,
 		async ({ database, hackerNews }) => {

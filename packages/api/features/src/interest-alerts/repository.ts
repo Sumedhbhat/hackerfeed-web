@@ -291,7 +291,7 @@ export function createInterestAlertRepository(database: DatabaseContext) {
 					and(
 						eq(interestAlerts.appUserId, appUserId),
 						eq(interestAlerts.feedback, "not_interested"),
-						gte(interestAlerts.createdAt, toDbTimestamp(since)),
+						gte(interestAlerts.feedbackAt, toDbTimestamp(since)),
 					),
 				)
 				.groupBy(interestAlerts.topic)
@@ -390,10 +390,11 @@ export function createInterestAlertRepository(database: DatabaseContext) {
 			appUserId: string,
 			id: string,
 			feedback: AlertFeedback | null,
+			now: Date,
 		): Promise<boolean> {
 			const rows = await database
 				.update(interestAlerts)
-				.set({ feedback })
+				.set({ feedback, feedbackAt: feedback ? toDbTimestamp(now) : null })
 				.where(
 					and(
 						eq(interestAlerts.appUserId, appUserId),
