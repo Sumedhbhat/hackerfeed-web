@@ -2,6 +2,7 @@ import { createDatabaseContext } from "@hackerfeed/api-database/client";
 import { startLocalD1 } from "@hackerfeed/api-database/testing";
 import { test as base, type TestContext } from "vitest";
 import {
+	createFakeHackerNewsSearch,
 	createFakeHuggingFace,
 	createFakePushService,
 	interceptExternalServices,
@@ -30,6 +31,7 @@ function requireIntegrationTag(task: TestContext["task"]) {
  * - `database`: the real schema on a local D1, emptied before each test.
  * - `huggingFace`: a fake Hugging Face (`huggingFace.failNext(503)`,
  *   `huggingFace.publish(...)`).
+ * - `hackerNews`: a fake Hacker News search (`hackerNews.post(...)`).
  * - `pushService`: a fake browser push service (`pushService.requests`,
  *   `pushService.respondTo(endpoint, 410)`).
  *
@@ -48,12 +50,14 @@ export const test = base
 		requireIntegrationTag(task);
 		const services = {
 			huggingFace: createFakeHuggingFace(),
+			hackerNews: createFakeHackerNewsSearch(),
 			pushService: createFakePushService(),
 		};
 		onCleanup(interceptExternalServices(Object.values(services)));
 		return services;
 	})
 	.extend("huggingFace", ({ externalServices }) => externalServices.huggingFace)
+	.extend("hackerNews", ({ externalServices }) => externalServices.hackerNews)
 	.extend("pushService", ({ externalServices }) => externalServices.pushService)
 	.extend("database", async ({ localD1, externalServices: _ }) => {
 		await localD1.wipe();

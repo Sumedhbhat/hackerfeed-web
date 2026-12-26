@@ -3,6 +3,7 @@ import {
 	type D1DatabaseBinding,
 } from "@hackerfeed/api-database/client";
 import { runHuggingFaceDailyPapersIngestion } from "@hackerfeed/api-features/ingestion";
+import { runInterestAlerts } from "@hackerfeed/api-features/interest-alerts";
 import {
 	pushSenderFrom,
 	runNotificationDelivery,
@@ -32,6 +33,13 @@ type WorkerEnv = {
 };
 
 const INGESTION_CRON = "30 23 * * *";
+const INTEREST_ALERTS_EVERY_MINUTES = 30;
+
+const isInterestAlertsTick = (controller: ScheduledController) =>
+	controller.cron !== INGESTION_CRON &&
+	new Date(controller.scheduledTime).getUTCMinutes() %
+		INTEREST_ALERTS_EVERY_MINUTES ===
+		0;
 
 function getSentrySampleRate(value: string | undefined, fallback: number) {
 	if (!value) return fallback;
@@ -82,6 +90,13 @@ const worker = {
 		const database = createDatabaseContext(env.DB);
 		if (controller.cron === INGESTION_CRON)
 			await runHuggingFaceDailyPapersIngestion(database);
+		if (isInterestAlertsTick(controller)) {
+			try {
+				await runInterestAlerts(database);
+			} catch (error) {
+				logger.error("Interest alerts run failed", { error });
+			}
+		}
 		await runNotificationDelivery(database, {
 			push: pushSenderFrom({
 				publicKey: env.VAPID_PUBLIC_KEY,

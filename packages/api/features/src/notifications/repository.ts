@@ -1,6 +1,7 @@
 import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	hfDailyPaperEntries,
+	interestAlerts,
 	notificationSchedules,
 	notifications,
 	pushSubscriptions,
@@ -29,7 +30,9 @@ export type ScheduleState = Omit<
 	NotificationScheduleRow,
 	"appUserId" | "updatedAt"
 >;
-export type NotificationRow = typeof notifications.$inferSelect;
+export type NotificationRow = typeof notifications.$inferSelect & {
+	story: typeof interestAlerts.$inferSelect | null;
+};
 
 const UUID_V4 = sql.raw(
 	`lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`,
@@ -92,14 +95,25 @@ export function createNotificationRepository(database: DatabaseContext) {
 				.returning({ appUserId: notificationSchedules.appUserId });
 		},
 
-		listNotifications(appUserId: string, limit: number) {
-			return database
-				.select()
+		async listNotifications(
+			appUserId: string,
+			limit: number,
+		): Promise<NotificationRow[]> {
+			const rows = await database
+				.select({ notification: notifications, story: interestAlerts })
 				.from(notifications)
+				.leftJoin(
+					interestAlerts,
+					eq(interestAlerts.id, notifications.storyAlertId),
+				)
 				.where(eq(notifications.appUserId, appUserId))
 				.orderBy(desc(notifications.createdAt), desc(notifications.id))
 				.limit(limit)
 				.all();
+			return rows.map(({ notification, story }) => ({
+				...notification,
+				story,
+			}));
 		},
 
 		async countUnread(appUserId: string): Promise<number> {
@@ -175,7 +189,7 @@ export function createNotificationRepository(database: DatabaseContext) {
 
 		async fanOutNewPapers(now: string, since: string): Promise<string[]> {
 			const rows = await insertNotifications(sql`
-				SELECT ${UUID_V4}, s."appUserId", 'new_papers', 'new_papers:' || r."editionDate", r."editionDate", r."upsertedDailyEntryCount", ${now}, NULL
+				SELECT ${UUID_V4}, s."appUserId", 'new_papers', 'new_papers:' || r."editionDate", r."editionDate", r."upsertedDailyEntryCount", ${now}, NULL, NULL
 				FROM "notification_schedules" s
 				JOIN "user_settings" u
 					ON u."appUserId" = s."appUserId"
@@ -187,6 +201,19 @@ export function createNotificationRepository(database: DatabaseContext) {
 					AND r."finishedAt" > ${since}
 					AND r."finishedAt" <= ${now}
 				ORDER BY r."finishedAt"
+			`)
+				.returning({ appUserId: notifications.appUserId })
+				.all();
+			return rows.map((row) => row.appUserId);
+		},
+
+		async fanOutStoryAlerts(now: string, since: string): Promise<string[]> {
+			const rows = await insertNotifications(sql`
+				SELECT ${UUID_V4}, a."appUserId", 'story_alert', 'story_alert:' || a."id", NULL, NULL, ${now}, NULL, a."id"
+				FROM "interest_alerts" a
+				WHERE a."createdAt" > strftime('%Y-%m-%d %H:%M:%S', ${since})
+					AND a."createdAt" <= strftime('%Y-%m-%d %H:%M:%S', ${now})
+				ORDER BY a."createdAt"
 			`)
 				.returning({ appUserId: notifications.appUserId })
 				.all();
@@ -285,7 +312,7 @@ export function createNotificationRepository(database: DatabaseContext) {
 			const inserted = sql`EXISTS (SELECT 1 FROM "notifications" WHERE "id" = ${digest.id})`;
 			return [
 				insertNotifications(sql`
-					SELECT ${digest.id}, "appUserId", 'daily_digest', ${digest.dedupeKey}, ${digest.editionDate}, ${digest.paperCount}, ${digest.createdAt}, NULL
+					SELECT ${digest.id}, "appUserId", 'daily_digest', ${digest.dedupeKey}, ${digest.editionDate}, ${digest.paperCount}, ${digest.createdAt}, NULL, NULL
 					FROM "notification_schedules"
 					WHERE "appUserId" = ${appUserId} AND "nextDigestAt" = ${dueAt}
 				`),

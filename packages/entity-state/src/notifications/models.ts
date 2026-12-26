@@ -1,10 +1,15 @@
 import { z } from "zod";
+import { alertedStorySchema } from "../interest-alerts/models";
 
 export const notificationModes = ["off", "instant", "digest"] as const;
 export const notificationModeSchema = z.enum(notificationModes);
 export type NotificationMode = z.infer<typeof notificationModeSchema>;
 
-export const notificationKinds = ["new_papers", "daily_digest"] as const;
+export const paperNotificationKinds = ["new_papers", "daily_digest"] as const;
+export const notificationKinds = [
+	...paperNotificationKinds,
+	"story_alert",
+] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 
 export const digestTimeSchema = z
@@ -33,14 +38,34 @@ export const notificationScheduleSchema = z.object({
 });
 export type NotificationSchedule = z.infer<typeof notificationScheduleSchema>;
 
-export const notificationSchema = z.object({
+const notificationFields = {
 	id: z.string(),
-	kind: z.enum(notificationKinds),
-	editionDate: z.string(),
-	paperCount: z.number().int().nonnegative(),
 	createdAt: z.iso.datetime(),
 	read: z.boolean(),
+};
+
+export const paperNotificationSchema = z.object({
+	...notificationFields,
+	kind: z.enum(paperNotificationKinds),
+	editionDate: z.string(),
+	paperCount: z.number().int().nonnegative(),
 });
+export type PaperNotification = z.infer<typeof paperNotificationSchema>;
+
+/** A story on a topic the reader follows took off on Hacker News. */
+export const storyAlertNotificationSchema = z.object({
+	...notificationFields,
+	kind: z.literal("story_alert"),
+	story: alertedStorySchema,
+});
+export type StoryAlertNotification = z.infer<
+	typeof storyAlertNotificationSchema
+>;
+
+export const notificationSchema = z.discriminatedUnion("kind", [
+	paperNotificationSchema,
+	storyAlertNotificationSchema,
+]);
 export type Notification = z.infer<typeof notificationSchema>;
 
 export const notificationListOutputSchema = z.object({

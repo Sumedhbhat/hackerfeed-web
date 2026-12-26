@@ -3,6 +3,7 @@ import { analyticsController } from "./analytics/controller";
 import { palettesController } from "./appearance/controller";
 import { favoritesController } from "./favorites/controller";
 import { featureFlagsController } from "./feature-flags/controller";
+import { interestAlertsController } from "./interest-alerts/controller";
 import { notificationsController } from "./notifications/controller";
 import { paperFavoritesController } from "./paper-favorites/controller";
 import { papersController } from "./papers/controller";
@@ -18,6 +19,7 @@ export const router = authed.router({
 	paperFavorites: paperFavoritesController,
 	views: viewsController,
 	featureFlags: featureFlagsController,
+	interestAlerts: interestAlertsController,
 	notifications: notificationsController,
 });
 

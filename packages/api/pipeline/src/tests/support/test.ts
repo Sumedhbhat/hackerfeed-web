@@ -5,6 +5,7 @@ import {
 import { createDatabaseContext } from "@hackerfeed/api-database/client";
 import { startLocalD1 } from "@hackerfeed/api-database/testing";
 import {
+	createFakeHackerNewsSearch,
 	createFakeHuggingFace,
 	createFakePushService,
 	interceptExternalServices,
@@ -37,9 +38,10 @@ function requireIntegrationTag(task: TestContext["task"]) {
  * - `api`: the API's request handler (`createHttpApi`) with real WorkOS
  *   token checks;
  *   `api.as("user_1")` is an API client signed in as that reader.
- * - `workos`, `huggingFace`, `pushService`: fakes for those services, with
- *   defaults a test can change (`huggingFace.failNext(503)`,
- *   `huggingFace.publish(...)`, `pushService.respondTo(endpoint, 410)`).
+ * - `workos`, `huggingFace`, `hackerNews`, `pushService`: fakes for those
+ *   services, with defaults a test can change (`huggingFace.failNext(503)`,
+ *   `huggingFace.publish(...)`, `hackerNews.post(...)`,
+ *   `pushService.respondTo(endpoint, 410)`).
  * - `world`: the database already holding readers (`world.alice`, `world.bob`),
  *   shared stories and papers, and their saves, reads and appearance
  *   (`support/world.ts`). For a different one, call `seedWorld(ctx, changes)`.
@@ -62,6 +64,7 @@ export const test = base
 		const services = {
 			workos: createFakeWorkos(signingKey),
 			huggingFace: createFakeHuggingFace(),
+			hackerNews: createFakeHackerNewsSearch(),
 			pushService: createFakePushService(),
 		};
 		onCleanup(interceptExternalServices(Object.values(services)));
@@ -69,6 +72,7 @@ export const test = base
 	})
 	.extend("workos", ({ externalServices }) => externalServices.workos)
 	.extend("huggingFace", ({ externalServices }) => externalServices.huggingFace)
+	.extend("hackerNews", ({ externalServices }) => externalServices.hackerNews)
 	.extend("pushService", ({ externalServices }) => externalServices.pushService)
 	.extend("database", async ({ localD1, externalServices: _ }) => {
 		await localD1.wipe();

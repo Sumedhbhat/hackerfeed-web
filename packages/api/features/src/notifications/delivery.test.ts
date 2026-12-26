@@ -83,10 +83,11 @@ describe("instant notifications", () => {
 			await deliverAt(database, "2026-06-22T00:05:00Z");
 
 			expect(
-				(await inboxOf(database, reader)).map(({ editionDate, paperCount }) => [
-					editionDate,
-					paperCount,
-				]),
+				(await inboxOf(database, reader)).map((item) =>
+					item.kind === "story_alert"
+						? null
+						: [item.editionDate, item.paperCount],
+				),
 			).toEqual(
 				expect.arrayContaining([
 					[EDITION, 2],
