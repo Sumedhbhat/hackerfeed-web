@@ -1,4 +1,4 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import type { TestDatabase } from "@hackerfeed/api-database/testing";
 import { hnStory } from "@hackerfeed/api-features/testing";
 import {
 	activityEvents,
@@ -14,11 +14,11 @@ function byNumber(ids: number[]) {
 	return [...ids].sort((left, right) => left - right);
 }
 
-function storiesInDatabase(database: DatabaseContext) {
+function storiesInDatabase(database: TestDatabase) {
 	return database.select().from(stories).orderBy(asc(stories.hnStoryId)).all();
 }
 
-async function favoritesOf(database: DatabaseContext, workosUserId: string) {
+async function favoritesOf(database: TestDatabase, workosUserId: string) {
 	return database
 		.select({ hnStoryId: stories.hnStoryId, favoriteId: favorites.id })
 		.from(favorites)
@@ -29,7 +29,7 @@ async function favoritesOf(database: DatabaseContext, workosUserId: string) {
 		.all();
 }
 
-function favoriteActivity(database: DatabaseContext) {
+function favoriteActivity(database: TestDatabase) {
 	return database
 		.select({ action: activityEvents.action, hnStoryId: stories.hnStoryId })
 		.from(activityEvents)
@@ -128,17 +128,6 @@ describe("saving a story", () => {
 			expect(saved[0]?.favoriteId).not.toBe(first?.favoriteId);
 		},
 	);
-
-	test("needs a signed-in reader", INTEGRATION, async ({ api, database }) => {
-		const response = await api.request("/api/rpc/favorites/add", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ json: hnStory() }),
-		});
-
-		expect(response.status).toBe(401);
-		expect(await storiesInDatabase(database)).toEqual([]);
-	});
 });
 
 describe("listing saved stories", () => {

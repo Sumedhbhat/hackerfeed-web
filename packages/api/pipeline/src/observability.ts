@@ -1,68 +1,65 @@
-import type { ApiContext } from "@hackerfeed/api-auth";
 import {
-	InvalidInputError,
-	NotFoundError,
-} from "@hackerfeed/api-features/errors";
-import { getTraceId } from "@hackerfeed/runtime/logger";
-import { SERVER_TRACE_ID_HEADER } from "@hackerfeed/runtime/trace-headers";
-import { ORPCError } from "@orpc/server";
-import type { RPCHandlerOptions } from "@orpc/server/fetch";
+	InternalError,
+	InternalErrors,
+} from "@hackerfeed/entity-state/contract";
+import { getTraceId, logger } from "@hackerfeed/runtime/logger";
 import * as Sentry from "@sentry/core";
+import { SentryEffectTracer } from "@sentry/effect/client";
+import {
+	Cause,
+	Effect,
+	ErrorReporter,
+	Layer,
+	Logger,
+	type LogLevel,
+	Predicate,
+	Tracer,
+} from "effect";
 
-type ProcedureInterceptor = NonNullable<
-	RPCHandlerOptions<ApiContext>["clientInterceptors"]
->[number];
-type RootInterceptor = NonNullable<
-	RPCHandlerOptions<ApiContext>["rootInterceptors"]
->[number];
-
-const traceProcedure: ProcedureInterceptor = ({ path, next }) =>
-	Sentry.startSpan({ name: path.join("."), op: "rpc.server" }, async () => {
-		try {
-			return await next();
-		} catch (error) {
-			if (!(error instanceof ORPCError) || error.status >= 500)
-				Sentry.captureException(error);
-			throw error;
-		}
-	});
-
-const mapDomainErrors: ProcedureInterceptor = async ({ next }) => {
-	try {
-		return await next();
-	} catch (error) {
-		if (error instanceof NotFoundError)
-			throw new ORPCError("NOT_FOUND", {
-				message: error.message,
-				cause: error,
-			});
-		if (error instanceof InvalidInputError)
-			throw new ORPCError("BAD_REQUEST", {
-				message: error.message,
-				cause: error,
-			});
-		throw error;
-	}
+const LEVELS: Record<LogLevel.LogLevel, keyof typeof logger> = {
+	All: "debug",
+	Trace: "debug",
+	Debug: "debug",
+	Info: "info",
+	Warn: "warn",
+	Error: "error",
+	Fatal: "error",
+	None: "debug",
 };
 
-export const procedureInterceptors = [traceProcedure, mapDomainErrors];
+/** `Effect.log*("message", { field })` as one `logger` line, with the cause as its `error`. */
+const runtimeLogger = Logger.make<unknown, void>(
+	({ message, logLevel, cause }) => {
+		const [text, fields] = Array.isArray(message) ? message : [message];
+		logger[LEVELS[logLevel]](String(text), {
+			...(Predicate.isObject(fields) ? fields : {}),
+			...(cause.reasons.length > 0 ? { error: Cause.squash(cause) } : {}),
+		});
+	},
+);
+
+const sentryReporter = ErrorReporter.make(({ error }) => {
+	Sentry.captureException(error);
+});
+
+/** Sends Effect's spans, logs and unexpected errors to Sentry. */
+export const observability = Layer.mergeAll(
+	Layer.succeed(Tracer.Tracer, SentryEffectTracer),
+	Logger.layer([runtimeLogger]),
+	ErrorReporter.layer([sentryReporter]),
+);
 
 /**
- * A root interceptor, so it also wraps the error responses oRPC encodes, and
- * BatchHandlerPlugin runs it once per call in a batch.
+ * Turns a failure the contract doesn't name into `InternalError`: Sentry gets
+ * the cause, the browser only the trace ID, and the rest of the batch goes on.
  */
-export const stampServerTraceId: RootInterceptor = async ({ next }) => {
-	const result = await next();
-	const traceId = getTraceId();
-	if (!result.matched || !traceId) return result;
-	return {
-		...result,
-		response: {
-			...result.response,
-			headers: {
-				...result.response.headers,
-				[SERVER_TRACE_ID_HEADER]: traceId,
-			},
-		},
-	};
-};
+export const internalErrors = Layer.succeed(InternalErrors, (procedure) =>
+	Effect.catchCauseIf(procedure, Cause.hasDies, (cause) =>
+		Effect.andThen(
+			ErrorReporter.report(cause),
+			Effect.suspend(() =>
+				Effect.fail(new InternalError({ traceId: getTraceId() })),
+			),
+		),
+	),
+);

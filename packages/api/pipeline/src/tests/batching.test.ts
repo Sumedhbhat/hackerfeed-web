@@ -1,37 +1,42 @@
+import { layerD1 } from "@hackerfeed/api-database/client";
+import { createApiClient } from "@hackerfeed/entity-state/client";
+import { createRpcCall } from "@hackerfeed/entity-state/rpc-call";
+import { palettes } from "@hackerfeed/entity-state/tables";
+import { Effect, Layer } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
 import { describe, expect, vi } from "vitest";
+import { createHandler } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 import { SUNSET } from "./support/world";
 
 const TRACE_ID = "0123456789abcdef0123456789abcdef";
 
+const captureException = vi.hoisted(() => vi.fn());
+vi.mock("@sentry/core", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@sentry/core")>()),
+	captureException,
+}));
 vi.mock("@hackerfeed/runtime/logger", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@hackerfeed/runtime/logger")>()),
 	getTraceId: () => TRACE_ID,
 }));
 
-type BatchItem = {
-	index: number;
-	status?: number;
-	headers?: Record<string, string>;
-	body: { json: unknown };
-};
-
-function rpcItem(path: string, input: unknown, headers = {}) {
-	return {
-		url: `https://api.hackerfeed.test/api/rpc/${path}`,
-		method: "POST",
-		headers: { "content-type": "application/json", ...headers },
-		body: { json: input },
-	};
-}
+const call = (id: string, tag: string, payload: unknown, headers = {}) => ({
+	_tag: "Request",
+	id,
+	tag,
+	payload,
+	headers: Object.entries(headers),
+});
 
 describe("calls sent together in one request", () => {
 	test(
-		"each get their own answer",
+		"each get their own answer, and an expected failure isn't reported",
 		INTEGRATION,
 		async ({ api, world: { alice } }) => {
-			const batch = { requests: [] as Request[] };
-			const client = api.as(alice.workosUserId, { batch });
+			captureException.mockClear();
+			const requests: Request[] = [];
+			const client = api.as(alice.workosUserId, requests);
 
 			const [account, favorites, missing] = await Promise.allSettled([
 				client.account.me(),
@@ -39,71 +44,147 @@ describe("calls sent together in one request", () => {
 				client.palettes.update({ id: crypto.randomUUID(), ...SUNSET }),
 			]);
 
-			expect(batch.requests).toHaveLength(1);
+			expect(requests).toHaveLength(1);
 			expect(account).toMatchObject({
 				status: "fulfilled",
 				value: { preferences: { mode: "dark" } },
 			});
-			expect(favorites).toMatchObject({ status: "fulfilled" });
 			expect(
 				favorites.status === "fulfilled" &&
 					favorites.value.map((story) => story.id).sort(),
 			).toEqual([...alice.savedStories].sort());
 			expect(missing).toMatchObject({
 				status: "rejected",
-				reason: { code: "NOT_FOUND" },
+				reason: { _tag: "PaletteNotFound" },
 			});
+			expect(captureException).not.toHaveBeenCalled();
 		},
 	);
 
 	test(
-		"run as the request's reader and carry its trace ID, failed or not",
+		"run as the request's reader, whatever token a call carries",
 		INTEGRATION,
 		async ({ api, workos, world: { alice, bob } }) => {
-			const response = await api.request("/api/rpc/__batch__", {
+			const response = await api.request("/api/rpc/", {
 				method: "POST",
 				token: await workos.accessToken(alice.workosUserId),
-				headers: {
-					"content-type": "application/json",
-					"x-orpc-batch": "buffered",
-				},
+				headers: { "content-type": "application/json" },
 				body: JSON.stringify([
-					rpcItem("account/me", undefined, {
+					call("1", "account.me", null, {
 						authorization: `Bearer ${await workos.accessToken(bob.workosUserId)}`,
 					}),
-					rpcItem("palettes/update", { id: crypto.randomUUID(), ...SUNSET }),
 				]),
 			});
-			const items = (await response.json()) as BatchItem[];
-			const byIndex = (index: number) =>
-				items.find((item) => item.index === index);
 
-			expect(byIndex(0)?.body.json).toMatchObject({
-				preferences: { mode: "dark" },
-			});
-			expect(byIndex(1)).toMatchObject({
-				status: 404,
-				body: { json: { code: "NOT_FOUND" } },
-			});
-			for (const item of items)
-				expect(item.headers?.["x-sentry-trace-id"]).toBe(TRACE_ID);
+			expect(await response.json()).toMatchObject([
+				{
+					requestId: "1",
+					exit: { _tag: "Success", value: { preferences: { mode: "dark" } } },
+				},
+			]);
 		},
 	);
 
 	test(
-		"are turned away together without a valid token",
+		"ignore a forged owner",
 		INTEGRATION,
-		async ({ api }) => {
-			const response = await api.request("/api/rpc/__batch__", {
+		async ({ api, workos, world: { alice, bob } }) => {
+			const response = await api.request("/api/rpc/", {
 				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"x-orpc-batch": "buffered",
-				},
-				body: JSON.stringify([rpcItem("account/me", undefined)]),
+				token: await workos.accessToken(alice.workosUserId),
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify([
+					call("1", "paperFavorites.remove", {
+						arxivId: bob.savedPapers[0],
+						appUserId: bob.appUserId,
+					}),
+				]),
 			});
 
-			expect(response.status).toBe(401);
+			expect(await response.json()).toMatchObject([
+				{ requestId: "1", exit: { _tag: "Success" } },
+			]);
+			expect((await bob.client.paperFavorites.list({})).items).toHaveLength(1);
+		},
+	);
+
+	test(
+		"reject input the contract doesn't allow, without running",
+		INTEGRATION,
+		async ({ api, database, workos }) => {
+			const response = await api.request("/api/rpc/", {
+				method: "POST",
+				token: await workos.accessToken("user_reader"),
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify([
+					call("1", "palettes.create", {
+						...SUNSET,
+						baseColor: "url(https://example.com/x)",
+					}),
+					call("2", "palettes.dropAll", null),
+				]),
+			});
+
+			expect(await response.json()).toMatchObject([
+				{ requestId: "1", exit: { _tag: "Failure" } },
+				{ requestId: "2", exit: { _tag: "Failure" } },
+			]);
+			expect(await database.$count(palettes)).toBe(0);
+		},
+	);
+
+	test(
+		"survive another call's crash, which is reported and never described",
+		INTEGRATION,
+		async ({ database, workos }) => {
+			captureException.mockClear();
+			const secret = "no such column: secret_column";
+			const broken = Layer.effect(
+				SqlClient,
+				Effect.map(
+					SqlClient,
+					(sql) =>
+						new Proxy(sql, {
+							get: (target, key) =>
+								key === "batch"
+									? () => Effect.die(new Error(secret))
+									: Reflect.get(target, key),
+						}),
+				),
+			).pipe(Layer.provide(layerD1(database.$client)));
+			const handle = createHandler({
+				workos: { apiHostname: workos.apiHostname, clientId: workos.clientId },
+				database: broken,
+			});
+			const token = await workos.accessToken("user_reader");
+			const bodies: string[] = [];
+			const client = createApiClient(
+				createRpcCall({
+					url: "https://api.hackerfeed.test/api/rpc",
+					fetch: async (request) => {
+						request.headers.set("Authorization", `Bearer ${token}`);
+						const response = await handle(request);
+						bodies.push(await response.clone().text());
+						return response;
+					},
+				}),
+			);
+
+			const [flags, cleared] = await Promise.allSettled([
+				client.featureFlags.get(),
+				client.favorites.clear(),
+			]);
+
+			expect(flags).toMatchObject({ status: "fulfilled" });
+			expect(cleared).toMatchObject({
+				status: "rejected",
+				reason: { _tag: "InternalError", traceId: TRACE_ID },
+			});
+			expect(bodies.join()).not.toContain("secret_column");
+			expect(captureException).toHaveBeenCalledOnce();
+			expect(captureException.mock.calls[0]?.[0]).toMatchObject({
+				message: secret,
+			});
 		},
 	);
 });

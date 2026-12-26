@@ -1,9 +1,6 @@
-import {
-	createDatabaseContext,
-	type D1DatabaseBinding,
-} from "@hackerfeed/api-database/client";
-import { runHuggingFaceDailyPapersIngestion } from "@hackerfeed/api-features/ingestion";
-import { createHttpApi } from "@hackerfeed/api-pipeline/http";
+import { layerD1 } from "@hackerfeed/api-database/client";
+import { PaperIngestion } from "@hackerfeed/api-features/ingestion";
+import { httpApi, observability } from "@hackerfeed/api-pipeline/http";
 import {
 	linkClientTrace,
 	withoutIncomingTrace,
@@ -12,18 +9,15 @@ import {
 import { getTraceId, logger } from "@hackerfeed/runtime/logger";
 import { sentryDataCollection } from "@hackerfeed/runtime/sentry-data-collection";
 import * as Sentry from "@sentry/cloudflare";
+import { Cause, Effect } from "effect";
+import {
+	FetchHttpClient,
+	HttpEffect,
+	HttpServerRequest,
+	HttpServerResponse,
+} from "effect/http";
+import { readConfig, type WorkerEnv } from "./config";
 import { onlyFromOrigin } from "./cors";
-
-type WorkerEnv = {
-	DB: D1DatabaseBinding;
-	ALLOWED_ORIGIN: string;
-	WORKOS_CLIENT_ID: string;
-	WORKOS_API_HOSTNAME?: string;
-	WORKOS_ISSUER?: string;
-	SENTRY_DSN?: string;
-	SENTRY_ENVIRONMENT?: string;
-	SENTRY_TRACES_SAMPLE_RATE?: string;
-};
 
 function getSentrySampleRate(value: string | undefined, fallback: number) {
 	if (!value) return fallback;
@@ -32,46 +26,46 @@ function getSentrySampleRate(value: string | undefined, fallback: number) {
 	return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-async function handleApiFetch(request: Request, env: WorkerEnv) {
-	linkClientTrace(request);
-
-	const api = createHttpApi({
-		workos: {
-			apiHostname: env.WORKOS_API_HOSTNAME,
-			clientId: env.WORKOS_CLIENT_ID,
-			issuer: env.WORKOS_ISSUER,
-		},
-		database: createDatabaseContext(env.DB),
-	});
-	const handle = onlyFromOrigin(env.ALLOWED_ORIGIN, async (request) => {
-		try {
-			return await api(request);
-		} catch (error) {
-			// Still inside Sentry's request span, so the issue, logs and spans share
-			// the trace ID the browser reports.
-			const traceId = logger.error("Unhandled API request error", {
-				error,
-				method: request.method,
-				pathname: new URL(request.url).pathname,
-			});
-			return Response.json(
-				{
-					error: "Internal Server Error",
-					message: "HackerFeed could not process this request.",
-					traceId: traceId ?? null,
-				},
-				{ status: 500 },
-			);
-		}
+const internalServerError = (cause: Cause.Cause<unknown>) =>
+	Effect.gen(function* () {
+		const request = yield* HttpServerRequest.HttpServerRequest;
+		// Still inside Sentry's request span, so the issue, logs and spans share
+		// the trace ID the browser reports.
+		const traceId = logger.error("Unhandled API request error", {
+			error: Cause.squash(cause),
+			method: request.method,
+			pathname: new URL(request.url, "http://api").pathname,
+		});
+		return HttpServerResponse.jsonUnsafe(
+			{
+				error: "Internal Server Error",
+				message: "HackerFeed could not process this request.",
+				traceId: traceId ?? null,
+			},
+			{ status: 500 },
+		);
 	});
 
-	return withServerTraceId(await handle(request), getTraceId());
-}
+const api = (env: WorkerEnv) =>
+	Effect.flatMap(Effect.orDie(readConfig(env)), ({ workos, allowedOrigin }) =>
+		httpApi({ workos, database: layerD1(env.DB) }).pipe(
+			Effect.catchCause(internalServerError),
+			onlyFromOrigin(allowedOrigin),
+		),
+	).pipe(Effect.provide(observability));
 
 const worker = {
-	fetch: handleApiFetch,
+	async fetch(request, env) {
+		linkClientTrace(request);
+		const response = await HttpEffect.toWebHandler(api(env))(request);
+		return withServerTraceId(response, getTraceId());
+	},
 	async scheduled(_controller, env) {
-		await runHuggingFaceDailyPapersIngestion(createDatabaseContext(env.DB));
+		await PaperIngestion.use((ingestion) => ingestion.run).pipe(
+			Effect.provide(PaperIngestion.layer),
+			Effect.provide([layerD1(env.DB), FetchHttpClient.layer, observability]),
+			Effect.runPromise,
+		);
 	},
 } satisfies ExportedHandler<WorkerEnv>;
 

@@ -2,43 +2,39 @@ import {
 	CLIENT_TRACE_HEADER,
 	SERVER_TRACE_ID_HEADER,
 } from "@hackerfeed/runtime/trace-headers";
+import { Effect } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 const PREFLIGHT_MAX_AGE_SECONDS = 86_400;
 
-type Handler = (request: Request) => Promise<Response>;
-
-function withCorsHeaders(response: Response, origin: string): Response {
-	const cors = new Response(response.body, response);
-	cors.headers.set("Access-Control-Allow-Origin", origin);
-	cors.headers.set("Access-Control-Expose-Headers", SERVER_TRACE_ID_HEADER);
-	cors.headers.append("Vary", "Origin");
-	return cors;
-}
-
 /**
  * Serves only requests sent from the HackerFeed frontend: any other `Origin`,
- * or none, gets 403 before `handle` runs.
+ * or none, gets 403 before the API runs.
  */
-export function onlyFromOrigin(
-	allowedOrigin: string,
-	handle: Handler,
-): Handler {
-	return async (request) => {
-		if (request.headers.get("Origin") !== allowedOrigin) {
-			return Response.json({ error: "Forbidden" }, { status: 403 });
-		}
-		if (request.method === "OPTIONS") {
-			return new Response(null, {
-				status: 204,
-				headers: {
-					"Access-Control-Allow-Origin": allowedOrigin,
-					"Access-Control-Allow-Methods": "GET, POST",
-					"Access-Control-Allow-Headers": `authorization, content-type, x-orpc-batch, ${CLIENT_TRACE_HEADER}`,
-					"Access-Control-Max-Age": String(PREFLIGHT_MAX_AGE_SECONDS),
-					Vary: "Origin",
-				},
+export const onlyFromOrigin =
+	(allowedOrigin: string) =>
+	<E, R>(api: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
+		Effect.gen(function* () {
+			const request = yield* HttpServerRequest.HttpServerRequest;
+			if (request.headers.origin !== allowedOrigin)
+				return HttpServerResponse.jsonUnsafe(
+					{ error: "Forbidden" },
+					{ status: 403 },
+				);
+			if (request.method === "OPTIONS")
+				return HttpServerResponse.empty({
+					status: 204,
+					headers: {
+						"Access-Control-Allow-Origin": allowedOrigin,
+						"Access-Control-Allow-Methods": "GET, POST",
+						"Access-Control-Allow-Headers": `authorization, content-type, ${CLIENT_TRACE_HEADER}`,
+						"Access-Control-Max-Age": String(PREFLIGHT_MAX_AGE_SECONDS),
+						Vary: "Origin",
+					},
+				});
+			return HttpServerResponse.setHeaders(yield* api, {
+				"Access-Control-Allow-Origin": allowedOrigin,
+				"Access-Control-Expose-Headers": SERVER_TRACE_ID_HEADER,
+				Vary: "Origin",
 			});
-		}
-		return withCorsHeaders(await handle(request), allowedOrigin);
-	};
-}
+		});

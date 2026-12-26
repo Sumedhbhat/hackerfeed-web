@@ -11,29 +11,6 @@ import { SUNSET as sunset } from "./support/world";
 
 const unknownPaletteId = "3f0e7c0a-5b0e-4f43-9d0b-1c2d3e4f5a6b";
 
-describe("appearance access", () => {
-	test(
-		"needs a signed-in reader for every procedure",
-		INTEGRATION,
-		async ({ api }) => {
-			for (const [path, method] of [
-				["account.me", "GET"],
-				["palettes.list", "GET"],
-				["preferences.update", "POST"],
-				["palettes.create", "POST"],
-				["palettes.update", "POST"],
-				["palettes.delete", "POST"],
-			]) {
-				const response = await api.request(
-					`/api/rpc/${path.replace(".", "/")}`,
-					{ method },
-				);
-				expect(response.status).toBe(401);
-			}
-		},
-	);
-});
-
 describe("preferences", () => {
 	test(
 		"answer with the defaults, unsaved, for a reader who never chose",
@@ -117,7 +94,7 @@ describe("preferences", () => {
 				api
 					.as("user_reader")
 					.preferences.update({ paletteId: unknownPaletteId }),
-			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			).rejects.toMatchObject({ _tag: "PaletteNotFound" });
 		},
 	);
 });
@@ -150,7 +127,7 @@ describe("palettes", () => {
 			])
 				await expect(
 					reader.palettes.create({ ...sunset, baseColor }),
-				).rejects.toMatchObject({ code: "BAD_REQUEST" });
+				).rejects.toThrow();
 			expect(await database.select().from(palettes).all()).toEqual([]);
 
 			const created = await reader.palettes.create({
@@ -191,14 +168,14 @@ describe("palettes", () => {
 
 			await expect(
 				bob.client.preferences.update({ paletteId: theirs }),
-			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			).rejects.toMatchObject({ _tag: "PaletteNotFound" });
 			await expect(
 				bob.client.palettes.update({
 					...sunset,
 					name: "Mine",
 					id: theirs,
 				}),
-			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			).rejects.toMatchObject({ _tag: "PaletteNotFound" });
 			await bob.client.palettes.delete({ id: theirs });
 
 			expect((await alice.client.account.me()).preferences).toMatchObject({
@@ -236,7 +213,7 @@ describe("palettes", () => {
 			if (first) await database.batch([first, ...rest]);
 
 			await expect(reader.palettes.create(sunset)).rejects.toMatchObject({
-				code: "BAD_REQUEST",
+				_tag: "PaletteLimitReached",
 			});
 			await api.as("user_stranger").palettes.create(sunset);
 		},

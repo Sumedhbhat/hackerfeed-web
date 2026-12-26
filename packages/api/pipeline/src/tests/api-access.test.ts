@@ -1,9 +1,12 @@
 import { createSigningKey } from "@hackerfeed/api-auth/testing";
+import { layerD1 } from "@hackerfeed/api-database/client";
+import { contract } from "@hackerfeed/entity-state/contract";
+import { appUsers } from "@hackerfeed/entity-state/tables";
 import { describe, expect } from "vitest";
-import { createHttpApi } from "../http";
+import { createHandler } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 
-const PATHS = ["/api/rpc/account/me", "/api/feature-flags", "/x"];
+const PATHS = ["/api/rpc/", "/api/feature-flags", "/x"];
 
 describe("signed-out requests", () => {
 	test(
@@ -101,6 +104,31 @@ describe("signed-out requests", () => {
 	);
 });
 
+describe("every procedure", () => {
+	test(
+		"is turned away without a valid token, and nothing is written",
+		INTEGRATION,
+		async ({ api, database }) => {
+			const calls = [...contract.requests.keys()].map((tag, id) => ({
+				_tag: "Request",
+				id: String(id),
+				tag,
+				payload: null,
+				headers: [],
+			}));
+			for (const body of [...calls, calls]) {
+				const response = await api.request("/api/rpc/", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(body),
+				});
+				expect(response.status).toBe(401);
+			}
+			expect(await database.$count(appUsers)).toBe(0);
+		},
+	);
+});
+
 describe("signed-in requests", () => {
 	test(
 		"are routed when the environment's issuer names a different client",
@@ -108,13 +136,13 @@ describe("signed-in requests", () => {
 		async ({ database, workos }) => {
 			const issuer =
 				"https://api.workos.com/user_management/client_environment";
-			const handle = createHttpApi({
+			const handle = createHandler({
 				workos: {
 					apiHostname: workos.apiHostname,
 					clientId: workos.clientId,
 					issuer,
 				},
-				database,
+				database: layerD1(database.$client),
 			});
 			const token = await workos.accessToken("user_reader", {
 				issuedBy: issuer,

@@ -1,25 +1,31 @@
 import type { createFakeWorkos } from "@hackerfeed/api-auth/testing";
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
-import type { ApiContract } from "@hackerfeed/entity-state/contract";
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
-import { BatchLinkPlugin } from "@orpc/client/plugins";
-import type { ContractRouterClient } from "@orpc/contract";
-import { createHttpApi } from "../../http";
+import { layerD1 } from "@hackerfeed/api-database/client";
+import type { TestDatabase } from "@hackerfeed/api-database/testing";
+import {
+	type ApiClient,
+	createApiClient,
+} from "@hackerfeed/entity-state/client";
+import { createRpcCall } from "@hackerfeed/entity-state/rpc-call";
+import { Effect } from "effect";
+import { HttpEffect } from "effect/http";
+import { type HttpApiConfig, httpApi, observability } from "../../http";
 
 const API_ORIGIN = "https://api.hackerfeed.test";
 
+export const createHandler = (config: HttpApiConfig) =>
+	HttpEffect.toWebHandler(httpApi(config).pipe(Effect.provide(observability)));
+
 /**
  * The API as the browser reaches it through apps/api: real auth, routing
- * and oRPC over HTTP. apps/api's origin check is tested in apps/api.
+ * and RPC over HTTP. apps/api's origin check is tested in apps/api.
  */
 export function createTestApi(
 	workos: ReturnType<typeof createFakeWorkos>,
-	database: DatabaseContext,
+	database: TestDatabase,
 ) {
-	const handle = createHttpApi({
+	const handle = createHandler({
 		workos: { apiHostname: workos.apiHostname, clientId: workos.clientId },
-		database,
+		database: layerD1(database.$client),
 	});
 
 	function request(
@@ -34,31 +40,20 @@ export function createTestApi(
 	return {
 		request,
 		/**
-		 * An API client signed in as this WorkOS user. With `batch`, calls made
-		 * in the same tick share one request, as they do in the web app, and
-		 * every request the client sends is pushed to `batch.requests`.
+		 * An API client signed in as this WorkOS user. Calls made in the same
+		 * tick share one request, as they do in the web app; every request the
+		 * client sends is pushed to `requests`.
 		 */
-		as(
-			workosUserId: string,
-			{ batch }: { batch?: { requests: Request[] } } = {},
-		): ContractRouterClient<ApiContract> {
+		as(workosUserId: string, requests: Request[] = []): ApiClient {
 			const token = workos.accessToken(workosUserId);
-			return createORPCClient(
-				new RPCLink({
+			return createApiClient(
+				createRpcCall({
 					url: `${API_ORIGIN}/api/rpc`,
-					headers: async () => ({ Authorization: `Bearer ${await token}` }),
-					fetch: (request) => {
-						batch?.requests.push(request);
+					fetch: async (request) => {
+						requests.push(request);
+						request.headers.set("Authorization", `Bearer ${await token}`);
 						return handle(request);
 					},
-					plugins: batch
-						? [
-								new BatchLinkPlugin({
-									url: `${API_ORIGIN}/api/rpc/__batch__`,
-									groups: [{ condition: () => true, context: {} }],
-								}),
-							]
-						: [],
 				}),
 			);
 		},
