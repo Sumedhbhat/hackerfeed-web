@@ -32,7 +32,13 @@ export const environments = (admins: string[]) =>
 			reviewers: { users: [repository.owner, ...admins] },
 			preventSelfReview: false,
 		});
-		return yield* environment("PreviewEnvironment", { name: "preview" });
+		const preview = yield* environment("PreviewEnvironment", {
+			name: "preview",
+		});
+		const previewToken = yield* environment("PreviewTokenEnvironment", {
+			name: "preview-token",
+		});
+		return { preview, previewToken };
 	});
 
 // Changes reach master only through pull requests the code owner approved,

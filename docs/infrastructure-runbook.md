@@ -1,130 +1,151 @@
 # Infrastructure runbook
 
-Alchemy (`infra/`) declares HackerFeed's Cloudflare resources, its WorkOS
-sign-in settings and its GitHub settings, and only CI applies them. A few
-credentials have to exist before Alchemy can run; this runbook creates them,
-moves production over from Terraform, and lists what stays manual. None of
-these values may be committed to `.env*`, `.dev.vars` or the repository, and
-none comes from a developer's own Wrangler or WorkOS login.
+Alchemy (`infra/`) declares Cloudflare, WorkOS sign-in and GitHub settings; only
+CI applies them. This runbook creates the credentials Alchemy needs, moves
+production off Terraform, and lists what stays manual. Never commit these values
+(`.env*`, `.dev.vars`, the repo) or take them from a personal Wrangler or WorkOS
+login.
 
 ## Credentials
 
 | Credential | Stored in | Used by |
 | --- | --- | --- |
-| Cloudflare token for dev | `dev` secret `CLOUDFLARE_API_TOKEN` | Alchemy, dev stage |
-| Cloudflare token for production | `production` secret `CLOUDFLARE_API_TOKEN` | Alchemy, prod stage and repository stack |
-| WorkOS staging API key | `dev` secret `WORKOS_API_KEY` | dev sign-in settings |
-| WorkOS production API key | `production` secret `WORKOS_API_KEY` | prod sign-in settings |
+| Cloudflare token, dev | `dev` secret `CLOUDFLARE_API_TOKEN` | dev stage |
+| Cloudflare token, production | `production` secret `CLOUDFLARE_API_TOKEN` | prod stage, repository stack |
+| WorkOS staging API key | `dev` secret `WORKOS_API_KEY` | dev sign-in |
+| WorkOS production API key | `production` secret `WORKOS_API_KEY` | prod sign-in |
 | GitHub App | `production` variables `ALCHEMY_GITHUB_APP_CLIENT_ID`, `ALCHEMY_GITHUB_APP_ID`, secret `ALCHEMY_GITHUB_APP_PRIVATE_KEY` | repository stack, Manage access |
-| `hackerfeed-ci-preview` | minted by `infra/src/github/preview.ts` into `preview` secret `CLOUDFLARE_API_TOKEN` | PR preview uploads |
+| Preview minter | `preview-token` secret `CLOUDFLARE_API_TOKEN` | Upload preview `token` and `revoke` jobs |
+| Preview sealing key | `preview` and `preview-token` secret `PREVIEW_TOKEN_KEY`, written by `infra/src/github/preview.ts` | handing each upload token between jobs |
 
-Each of `dev` and `production` also needs `CLOUDFLARE_ACCOUNT_ID` and the build
-values `VITE_WORKOS_CLIENT_ID` (that WorkOS environment's client ID),
-`VITE_SENTRY_DSN` and `SENTRY_AUTH_TOKEN`. `preview` needs only
-`CLOUDFLARE_ACCOUNT_ID`; Alchemy writes its token.
+`dev` and `production` also need `CLOUDFLARE_ACCOUNT_ID`, `VITE_WORKOS_CLIENT_ID`
+(that WorkOS environment's client ID), `VITE_SENTRY_DSN` and `SENTRY_AUTH_TOKEN`.
+`preview` and `preview-token` need `CLOUDFLARE_ACCOUNT_ID`. No environment stores
+a token that can upload previews.
 
-## Create the Cloudflare tokens
+## Cloudflare tokens
 
-In Cloudflare, go to **Manage Account** > **Account API Tokens** > **Create
-Token** > **Custom token**. Account-owned tokens survive their creator leaving.
-Create two, each limited to the account that owns HackerFeed, with no zone
-resources and a 90-day expiry:
+Create each under **Manage Account** > **Account API Tokens** > **Custom token**
+(account-owned tokens outlive their creator): this account only, no zones,
+90-day expiry.
 
-| Permission | dev | production | Why |
-| --- | --- | --- | --- |
-| **Workers Scripts: Edit** | yes | yes | Uploads Workers and the state store Worker. Cloudflare's newer dashboards may call it Workers Admin. |
-| **D1: Edit** | yes | yes | Creates or adopts the database and applies migrations. |
-| **Secrets Store: Edit** | yes | yes | Reads the state store's bearer token and key. |
-| **Account API Tokens: Edit** | no | yes | Mints and rotates the preview token. |
+| Permission | dev | production | preview minter | Why |
+| --- | --- | --- | --- | --- |
+| **Workers Scripts: Edit** | yes | yes | no | Uploads Workers and the state store Worker (newer dashboards: Workers Admin). |
+| **D1: Edit** | yes | yes | no | Creates or adopts the database, applies migrations. |
+| **Secrets Store: Edit** | yes | yes | no | Reads the state store's token and key. |
+| **Account API Tokens: Edit** | no | no | yes | Creates and deletes each upload token. |
+| **Workers Scripts: Read** | no | no | yes | Finds the dev web Worker's ID for the token policy. |
 
-Both stages share one account and one state store, so the dev token can still
-change production Workers and read production's database. Real isolation needs
-a second Cloudflare account for dev: give the `dev` environment that account's
-ID and token and set its workers.dev subdomain in `infra/src/stages.ts`.
+### Preview uploads
 
-## Create the WorkOS keys
+The minter can create any token, so it is the most powerful credential. It lives
+only in `preview-token`, never meets pull request files, and is made by hand so
+it stays out of Alchemy's state (readable with the dev token). Any step can read
+every secret in its job, so Upload preview splits the work into three jobs:
 
-In the WorkOS dashboard, copy the **staging** environment's API key into
-`dev` and the **production** environment's key into `production`. WorkOS keys
-can't be scoped: each is admin over its environment, users included, so it only
-ever goes into a master-only environment.
+1. `token` (`preview-token`): checks out only `infra/preview-token.ts` and its
+   module, installs nothing, pins actions by commit. It mints only if the pull
+   request is open against master, its head is still the built commit, and the
+   demo artifact exists; re-running this job re-checks. It creates
+   `hackerfeed-preview-pr-<number>` (Individual Workers Editor on
+   `hackerfeed-web-dev`, plus Workers Scripts Read), expiring in five minutes,
+   and passes it on sealed with AES-256-GCM, since GitHub drops outputs that
+   hold secrets.
+2. `upload` (`preview`): opens the token and uploads the demo.
+3. `revoke` (`preview-token`): always deletes the token, then any expired
+   `hackerfeed-preview-pr-*` tokens left by earlier runs.
 
-## Create the GitHub App
+Limits and risks:
 
-1. Under **Settings** > **Developer settings** > **GitHub Apps**, create an
-   app with no webhook and these repository permissions:
-   **Administration: Read and write** (environments, the ruleset,
-   collaborators), **Environments: Read and write** (the preview secret) and
-   **Contents: Read and write** (Manage access commits `people.json`).
-2. Install it on this repository only and generate a private key.
-3. Store its client ID and app ID as `production` variables and the key as a
+- The upload token can also deploy, configure and set secrets on
+  `hackerfeed-web-dev`, and read every Worker's code; the old stored token
+  could too.
+- The key opens nothing alone, but the upload job can read it and sealed tokens
+  appear in public logs, so a stolen key opens each run's token while it lives.
+  If it leaks, rotate it (below).
+- Minting is open to whoever can change master's workflows: the owner, admins
+  (who can merge without code-owner review) and the Manage access app. No other
+  workflow may use `environment: preview-token`.
+- A cancelled run's token expires; the next `revoke` deletes it. Retry with
+  **Re-run all jobs**; re-running only `upload` reuses a revoked token.
+
+Both stages share one account and state store, so the dev token can still change
+production Workers and read production's database. To isolate them, give `dev` a
+second Cloudflare account's ID and token and set its workers.dev subdomain in
+`infra/src/stages.ts`.
+
+## WorkOS keys
+
+Copy the **staging** API key into `dev` and the **production** key into
+`production`. WorkOS keys can't be scoped (each is admin over its environment),
+so they go only in master-only environments.
+
+## GitHub App
+
+1. Under **Settings** > **Developer settings** > **GitHub Apps**, create an app
+   without a webhook and these repository permissions, read and write:
+   **Administration** (environments, ruleset, collaborators), **Environments**
+   (preview secret), **Contents** (Manage access commits `people.json`).
+2. Install it on this repository only; generate a private key.
+3. Store the client ID and app ID as `production` variables and the key as a
    `production` secret.
 
-Installation tokens last an hour and are minted only in jobs that use the
-`production` environment. The master ruleset lets this app push to master,
-which only the Manage access workflow does.
+Its tokens last an hour and are minted only in `production` jobs. The ruleset
+lets it push to master, which only Manage access does.
 
 ## Guards
 
-- Every environment accepts only master, and master only changes through
-  pull requests the owner approved (`.github/CODEOWNERS`; a new push dismisses
-  the approval). That includes Dependabot's: anyone who can push can add
-  commits to its branches. Its security fixes merge automatically once the
-  owner approves.
-- `production` needs an admin's approval; admins are the owner and
-  `infra/people.json`'s `admins`.
-- Pull request code never runs next to a token. The Preview workflow builds
-  the static demo with no secrets; Upload preview runs master's code, checks
-  that the files came from the pull request's head, and uploads them with the
-  preview token, which can only touch `hackerfeed-web-dev`.
-- Each deploy job builds before any step holds a token, and passes each token
-  only to the steps that use it.
+- Every environment accepts only master, which changes only through pull
+  requests the owner approved (`.github/CODEOWNERS`; new pushes dismiss
+  approval), Dependabot's included. Its security fixes auto-merge once approved.
+- `production` needs approval from an admin: the owner or `infra/people.json`'s
+  `admins`.
+- Pull request code never runs beside a token: Preview builds the demo without
+  secrets, and Upload preview runs master's code on those files with the
+  five-minute token above. The minter never shares a runner with them.
+- Deploy jobs build before any step holds a token, and give each token only to
+  the steps that use it.
 - Manage access runs only for the owner, on master, after approval, and
-  validates `people.json` before committing it. A production run whose commit
-  is no longer master's head skips repository settings, so an old run approved
-  late can't undo a newer access change.
-- Stage names other than `dev` and `prod` fail before planning. Databases are
-  protected from deletion and replacement; removing an environment from code
-  leaves it and its secrets in place.
+  validates `people.json` first. A production run whose commit is no longer
+  master's head skips repository settings, so a late approval can't undo a
+  newer access change.
+- Stages other than `dev` and `prod` fail before planning. Databases can't be
+  deleted or replaced; removing an environment from code keeps it and its
+  secrets.
 
-## First run (moving from Terraform)
+## First run (from Terraform)
 
-1. Before adding any credential, protect the environments by hand, as
-   Alchemy will declare them: `dev`, `production` and `preview` limited to the
-   `master` branch, and `production` requiring the owner's review. A new
-   environment accepts every branch until then. Alchemy adopts these settings
-   on its first run. Delete `preview`'s `CLOUDFLARE_API_TOKEN` now: it is
-   Terraform's preview token, which can deploy the production web Worker.
-   Pull request previews stop working from here until the merge, so do this
-   just before merging.
-2. Create the credentials above, plus the GitHub App variables.
-3. Merge. The `dev` job deploys the state store Worker (`alchemy-state-store`)
-   and creates the dev database, Workers and WorkOS settings.
+1. Before adding credentials, limit `dev`, `production`, `preview` and
+   `preview-token` to master by hand and make `production` require the owner's
+   review; new environments accept every branch until then. Alchemy adopts
+   these settings. Just before merging, delete `preview`'s
+   `CLOUDFLARE_API_TOKEN` (Terraform's, which can deploy production's web
+   Worker); previews stop until the merge.
+2. Create the credentials above and the GitHub App variables.
+3. Merge. `dev` deploys the state store Worker (`alchemy-state-store`) and the
+   dev database, Workers and WorkOS settings.
 4. Approve `production`. Alchemy adopts `hackerfeed`, `hackerfeed-api`,
-   `hackerfeed-web`, the environments and the master ruleset, copies Wrangler's
-   migration history, mints the preview token for the dev web Worker and
-   registers the production redirect URI and CORS origin in WorkOS, adopting
-   them if they already exist.
-5. Check that the API still binds the same database UUID, that sign-in works
-   on both stages, and that a pull request gets a preview. Cloudflare documents
-   version uploads with the per-Worker Editor role, but not the asset-upload
-   call Alchemy makes with it; if the first preview fails there, widen the
-   preview token in `infra/src/github/preview.ts`.
-6. Revoke Terraform's tokens, `hackerfeed-ci-deploy` and the old
-   `hackerfeed-ci-preview`, as soon as the first production run succeeds:
-   Terraform's state server lets the `preview` environment read Terraform's
-   state, which holds the deploy token. Keep the Worker
-   `hackerfeed-terraform-state` and its database until you are sure you
-   won't revert; a revert re-creates the tokens on its first apply.
-7. When that window closes, export the Terraform state database
+   `hackerfeed-web`, the environments and the ruleset, copies Wrangler's
+   migration history, writes the sealing key, and registers (or adopts) the
+   production redirect URI and CORS origin in WorkOS.
+5. Check the API binds the same database UUID, sign-in works on both stages,
+   and a pull request gets a preview. Cloudflare doesn't document the
+   asset-upload call under the per-Worker Editor role; if the first preview
+   fails there, widen `previewPolicies` in
+   `infra/src/cloudflare/preview-token.ts`.
+6. Once production succeeds, revoke Terraform's `hackerfeed-ci-deploy` and
+   `hackerfeed-ci-preview`: `preview` can read Terraform's state, which holds
+   the deploy token. Keep `hackerfeed-terraform-state` and its database while a
+   revert is possible; a revert re-creates the tokens.
+7. Then export that database
    (`wrangler d1 export hackerfeed-terraform-state --remote --output terraform-state.sql`),
-   encrypt it and keep it offline, then delete the Worker and the database.
+   encrypt it offline, and delete the Worker and database.
 
 ### Rolling back
 
-Reverting the move makes Wrangler apply migrations again, and it reads only
-`d1_migrations`, which Alchemy stops writing. Any migration Alchemy applied
-after the move would run twice, so first copy those names across:
+Wrangler reads only `d1_migrations`, which Alchemy stops writing, so after a
+revert it would re-run migrations Alchemy applied. Copy their names first:
 
 ```sql
 INSERT INTO d1_migrations (name)
@@ -132,27 +153,43 @@ SELECT name FROM __alchemy_migrations
 WHERE name NOT IN (SELECT name FROM d1_migrations);
 ```
 
-A Worker can be rolled back from the dashboard's deployment list. PR previews
-no longer upload to production Workers, so the previous deployment there is
-always the previous release.
+Roll a Worker back from the dashboard's deployment list. Previews no longer
+upload to production Workers, so the previous deployment is the previous
+release.
+
+## Turn on minted previews
+
+In order; until step 1, any pusher could read a minter stored in
+`preview-token`.
+
+1. Create `preview-token` limited to master (or let a production deploy create
+   it) and confirm its branch policy under **Settings** > **Environments**.
+2. Approve a production deploy to write `PREVIEW_TOKEN_KEY`.
+3. Create the preview minter and store it with `CLOUDFLARE_ACCOUNT_ID` in
+   `preview-token`.
+4. Remove **Account API Tokens: Edit** from the production token.
+5. Check a pull request gets a preview and no `hackerfeed-preview-pr-*` token
+   remains.
 
 ## Rotate or revoke
 
-Alchemy replaces the preview token on the first production run of each 30-day
-period and deletes the old one. To replace it now, delete it in Cloudflare and
-run the deploy workflow with **force** checked.
+Preview tokens are deleted after their upload and expire in five minutes. If the
+sealing key may have leaked, change the `Random` id in
+`infra/src/github/preview.ts`, deploy production, and delete any live
+`hackerfeed-preview-pr-*` token (the old key opens tokens already sealed with
+it).
 
-Rotate the stored Cloudflare tokens, WorkOS keys and the GitHub App key by
-hand: create the replacement, update the secret, run the workflow, then revoke
-the old one. If a credential is exposed, revoke it at once, replace it, and
-review recent workflow runs and the Cloudflare, WorkOS and GitHub audit logs.
+Rotate the stored Cloudflare tokens (minter included), WorkOS keys and GitHub
+App key by hand: create the new one, update the secret, run the workflow, revoke
+the old one. If one is exposed, revoke it at once, replace it, and check recent
+runs and the Cloudflare, WorkOS and GitHub audit logs.
 
 ## What stays manual
 
-| Setting | Why it isn't in code |
+| Setting | Why |
 | --- | --- |
-| WorkOS sign-out redirects, sign-in endpoint, branding, auth methods | No public API; only the dashboard. |
-| WorkOS dashboard members, environments, API keys | Only WorkOS's gated Platform API. |
-| App roles such as admin | The app gives every reader `base-user`; roles are planned in D1, not WorkOS. |
-| GitHub teams and roles other than push | Personal repositories have neither; they need an organization. |
-| The credentials in this runbook | Alchemy needs them to start. |
+| WorkOS sign-out redirects, sign-in endpoint, branding, auth methods | Dashboard only. |
+| WorkOS members, environments, API keys | Only WorkOS's gated Platform API. |
+| App roles such as admin | Every reader is `base-user`; roles are planned in D1. |
+| GitHub teams and non-push roles | Need an organization. |
+| The credentials above | Alchemy needs them to start. |

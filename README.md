@@ -46,7 +46,7 @@ checks.
 | `api-database` | `packages/api/database` | The Drizzle client for D1 and the demo's SQLite, and the migrations |
 | `entity-state` | `packages/entity-state` | Every model the web app and the API share, one folder per domain: Zod schemas and types (`models.ts`), the API contract (`contract.ts`), Drizzle tables (`tables.ts`), feature-flag names |
 | `error-policy` | `packages/error-policy` | Turns any failure into a named kind, a message a reader can read and one log entry |
-| `infra` | `infra` | The Alchemy stack: the D1 database, CI's Cloudflare tokens and the preview environment's secret |
+| `infra` | `infra` | The Alchemy stack: the D1 database, GitHub settings and the preview upload token |
 | `workspace` | `tools/workspace` | Tests for the Biome layer rules |
 
 Packages import each other only through their `package.json` `exports`, for
@@ -248,7 +248,7 @@ Everything HackerFeed runs on is declared in `infra/` with
 | Stack | File | Stages | Declares |
 |---|---|---|---|
 | `hackerfeed` | `infra/app.run.ts` | `dev`, `prod` | D1 database and its migrations, API and web Workers, WorkOS redirect URIs and CORS origins |
-| `hackerfeed-repo` | `infra/repo.run.ts` | `main` | GitHub environments, the master ruleset, collaborators from `infra/people.json`, the preview token |
+| `hackerfeed-repo` | `infra/repo.run.ts` | `main` | GitHub environments, the master ruleset, collaborators from `infra/people.json`, the preview sealing key |
 | `hackerfeed-preview` | `infra/preview.run.ts` | `pr-<number>` | one pull request's preview version |
 
 Each stage's names, URLs and sign-in settings live in `infra/src/stages.ts`:
@@ -311,15 +311,18 @@ secrets. Stored by hand, per the [runbook](docs/infrastructure-runbook.md):
 | Secret | Environment | Can |
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | `dev` | deploy Workers and D1, read state; no token minting |
-| `CLOUDFLARE_API_TOKEN` | `production` | the same, plus mint the preview token |
+| `CLOUDFLARE_API_TOKEN` | `production` | the same |
+| `CLOUDFLARE_API_TOKEN` | `preview-token` | create and delete API tokens, read Worker scripts |
 | `WORKOS_API_KEY` | `dev` (staging key), `production` (live key) | manage that WorkOS environment |
 | `ALCHEMY_GITHUB_APP_PRIVATE_KEY` | `production` | the app that applies repository settings |
 
-Alchemy mints one token itself: `hackerfeed-ci-preview`, Cloudflare's
-per-Worker **Editor** role on `hackerfeed-web-dev` only, plus read access to
-the account's Worker scripts, written to the
-`preview` environment. Pull requests get nothing else. It is replaced every 30
-days and expires 90 days after its period starts.
+No environment stores a token that can upload previews. Each Upload preview
+run mints one in its own job: Cloudflare's per-Worker **Editor** role on
+`hackerfeed-web-dev` only, plus read access to the account's Worker scripts,
+expiring after five minutes and deleted once the upload finishes. It reaches
+the upload job sealed with `PREVIEW_TOKEN_KEY`, which Alchemy writes to
+`preview` and `preview-token`. See the
+[runbook](docs/infrastructure-runbook.md#preview-uploads).
 
 ### State
 

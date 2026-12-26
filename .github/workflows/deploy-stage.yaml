@@ -16,7 +16,7 @@ on:
         type: string
         required: true
       repository:
-        description: Also apply the repository stack (GitHub settings, access, preview token)
+        description: Also apply the repository stack (GitHub settings, access, preview token key)
         type: boolean
         default: false
       force:
