@@ -63,6 +63,7 @@ export class HuggingFace extends Context.Service<
 				HttpClient.timeout("10 seconds"),
 				HttpClient.retryTransient({
 					times: 2,
+					while: (error) => (error.response?.status ?? 0) >= 500,
 					schedule: Schedule.exponential("1 second", 3).pipe(
 						Schedule.while(HttpClient.retryAfterAtMost("2 minutes")),
 					),

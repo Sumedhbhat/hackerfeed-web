@@ -252,7 +252,7 @@ describe("retrying Hugging Face", () => {
 		return { request, sleeps: clock.sleeps };
 	};
 
-	test.for([429, 500, 503])(
+	test.for([429, 500, 503, 520])(
 		"backs off 1s then 3s after %s",
 		INTEGRATION,
 		async (status, { huggingFace }) => {
