@@ -252,7 +252,7 @@ describe("retrying Hugging Face", () => {
 		return { request, sleeps: clock.sleeps };
 	};
 
-	test.for([429, 500, 503, 520])(
+	test.for([408, 429, 500, 503, 520])(
 		"backs off 1s then 3s after %s",
 		INTEGRATION,
 		async (status, { huggingFace }) => {
@@ -302,7 +302,7 @@ describe("retrying Hugging Face", () => {
 	);
 
 	test(
-		"does not retry other 4xx responses",
+		"does not retry a 4xx that would fail again",
 		INTEGRATION,
 		async ({ huggingFace }) => {
 			huggingFace.failNext(400);
