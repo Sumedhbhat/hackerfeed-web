@@ -105,6 +105,8 @@ const instrumentedWorker = Sentry.withSentry((env: WorkerEnv) => {
 		environment: env.SENTRY_ENVIRONMENT ?? "production",
 		tracesSampleRate: getSentrySampleRate(env.SENTRY_TRACES_SAMPLE_RATE, 0.1),
 		dataCollection: sentryDataCollection,
+		// It would record push endpoints, which are secrets. Effect traces the rest.
+		integrations: (defaults) => defaults.filter(({ name }) => name !== "Fetch"),
 	};
 }, worker);
 
