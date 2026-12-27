@@ -9,17 +9,12 @@ import { SqlClient } from "effect/sql/SqlClient";
 import { recordActivity } from "../activity/events";
 import { DateFromTimestamp, lastStoryViews } from "../activity/last-viewed";
 import { upsertStory } from "../hacker-news/repository";
+import { rowDecoder } from "../sql";
 
-const decodeLastViews = Schema.decodeUnknownEffect(
-	Schema.mutable(
-		Schema.Array(
-			Schema.Struct({
-				hnStoryId: Schema.Int,
-				lastViewedAt: DateFromTimestamp,
-			}),
-		),
-	),
-);
+const decodeLastViews = rowDecoder({
+	hnStoryId: Schema.Int,
+	lastViewedAt: DateFromTimestamp,
+});
 
 export class ViewActivityRepository extends Context.Service<
 	ViewActivityRepository,
@@ -66,13 +61,16 @@ export class ViewActivityRepository extends Context.Service<
 				)(function* (appUserId, hnStoryIds) {
 					if (hnStoryIds.length === 0) return [];
 
+					const views = lastStoryViews(
+						sql,
+						appUserId,
+						sql`storyId IN (SELECT id FROM stories WHERE ${sql.in("hnStoryId", hnStoryIds)})`,
+					);
 					return yield* decodeLastViews(
 						yield* sql`
 							SELECT stories.hnStoryId, views.lastViewedAt
 							FROM stories
-							INNER JOIN ${lastStoryViews(sql, appUserId)} AS views
-								ON views.storyId = stories.id
-							WHERE ${sql.in("stories.hnStoryId", hnStoryIds)}`,
+							INNER JOIN ${views} AS views ON views.storyId = stories.id`,
 					);
 				}, Effect.orDie),
 

@@ -8,6 +8,7 @@ import type { Fragment } from "effect/sql/Statement";
 import { recordActivity } from "../activity/events";
 import { DateFromTimestamp, lastStoryViews } from "../activity/last-viewed";
 import { insertMissingStory, upsertStory } from "../hacker-news/repository";
+import { rowDecoder } from "../sql";
 
 const UnixSecondsFromIso = Schema.String.pipe(
 	Schema.decodeTo(
@@ -19,24 +20,18 @@ const UnixSecondsFromIso = Schema.String.pipe(
 	),
 );
 
-const decodeListedStories = Schema.decodeUnknownEffect(
-	Schema.mutable(
-		Schema.Array(
-			Schema.Struct({
-				by: Schema.NullOr(Schema.String),
-				descendants: Schema.Int,
-				id: Schema.Int,
-				kids: Schema.fromJsonString(Schema.mutable(Schema.Array(Schema.Int))),
-				score: Schema.Int,
-				text: Schema.NullOr(Schema.String),
-				time: Schema.NullOr(UnixSecondsFromIso),
-				title: Schema.NullOr(Schema.String),
-				url: Schema.NullOr(Schema.String),
-				lastViewedAt: Schema.NullOr(DateFromTimestamp),
-			}),
-		),
-	),
-);
+const decodeListedStories = rowDecoder({
+	by: Schema.NullOr(Schema.String),
+	descendants: Schema.Int,
+	id: Schema.Int,
+	kids: Schema.fromJsonString(Schema.mutable(Schema.Array(Schema.Int))),
+	score: Schema.Int,
+	text: Schema.NullOr(Schema.String),
+	time: Schema.NullOr(UnixSecondsFromIso),
+	title: Schema.NullOr(Schema.String),
+	url: Schema.NullOr(Schema.String),
+	lastViewedAt: Schema.NullOr(DateFromTimestamp),
+});
 
 type ListedStory = ViewedStoryRecord & { lastViewedAt: Date | null };
 

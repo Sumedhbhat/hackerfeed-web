@@ -3,21 +3,20 @@ import { SqlClient } from "effect/sql/SqlClient";
 import type { Fragment } from "effect/sql/Statement";
 import { recordActivity } from "../activity/events";
 import { PAPER_COLUMNS, paperRowFields } from "../papers/repository";
+import { rowDecoder } from "../sql";
 
 export type PaperFavoriteCursor = {
 	createdAt: string;
 	id: string;
 };
 
-const savedPaperRow = Schema.Struct({
+const savedPaperFields = {
 	...paperRowFields,
 	favoriteId: Schema.String,
 	savedAt: Schema.String,
-});
-const decodeSavedPapers = Schema.decodeUnknownEffect(
-	Schema.Array(savedPaperRow),
-);
-type SavedPaperRow = typeof savedPaperRow.Type;
+};
+const decodeSavedPapers = rowDecoder(savedPaperFields);
+type SavedPaperRow = Schema.Struct.Type<typeof savedPaperFields>;
 
 export class PaperFavoriteRepository extends Context.Service<
 	PaperFavoriteRepository,

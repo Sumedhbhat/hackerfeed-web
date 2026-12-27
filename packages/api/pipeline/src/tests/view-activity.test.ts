@@ -1,4 +1,7 @@
-import type { TestDatabase } from "@hackerfeed/api-database/testing";
+import {
+	openTestDatabase,
+	type TestDatabase,
+} from "@hackerfeed/api-database/testing";
 import {
 	appUserIdOf,
 	hnStory,
@@ -10,8 +13,9 @@ import {
 	hfPapers,
 	stories,
 } from "@hackerfeed/entity-state/tables";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect } from "vitest";
+import { createTestApi } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 
 function events(database: TestDatabase) {
@@ -26,6 +30,36 @@ function events(database: TestDatabase) {
 		.from(activityEvents)
 		.orderBy(activityEvents.id)
 		.all();
+}
+
+type Prepared = ReturnType<TestDatabase["$client"]["prepare"]>;
+
+/** The same D1, adding up the rows its statements read. */
+function countRowsRead(client: TestDatabase["$client"]) {
+	let total = 0;
+	const counting = (statement: Prepared): Prepared =>
+		new Proxy(statement, {
+			get(target, key) {
+				if (key === "bind")
+					return (...values: unknown[]) => counting(target.bind(...values));
+				if (key === "all")
+					return async () => {
+						const result = await target.all();
+						total += result.meta.rows_read;
+						return result;
+					};
+				return Reflect.get(target, key);
+			},
+		});
+	return {
+		binding: new Proxy(client, {
+			get: (target, key) =>
+				key === "prepare"
+					? (query: string) => counting(target.prepare(query))
+					: Reflect.get(target, key),
+		}),
+		rowsRead: () => total,
+	};
 }
 
 describe("recording a story view", () => {
@@ -118,6 +152,35 @@ describe("when a reader last viewed stories", () => {
 			).resolves.toEqual([
 				{ hnStoryId: 123, lastViewedAt: new Date("2026-11-21T08:00:00Z") },
 			]);
+		},
+	);
+
+	test(
+		"doesn't read the rest of the reader's history",
+		INTEGRATION,
+		async ({ database, workos, api }) => {
+			const alice = api.as("user_alice");
+			for (const id of [1, 2])
+				await alice.views.story({ action: "read", story: hnStory({ id }) });
+			const [old] = await database
+				.select()
+				.from(activityEvents)
+				.orderBy(activityEvents.id);
+			if (!old) throw new Error("No view was recorded");
+			const { id: _, ...event } = old;
+			await database.run(
+				sql`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500)
+					INSERT INTO activity_events (appUserId, action, lastUpdatedBy, storyId)
+					SELECT ${event.appUserId}, ${event.action}, ${event.lastUpdatedBy}, ${event.storyId} FROM n`,
+			);
+
+			const { binding, rowsRead } = countRowsRead(database.$client);
+			await createTestApi(workos, openTestDatabase(binding))
+				.as("user_alice")
+				.views.storiesLastViewed({ hnStoryIds: [2] });
+
+			expect(rowsRead()).toBeGreaterThan(0);
+			expect(rowsRead()).toBeLessThan(100);
 		},
 	);
 

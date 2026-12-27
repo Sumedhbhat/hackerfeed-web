@@ -182,12 +182,16 @@ export class IngestionRepository extends Context.Service<
 								WHERE editionDate = ${editionDate}
 							)
 							WHERE editionDate = ${editionDate}`;
-						yield* sql.batch([
-							makeRoom,
-							...entries.flatMap((entry) =>
-								paperStatements(editionDate, entry, timestamp),
-							),
-						]);
+						// Its span would carry the text of every statement, hundreds of KB.
+						yield* Effect.withTracerEnabled(
+							sql.batch([
+								makeRoom,
+								...entries.flatMap((entry) =>
+									paperStatements(editionDate, entry, timestamp),
+								),
+							]),
+							false,
+						);
 
 						const papers = entries.map(({ paper }) => paper);
 						return {

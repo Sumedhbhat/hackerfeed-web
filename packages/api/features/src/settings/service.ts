@@ -20,23 +20,38 @@ import { SettingsRepository, type SettingsValues } from "./repository";
 
 const SAVE_ATTEMPTS = 3;
 
-const COLUMNS = {
-	theme: "theme",
-	palette: "paletteId",
-	chatProvider: "chatProvider",
-	paperNotifications: "paperNotifications",
-	digestTime: "digestTime",
-	timeZone: "timeZone",
-} as const satisfies Record<SettingName, keyof SettingsValues>;
-
 const NOTIFICATION_SETTINGS: ReadonlySet<SettingName> = new Set([
 	"paperNotifications",
 	"digestTime",
 	"timeZone",
 ]);
 
-const toValues = (changes: readonly SettingChange[]): SettingsValues =>
-	Object.fromEntries(changes.map(({ name, value }) => [COLUMNS[name], value]));
+function toValues(changes: readonly SettingChange[]): SettingsValues {
+	const values: SettingsValues = {};
+	for (const change of changes) {
+		switch (change.name) {
+			case "theme":
+				values.theme = change.value;
+				break;
+			case "palette":
+				values.paletteId = change.value;
+				break;
+			case "chatProvider":
+				values.chatProvider = change.value;
+				break;
+			case "paperNotifications":
+				values.paperNotifications = change.value;
+				break;
+			case "digestTime":
+				values.digestTime = change.value;
+				break;
+			case "timeZone":
+				values.timeZone = change.value;
+				break;
+		}
+	}
+	return values;
+}
 
 const notificationPreferences = (
 	values: SettingsValues | undefined,

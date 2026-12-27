@@ -1,25 +1,55 @@
-import type { NotificationList } from "@hackerfeed/entity-state/notifications";
-import { Context, Effect, Layer, Option } from "effect";
+import {
+	type NotificationList,
+	notificationKinds,
+} from "@hackerfeed/entity-state/notifications";
+import { Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import type { Fragment, Statement } from "effect/sql/Statement";
-import { listOf } from "../sql";
+import { listOf, rowDecoder } from "../sql";
 
-export type ScheduleState = {
-	nextDigestAt: string | null;
-	lastDigestDate: string | null;
-	digestCursor: string | null;
-	instantSince: string | null;
+const nullableString = Schema.NullOr(Schema.String);
+
+const scheduleFields = {
+	nextDigestAt: nullableString,
+	lastDigestDate: nullableString,
+	digestCursor: nullableString,
+	instantSince: nullableString,
 };
+const decodeSchedules = rowDecoder(scheduleFields);
+export type ScheduleState = Schema.Struct.Type<typeof scheduleFields>;
 
-type DueDigest = {
-	appUserId: string;
-	nextDigestAt: string;
-	lastDigestDate: string | null;
-	digestTime: string | null;
-	timeZone: string;
+const dueDigestFields = {
+	appUserId: Schema.String,
+	nextDigestAt: Schema.String,
+	lastDigestDate: nullableString,
+	digestTime: nullableString,
+	timeZone: Schema.String,
 };
+const decodeDueDigests = rowDecoder(dueDigestFields);
+type DueDigest = Schema.Struct.Type<typeof dueDigestFields>;
 
-export type DigestContents = { total: number; latestEdition: string | null };
+const digestContentsFields = {
+	total: Schema.Int,
+	latestEdition: nullableString,
+};
+const decodeDigestContents = rowDecoder({
+	...digestContentsFields,
+	appUserId: Schema.String,
+});
+export type DigestContents = Schema.Struct.Type<typeof digestContentsFields>;
+
+const decodeNotifications = rowDecoder({
+	id: Schema.String,
+	kind: Schema.Literals(notificationKinds),
+	editionDate: Schema.String,
+	paperCount: Schema.Int,
+	createdAt: Schema.String,
+	readAt: nullableString,
+});
+const decodeTotals = rowDecoder({ total: Schema.Int });
+const decodeReaders = rowDecoder({ appUserId: Schema.String });
+const decodeIds = rowDecoder({ id: Schema.String });
+const decodeEndpoints = rowDecoder({ endpoint: Schema.String });
 
 type DigestCompletion = {
 	appUserId: string;
@@ -36,10 +66,6 @@ type DigestCompletion = {
 	} | null;
 };
 
-type NotificationRow = Omit<NotificationList["items"][number], "read"> & {
-	readAt: string | null;
-};
-
 const UUID_V4 = `lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`;
 
 export class NotificationRepository extends Context.Service<
@@ -52,7 +78,7 @@ export class NotificationRepository extends Context.Service<
 			state: ScheduleState,
 			expected: ScheduleState | undefined,
 			updatedAt: string,
-		): Statement<{ appUserId: string }>;
+		): Statement<unknown>;
 		list(appUserId: string, limit: number): Effect.Effect<NotificationList>;
 		markRead(
 			appUserId: string,
@@ -93,9 +119,7 @@ export class NotificationRepository extends Context.Service<
 		Effect.gen(function* () {
 			const sql = yield* SqlClient;
 
-			const insertNotifications = (selection: Fragment) => sql<{
-				appUserId: string;
-			}>`
+			const insertNotifications = (selection: Fragment) => sql`
 				INSERT INTO notifications
 					(id, appUserId, kind, dedupeKey, editionDate, paperCount, createdAt, readAt)
 				${selection}
@@ -133,9 +157,11 @@ export class NotificationRepository extends Context.Service<
 				getSchedule: Effect.fn("NotificationRepository.getSchedule")(function* (
 					appUserId,
 				) {
-					const [row] = yield* sql<ScheduleState>`
+					const [row] = yield* decodeSchedules(
+						yield* sql`
 							SELECT nextDigestAt, lastDigestDate, digestCursor, instantSince
-							FROM notification_schedules WHERE appUserId = ${appUserId}`;
+							FROM notification_schedules WHERE appUserId = ${appUserId}`,
+					);
 					return Option.fromUndefinedOr(row);
 				}, Effect.orDie),
 
@@ -158,19 +184,21 @@ export class NotificationRepository extends Context.Service<
 					appUserId,
 					limit,
 				) {
-					const [rows, [unread]] = yield* sql.batch([
-						sql<NotificationRow>`
+					const [rows, totals] = yield* sql.batch([
+						sql`
 								SELECT id, kind, editionDate, paperCount, createdAt, readAt
 								FROM notifications
 								WHERE appUserId = ${appUserId}
 								ORDER BY createdAt DESC, id DESC
 								LIMIT ${limit}`,
-						sql<{ total: number }>`
+						sql`
 								SELECT count(*) AS total FROM notifications
 								WHERE appUserId = ${appUserId} AND readAt IS NULL`,
 					]);
+					const notifications = yield* decodeNotifications(rows);
+					const [unread] = yield* decodeTotals(totals);
 					return {
-						items: rows.map(({ readAt, ...notification }) => ({
+						items: notifications.map(({ readAt, ...notification }) => ({
 							...notification,
 							read: readAt !== null,
 						})),
@@ -228,7 +256,9 @@ export class NotificationRepository extends Context.Service<
 								AND r.finishedAt <= ${now}
 							WHERE true
 							ORDER BY r.finishedAt`);
-						return rows.map(({ appUserId }) => appUserId);
+						return (yield* decodeReaders(rows)).map(
+							({ appUserId }) => appUserId,
+						);
 					},
 					Effect.orDie,
 				),
@@ -237,7 +267,8 @@ export class NotificationRepository extends Context.Service<
 					now,
 					limit,
 				) {
-					return yield* sql<DueDigest>`
+					return yield* decodeDueDigests(
+						yield* sql`
 							SELECT s.appUserId, s.nextDigestAt, s.lastDigestDate, u.digestTime, u.timeZone
 							FROM notification_schedules s
 							INNER JOIN user_settings u ON u.appUserId = s.appUserId
@@ -245,18 +276,21 @@ export class NotificationRepository extends Context.Service<
 								AND u.timeZone IS NOT NULL
 								AND s.nextDigestAt <= ${now}
 							ORDER BY s.nextDigestAt
-							LIMIT ${limit}`;
+							LIMIT ${limit}`,
+					);
 				}, Effect.orDie),
 
 				digestContents: Effect.fn("NotificationRepository.digestContents")(
 					function* (appUserIds, through) {
-						const rows = yield* sql<DigestContents & { appUserId: string }>`
+						const rows = yield* decodeDigestContents(
+							yield* sql`
 							SELECT s.appUserId, count(e.id) AS total, max(e.editionDate) AS latestEdition
 							FROM notification_schedules s
 							LEFT JOIN hf_daily_paper_entries e
 								ON e.createdAt > s.digestCursor AND e.createdAt <= ${through}
 							WHERE s.appUserId IN ${listOf(sql, appUserIds)}
-							GROUP BY s.appUserId`;
+							GROUP BY s.appUserId`,
+						);
 						return new Map(rows.map((row) => [row.appUserId, row]));
 					},
 					Effect.orDie,
@@ -272,18 +306,20 @@ export class NotificationRepository extends Context.Service<
 				existingNotificationIds: Effect.fn(
 					"NotificationRepository.existingNotificationIds",
 				)(function* (ids) {
-					const rows = yield* sql<{
-						id: string;
-					}>`SELECT id FROM notifications WHERE id IN ${listOf(sql, ids)}`;
+					const rows = yield* decodeIds(
+						yield* sql`SELECT id FROM notifications WHERE id IN ${listOf(sql, ids)}`,
+					);
 					return new Set(rows.map(({ id }) => id));
 				}, Effect.orDie),
 
 				pushEndpointsFor: Effect.fn("NotificationRepository.pushEndpointsFor")(
 					function* (appUserIds, limit) {
-						const rows = yield* sql<{ endpoint: string }>`
+						const rows = yield* decodeEndpoints(
+							yield* sql`
 							SELECT endpoint FROM push_subscriptions
 							WHERE appUserId IN ${listOf(sql, appUserIds)}
-							LIMIT ${limit}`;
+							LIMIT ${limit}`,
+						);
 						return rows.map(({ endpoint }) => endpoint);
 					},
 					Effect.orDie,

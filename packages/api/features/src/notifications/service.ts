@@ -94,7 +94,7 @@ export class NotificationService extends Context.Service<
 			appUserId: string,
 			previous: NotificationPreferences,
 			next: NotificationPreferences,
-		): Effect.Effect<Statement<{ appUserId: string }>>;
+		): Effect.Effect<Statement<unknown>>;
 		list(appUserId: string): Effect.Effect<NotificationList>;
 		markRead(appUserId: string, through: string): Effect.Effect<void>;
 		subscribePush(appUserId: string, endpoint: string): Effect.Effect<void>;

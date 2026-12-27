@@ -1,7 +1,7 @@
 import { PaperNotFound } from "@hackerfeed/entity-state/contract";
 import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
-import { listOf } from "../sql";
+import { listOf, rowDecoder } from "../sql";
 
 /** The columns of `hf_papers` that {@link paperRowFields} reads. */
 export const PAPER_COLUMNS = `
@@ -27,17 +27,26 @@ export const paperRowFields = {
 	githubRepo: Schema.NullOr(Schema.String),
 };
 
-const editionPaperRow = Schema.Struct({
+const editionPaperFields = {
 	...paperRowFields,
 	rank: Schema.Int,
 	entryPublishedAt: Schema.String,
+};
+const decodeEditionPapers = rowDecoder(editionPaperFields);
+const decodeIds = rowDecoder({ id: Schema.String });
+const decodeEditionDates = rowDecoder({ editionDate: Schema.String });
+const decodeAuthors = rowDecoder({
+	paperId: Schema.String,
+	name: Schema.String,
 });
-const decodeEditionPapers = Schema.decodeUnknownEffect(
-	Schema.Array(editionPaperRow),
-);
+const decodeKeywords = rowDecoder({
+	paperId: Schema.String,
+	keyword: Schema.String,
+});
 
 type PaperMetadata = { authors: string[]; keywords: string[] };
-export type EditionPaper = typeof editionPaperRow.Type & PaperMetadata;
+export type EditionPaper = Schema.Struct.Type<typeof editionPaperFields> &
+	PaperMetadata;
 
 export class PaperRepository extends Context.Service<
 	PaperRepository,
@@ -69,20 +78,26 @@ export class PaperRepository extends Context.Service<
 					papers.map(({ paperId }) => paperId),
 				);
 				const [authorRows, keywordRows] = yield* sql.batch([
-					sql<{ paperId: string; name: string }>`
+					sql`
 						SELECT hf_paper_authors.paperId, hf_authors.name
 						FROM hf_paper_authors
 						INNER JOIN hf_authors ON hf_authors.id = hf_paper_authors.authorId
 						WHERE hf_paper_authors.paperId IN ${paperIds} AND NOT hf_authors.hidden
 						ORDER BY hf_paper_authors.paperId, hf_paper_authors.position`,
-					sql<{ paperId: string; keyword: string }>`
+					sql`
 						SELECT paperId, keywordNormalized AS keyword
 						FROM hf_paper_keywords
 						WHERE paperId IN ${paperIds}
 						ORDER BY paperId, position`,
 				]);
-				const authors = Arr.groupBy(authorRows, ({ paperId }) => paperId);
-				const keywords = Arr.groupBy(keywordRows, ({ paperId }) => paperId);
+				const authors = Arr.groupBy(
+					yield* decodeAuthors(authorRows),
+					({ paperId }) => paperId,
+				);
+				const keywords = Arr.groupBy(
+					yield* decodeKeywords(keywordRows),
+					({ paperId }) => paperId,
+				);
 
 				return papers.map((paper) => ({
 					...paper,
@@ -94,22 +109,24 @@ export class PaperRepository extends Context.Service<
 
 			return {
 				getId: Effect.fn("PaperRepository.getId")(function* (arxivId) {
-					const [paper] = yield* Effect.orDie(
-						sql<{
-							id: string;
-						}>`SELECT id FROM hf_papers WHERE arxivId = ${arxivId}`,
+					const [paper] = yield* sql`
+						SELECT id FROM hf_papers WHERE arxivId = ${arxivId}`.pipe(
+						Effect.flatMap(decodeIds),
+						Effect.orDie,
 					);
 					return paper ? paper.id : yield* new PaperNotFound({ arxivId });
 				}),
 
 				findEditionDate: Effect.fn("PaperRepository.findEditionDate")(
 					function* (requestedDate) {
-						const [run] = yield* sql<{ editionDate: string }>`
+						const [run] = yield* decodeEditionDates(
+							yield* sql`
 							SELECT editionDate FROM hf_ingestion_runs
 							WHERE status = 'success'
 								AND ${requestedDate ? sql`editionDate = ${requestedDate}` : sql`1 = 1`}
 							ORDER BY editionDate DESC, startedAt DESC
-							LIMIT 1`;
+							LIMIT 1`,
+						);
 						return Option.fromUndefinedOr(run?.editionDate);
 					},
 					Effect.orDie,

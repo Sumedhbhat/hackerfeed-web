@@ -3,20 +3,17 @@ import { Context, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import { readerActivityEvents } from "../activity/events";
 import { DateFromTimestamp } from "../activity/last-viewed";
+import { rowDecoder } from "../sql";
 
 const readingActions = [...storyViewedActions, "paper.read"];
 const pageSize = 1000;
 
-const decodeReads = Schema.decodeUnknownEffect(
-	Schema.Array(
-		Schema.Struct({
-			id: Schema.Int,
-			occurredAt: DateFromTimestamp,
-			storyId: Schema.NullOr(Schema.String),
-			paperId: Schema.NullOr(Schema.String),
-		}),
-	),
-);
+const decodeReads = rowDecoder({
+	id: Schema.Int,
+	occurredAt: DateFromTimestamp,
+	storyId: Schema.NullOr(Schema.String),
+	paperId: Schema.NullOr(Schema.String),
+});
 type Read = Effect.Success<ReturnType<typeof decodeReads>>[number];
 
 export class ReadingActivityRepository extends Context.Service<

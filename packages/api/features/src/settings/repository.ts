@@ -3,22 +3,19 @@ import { settingsSchema } from "@hackerfeed/entity-state/settings";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import type { Statement } from "effect/sql/Statement";
+import { rowDecoder } from "../sql";
 
 const { theme, chatProvider, paperNotifications, digestTime } =
 	settingsSchema.fields;
 
-const decodeRows = Schema.decodeUnknownEffect(
-	Schema.Array(
-		Schema.Struct({
-			theme: Schema.NullOr(theme),
-			paletteId: Schema.NullOr(Schema.String),
-			chatProvider: Schema.NullOr(chatProvider),
-			paperNotifications: Schema.NullOr(paperNotifications),
-			digestTime: Schema.NullOr(digestTime),
-			timeZone: Schema.NullOr(Schema.String),
-		}),
-	),
-);
+const decodeRows = rowDecoder({
+	theme: Schema.NullOr(theme),
+	paletteId: Schema.NullOr(Schema.String),
+	chatProvider: Schema.NullOr(chatProvider),
+	paperNotifications: Schema.NullOr(paperNotifications),
+	digestTime: Schema.NullOr(digestTime),
+	timeZone: Schema.NullOr(Schema.String),
+});
 
 /** The settings a reader chose; a missing or null one means its default. */
 export type SettingsValues = {

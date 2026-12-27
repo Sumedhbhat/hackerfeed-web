@@ -5,16 +5,15 @@ import type {
 import { paletteColorsSchema } from "@hackerfeed/entity-state/appearance/schemas";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
+import { rowDecoder } from "../sql";
 
-const decodePalettes = Schema.decodeUnknownEffect(
-	Schema.Array(
-		Schema.Struct({
-			...paletteColorsSchema.fields,
-			id: Schema.String,
-			name: Schema.String,
-		}),
-	),
-);
+const decodePalettes = rowDecoder({
+	...paletteColorsSchema.fields,
+	id: Schema.String,
+	name: Schema.String,
+});
+
+const decodeTotals = rowDecoder({ total: Schema.Int });
 
 export class AppearanceRepository extends Context.Service<
 	AppearanceRepository,
@@ -77,9 +76,9 @@ export class AppearanceRepository extends Context.Service<
 
 				countPalettes: Effect.fn("AppearanceRepository.countPalettes")(
 					function* (appUserId) {
-						const [row] = yield* sql<{
-							total: number;
-						}>`SELECT count(*) AS total FROM palettes WHERE appUserId = ${appUserId}`;
+						const [row] = yield* decodeTotals(
+							yield* sql`SELECT count(*) AS total FROM palettes WHERE appUserId = ${appUserId}`,
+						);
 						return row?.total ?? 0;
 					},
 					Effect.orDie,
