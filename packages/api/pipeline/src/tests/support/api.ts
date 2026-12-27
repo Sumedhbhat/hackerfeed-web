@@ -5,6 +5,7 @@ import {
 	type ApiClient,
 	createApiClient,
 } from "@hackerfeed/entity-state/client";
+import type { Procedures } from "@hackerfeed/entity-state/contract";
 import { createRpcCall } from "@hackerfeed/entity-state/rpc-call";
 import { Effect } from "effect";
 import { HttpEffect } from "effect/http";
@@ -20,6 +21,15 @@ export const fromLines = (text: string): unknown[] =>
 		.split("\n")
 		.filter(Boolean)
 		.map((line) => JSON.parse(line));
+
+/** The answer to a call whose input the contract doesn't allow. */
+export const INVALID_INPUT = {
+	requestId: 0,
+	exit: {
+		_tag: "Failure",
+		cause: [{ _tag: "Die", defect: { _tag: "InternalError" } }],
+	},
+};
 
 export const createHandler = (config: HttpApiConfig) =>
 	HttpEffect.toWebHandler(httpApi(config).pipe(Effect.provide(observability)));
@@ -48,6 +58,20 @@ export function createTestApi(
 
 	return {
 		request,
+		/** What the API answers this call, without our client checking it first. */
+		async answerTo(
+			workosUserId: string,
+			tag: Procedures["_tag"],
+			payload: unknown,
+		) {
+			const response = await request("/api/rpc/", {
+				method: "POST",
+				token: await workos.accessToken(workosUserId),
+				body: toLines([{ _tag: "Request", id: 0, tag, payload, headers: [] }]),
+			});
+			const [answer] = fromLines(await response.text());
+			return answer;
+		},
 		/**
 		 * An API client signed in as this WorkOS user. Calls made in the same
 		 * tick share one request, as they do in the web app; every request the

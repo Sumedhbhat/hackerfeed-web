@@ -4,7 +4,6 @@ import {
 	hnStory,
 	ingestEdition,
 } from "@hackerfeed/api-features/testing";
-import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import {
 	activityEvents,
 	hfPapers,
@@ -12,7 +11,7 @@ import {
 } from "@hackerfeed/entity-state/tables";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect } from "vitest";
-import { createTestApi } from "./support/api";
+import { createTestApi, INVALID_INPUT } from "./support/api";
 import { countRowsRead } from "./support/rows-read";
 import { INTEGRATION, test } from "./support/test";
 
@@ -71,12 +70,12 @@ describe("recording a story view", () => {
 		"rejects unknown actions without logging anything",
 		INTEGRATION,
 		async ({ api, database }) => {
-			await expect(
-				api.as("user_alice").views.story({
+			expect(
+				await api.answerTo("user_alice", "views.story", {
 					action: "favorited",
 					story: hnStory(),
-				} as unknown as { action: "read"; story: HackerNewsStoryRecord }),
-			).rejects.toThrow();
+				}),
+			).toMatchObject(INVALID_INPUT);
 			expect(await events(database)).toEqual([]);
 		},
 	);
@@ -168,9 +167,11 @@ describe("when a reader last viewed stories", () => {
 		async ({ api }) => {
 			const hnStoryIds = Array.from({ length: 51 }, (_, index) => index + 1);
 
-			await expect(
-				api.as("user_alice").views.storiesLastViewed({ hnStoryIds }),
-			).rejects.toThrow();
+			expect(
+				await api.answerTo("user_alice", "views.storiesLastViewed", {
+					hnStoryIds,
+				}),
+			).toMatchObject(INVALID_INPUT);
 		},
 	);
 });
@@ -226,11 +227,12 @@ describe("recording a paper view", () => {
 		"rejects a malformed arXiv ID",
 		INTEGRATION,
 		async ({ api, database }) => {
-			await expect(
-				api
-					.as("user_alice")
-					.views.paper({ action: "read", arxivId: "not-an-arxiv-id" }),
-			).rejects.toThrow();
+			expect(
+				await api.answerTo("user_alice", "views.paper", {
+					action: "read",
+					arxivId: "not-an-arxiv-id",
+				}),
+			).toMatchObject(INVALID_INPUT);
 			expect(await events(database)).toEqual([]);
 		},
 	);

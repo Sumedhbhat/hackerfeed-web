@@ -6,6 +6,7 @@ import {
 } from "@hackerfeed/entity-state/appearance";
 import { palettes } from "@hackerfeed/entity-state/tables";
 import { describe, expect } from "vitest";
+import { INVALID_INPUT } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 import { SUNSET as sunset } from "./support/world";
 
@@ -35,9 +36,12 @@ describe("palettes", () => {
 				"url(https://example.com/x)",
 				"#FFF6D5; background: url(//example.com)",
 			])
-				await expect(
-					reader.palettes.create({ ...sunset, baseColor }),
-				).rejects.toThrow();
+				expect(
+					await api.answerTo("user_reader", "palettes.create", {
+						...sunset,
+						baseColor,
+					}),
+				).toMatchObject(INVALID_INPUT);
 			expect(await database.select().from(palettes).all()).toEqual([]);
 
 			const created = await reader.palettes.create({

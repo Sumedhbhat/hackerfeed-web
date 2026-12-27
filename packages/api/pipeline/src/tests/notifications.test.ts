@@ -5,6 +5,7 @@ import {
 	pushSubscriptions,
 } from "@hackerfeed/entity-state/tables";
 import { describe, expect } from "vitest";
+import { INVALID_INPUT } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 
 function notify(
@@ -99,9 +100,11 @@ describe("push subscriptions", () => {
 		"refuse %s, which isn't a browser push service",
 		INTEGRATION,
 		async (endpoint, { api, database }) => {
-			await expect(
-				api.as("user_reader").notifications.subscribePush({ endpoint }),
-			).rejects.toThrow();
+			expect(
+				await api.answerTo("user_reader", "notifications.subscribePush", {
+					endpoint,
+				}),
+			).toMatchObject(INVALID_INPUT);
 			expect(await database.select().from(pushSubscriptions)).toEqual([]);
 		},
 	);

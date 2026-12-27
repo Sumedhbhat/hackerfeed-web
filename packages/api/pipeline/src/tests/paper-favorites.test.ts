@@ -11,6 +11,7 @@ import {
 } from "@hackerfeed/entity-state/tables";
 import { eq } from "drizzle-orm";
 import { describe, expect } from "vitest";
+import { INVALID_INPUT } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 import { seedWorld } from "./support/world";
 
@@ -94,9 +95,11 @@ describe("saving a paper", () => {
 		"rejects anything but an arXiv ID",
 		INTEGRATION,
 		async ({ api, database }) => {
-			await expect(
-				api.as("user_1").paperFavorites.add({ arxivId: "not-an-arxiv-id" }),
-			).rejects.toThrow();
+			expect(
+				await api.answerTo("user_1", "paperFavorites.add", {
+					arxivId: "not-an-arxiv-id",
+				}),
+			).toMatchObject(INVALID_INPUT);
 			expect(await savedBy(database)).toEqual([]);
 		},
 	);
@@ -278,9 +281,9 @@ describe("listing saved papers", () => {
 		"rejects a page size of %s",
 		INTEGRATION,
 		async (limit, { api }) => {
-			await expect(
-				api.as("user_1").paperFavorites.list({ limit }),
-			).rejects.toThrow();
+			expect(
+				await api.answerTo("user_1", "paperFavorites.list", { limit }),
+			).toMatchObject(INVALID_INPUT);
 		},
 	);
 

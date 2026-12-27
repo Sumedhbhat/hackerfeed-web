@@ -8,6 +8,7 @@ import {
 } from "@hackerfeed/entity-state/tables";
 import { sql } from "drizzle-orm";
 import { describe, expect } from "vitest";
+import { INVALID_INPUT } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 
 async function storyIds(database: TestDatabase, hnStoryIds: number[]) {
@@ -163,10 +164,9 @@ describe("a reader's reading days", () => {
 	);
 
 	test("reject invalid time zones", INTEGRATION, async ({ api }) => {
-		const alice = api.as("user_alice");
-
-		for (const timeZone of ["Mars/Olympus", ""]) {
-			await expect(alice.analytics.readingDays({ timeZone })).rejects.toThrow();
-		}
+		for (const timeZone of ["Mars/Olympus", ""])
+			expect(
+				await api.answerTo("user_alice", "analytics.readingDays", { timeZone }),
+			).toMatchObject(INVALID_INPUT);
 	});
 });
