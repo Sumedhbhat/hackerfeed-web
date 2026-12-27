@@ -1,42 +1,55 @@
 import type { CurrentReader } from "@hackerfeed/api-auth";
 import { router } from "@hackerfeed/api-features/router";
-import { CurrentTraceId, contract } from "@hackerfeed/entity-state/contract";
-import { MAX_CALLS_PER_REQUEST } from "@hackerfeed/entity-state/rpc-call";
-import { getTraceId } from "@hackerfeed/runtime/logger";
-import { Effect, Layer, Predicate } from "effect";
+import {
+	CurrentTraceId,
+	contract,
+	MAX_CALLS_PER_REQUEST,
+} from "@hackerfeed/entity-state/contract";
+import { getTraceId, logger } from "@hackerfeed/runtime/logger";
+import { Effect, Layer, Schema } from "effect";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import type { SqlClient } from "effect/sql/SqlClient";
 
+const isCalls = Schema.is(
+	Schema.Array(
+		Schema.Struct({
+			_tag: Schema.Literal("Request"),
+			id: Schema.Union([Schema.String, Schema.Int]),
+			tag: Schema.String,
+			headers: Schema.Array(Schema.Tuple([Schema.String, Schema.String])),
+		}),
+	).check(Schema.isBetweenLength(1, MAX_CALLS_PER_REQUEST)),
+);
+
+function parseLines(body: string): unknown {
+	try {
+		return body
+			.trimEnd()
+			.split("\n")
+			.map((line) => JSON.parse(line));
+	} catch {
+		return undefined;
+	}
+}
+
 /**
  * NDJSON, so each answer is sent when it is ready. A body that isn't a few
- * calls is refused whole: Effect would run any number of them, and quote its
- * own code about malformed ones.
+ * whole calls is refused before any of them runs: Effect would run the valid
+ * ones, in any number, and quote its own code about the rest.
  */
 const fewCalls = Layer.succeed(RpcSerialization.RpcSerialization, {
 	...RpcSerialization.ndjson,
-	makeUnsafe: (options) => {
-		const parser = RpcSerialization.ndjson.makeUnsafe(options);
-		const parse = (body: string | Uint8Array) => {
-			try {
-				return parser.decode(body);
-			} catch {
-				return [];
-			}
-		};
-		return {
-			encode: parser.encode,
-			decode: (body) => {
-				const calls = parse(body);
-				if (
-					calls.length === 0 ||
-					calls.length > MAX_CALLS_PER_REQUEST ||
-					!calls.every(Predicate.isTagged("Request"))
-				)
-					throw `Expected 1 to ${MAX_CALLS_PER_REQUEST} API calls`;
-				return calls;
-			},
-		};
-	},
+	makeUnsafe: (options) => ({
+		encode: RpcSerialization.ndjson.makeUnsafe(options).encode,
+		decode: (body) => {
+			const calls = parseLines(
+				typeof body === "string" ? body : new TextDecoder().decode(body),
+			);
+			if (isCalls(calls)) return calls;
+			logger.warn("Refused an API request that isn't a few calls");
+			throw `Expected 1 to ${MAX_CALLS_PER_REQUEST} API calls`;
+		},
+	}),
 });
 
 /**

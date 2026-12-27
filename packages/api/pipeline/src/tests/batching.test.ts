@@ -30,6 +30,8 @@ const call = (id: string, tag: string, payload: unknown, headers = {}) => ({
 	headers: Object.entries(headers),
 });
 
+const createSunset = call("1", "palettes.create", SUNSET);
+
 describe("calls sent together in one request", () => {
 	test(
 		"each get their own answer, and an expected failure isn't reported",
@@ -283,6 +285,11 @@ describe("calls sent together in one request", () => {
 		],
 		["a body that isn't JSON", "{\n"],
 		["something that isn't a call", "null\n"],
+		["a valid call before broken JSON", `${toLines([createSunset])}{`],
+		[
+			"a valid call before one without an ID",
+			toLines([createSunset, { _tag: "Request" }]),
+		],
 		["nothing", ""],
 	] as const)(
 		"are refused together when the request holds %s",

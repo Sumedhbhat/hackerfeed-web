@@ -42,3 +42,6 @@ export const contract = analyticsRpcs.merge(
 );
 
 export type Procedures = RpcGroup.Rpcs<typeof contract>;
+
+/** Calls one request may carry; the client splits more, and the API refuses them. */
+export const MAX_CALLS_PER_REQUEST = 10;

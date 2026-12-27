@@ -18,7 +18,7 @@ The API's request path is built from Effect 4: `effect/rpc` for the contract and
 
 - Everything behind the token check is built per request. Workers can't share I/O between requests, and no service can outlive the reader it was built for.
 - A handler gets its reader from `CurrentReader`, which only a verified token or the demo provides. Without it the code doesn't compile.
-- Calls made together share one NDJSON request of at most 10, and each answer is sent as soon as it is ready. A body that isn't a list of calls is refused whole.
+- Calls made together share one NDJSON request of at most 10, and each answer is sent as soon as it is ready. A body that isn't a list of whole calls is refused before any of them runs.
 - Expected failures are errors in the contract. Contracts declare procedures with `procedure`, whose defect schema turns anything else, including stored data the contract rejects, into `InternalError`. It carries only a trace ID; the cause goes to Sentry.
 - The compiler no longer checks SQL against the tables, as Drizzle did. Every row that leaves a repository is decoded by a schema instead, so a renamed column fails in the integration tests rather than in `tsc`.
 - Request CPU rises. For `account.me` in Node with a stub database: about 1.6 ms to 4.5 ms warm, and 50 ms to 130 ms for an isolate's first request. The Worker grows from 352 KB to 489 KB gzipped (measured before notifications were added).
