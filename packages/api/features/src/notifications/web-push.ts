@@ -107,7 +107,10 @@ export class WebPush extends Context.Service<
 						token = signVapidToken(key, audience, config.subject, now);
 						tokens.set(audience, token);
 					}
-					return yield* Effect.promise(() => token);
+					return yield* Effect.tryPromise({
+						try: () => token,
+						catch: (cause) => new PushFailed({ cause }),
+					});
 				});
 
 				const send = Effect.fn("WebPush.send")(

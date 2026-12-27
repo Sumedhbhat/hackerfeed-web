@@ -1,6 +1,6 @@
 import { pushSubscriptions } from "@hackerfeed/entity-state/tables";
 import { Effect } from "effect";
-import { describe, expect } from "vitest";
+import { describe, expect, onTestFinished, vi } from "vitest";
 import { INTEGRATION, test } from "../test";
 import { createVapidKeys, pushEndpoint } from "../testing/external-services";
 import { appUserIdOf, ingestEdition } from "../testing/seed";
@@ -77,6 +77,36 @@ describe("push notifications", () => {
 				exp: Date.parse("2026-06-21T12:00:00Z") / 1000,
 				sub: "https://hackerfeed.test",
 			});
+		},
+	);
+
+	test(
+		"still reach the other push services when signing for one fails",
+		INTEGRATION,
+		async ({ database, huggingFace, pushService }) => {
+			const keys = await createVapidKeys();
+			const reader = await appUserIdOf(database, "user_reader");
+			const settings = settingsAt(database, "2026-06-20T09:00:00Z");
+			await settings.updateSettings(reader, {
+				...INDIA_DIGEST,
+				mode: "instant",
+			});
+			const apple = "https://web.push.apple.com/phone";
+			await settings.subscribePush(reader, pushEndpoint("laptop"));
+			await settings.subscribePush(reader, apple);
+			await ingestEdition({ database, huggingFace }, EDITION);
+			const sign = vi
+				.spyOn(crypto.subtle, "sign")
+				.mockRejectedValueOnce(new Error("signing failed"));
+			onTestFinished(() => sign.mockRestore());
+
+			const result = await deliverAt(database, "2026-06-21T00:05:00Z", {
+				vapid: { ...keys, subject: "https://hackerfeed.test" },
+			});
+
+			expect(sign).toHaveBeenCalledTimes(2);
+			expect(result.pushes).toBe(1);
+			expect(pushService.requests).toHaveLength(1);
 		},
 	);
 
