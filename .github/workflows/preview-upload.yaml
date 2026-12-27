@@ -2,7 +2,7 @@ name: Upload preview
 
 # Runs master's code, never the pull request's, so a Cloudflare token only ever
 # meets files: the static demo the Preview workflow built. The token job holds
-# the credential that mints tokens and runs nothing but preview-token.ts; the
+# the credential that mints tokens and runs only the preview-token actions; the
 # upload job gets a five-minute token for the dev web Worker, revoked after.
 # Actions are pinned by commit.
 on:
@@ -18,9 +18,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Mints only for an open pull request against master whose head is still
-  # the commit the demo was built from. The check runs in this job, just
-  # before minting, so re-running it alone checks again.
   token:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
@@ -40,44 +37,35 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            infra/package.json
-            infra/preview-token.ts
-            infra/src/cloudflare/preview-token.ts
+            .github/actions/check-pull-request
+            .github/actions/preview-token
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Check the pull request is unchanged since the build
+        uses: ./.github/actions/check-pull-request
         with:
-          node-version: 24
+          number: ${{ github.event.workflow_run.pull_requests[0].number }}
+          commit: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Check the pull request and its demo
+      - name: Check the demo is still stored
         run: |
-          pr=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${RUN_PR}")
-          jq -e --arg sha "$RUN_SHA" --arg repo "$GITHUB_REPOSITORY" '
-            .state == "open" and .base.ref == "master" and .head.sha == $sha and .head.repo.full_name == $repo
-          ' <<<"$pr" >/dev/null || {
-            echo "Pull request #${RUN_PR} is not open against master at ${RUN_SHA}" >&2
-            exit 1
-          }
-          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" \
-            --jq '.artifacts[] | select(.name == "preview-site" and (.expired | not)) | .id' | grep -q . || {
-            echo "Run ${RUN_ID} has no preview-site artifact" >&2
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name == "preview-site" and (.expired | not))' | grep -q . || {
+            echo "::error::Run $RUN_ID has no preview-site artifact"
             exit 1
           }
         env:
           RUN_ID: ${{ github.event.workflow_run.id }}
-          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           GH_TOKEN: ${{ github.token }}
 
       - name: Mint upload token
         id: mint
-        run: node infra/preview-token.ts mint
-        env:
-          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          PREVIEW_TOKEN_KEY: ${{ secrets.PREVIEW_TOKEN_KEY }}
+        uses: ./.github/actions/preview-token/mint
+        with:
+          pull-request: ${{ github.event.workflow_run.pull_requests[0].number }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          minter: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          key: ${{ secrets.PREVIEW_TOKEN_KEY }}
 
   upload:
     needs: [token]
@@ -110,18 +98,16 @@ jobs:
             echo "The demo names pull request #${number}, but the run belongs to #${RUN_PR}" >&2
             exit 1
           fi
-          pr=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}")
-          jq -e --arg sha "$RUN_SHA" --arg repo "$GITHUB_REPOSITORY" '
-            .state == "open" and .base.ref == "master" and .head.sha == $sha and .head.repo.full_name == $repo
-          ' <<<"$pr" >/dev/null || {
-            echo "Pull request #${number} is not open against master at ${RUN_SHA}" >&2
-            exit 1
-          }
-          sha=$RUN_SHA
           mkdir -p apps/web/dist
           mv "$RUNNER_TEMP/site/client" apps/web/dist/client
           echo "PR_NUMBER=$number" >> "$GITHUB_ENV"
-          echo "HEAD_SHA=$sha" >> "$GITHUB_ENV"
+          echo "HEAD_SHA=$RUN_SHA" >> "$GITHUB_ENV"
+
+      - name: Check the pull request is unchanged since the build
+        uses: ./.github/actions/check-pull-request
+        with:
+          number: ${{ github.event.workflow_run.pull_requests[0].number }}
+          commit: ${{ github.event.workflow_run.head_sha }}
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -134,21 +120,22 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
-      # The token reaches only the dev web Worker, plus read access to the
-      # account's Worker scripts. State stays on this runner.
+      - name: Open upload token
+        id: upload-token
+        uses: ./.github/actions/preview-token/open
+        with:
+          sealed: ${{ needs.token.outputs.sealed }}
+          key: ${{ secrets.PREVIEW_TOKEN_KEY }}
+
       - name: Upload preview version
         working-directory: infra
         run: |
-          CLOUDFLARE_API_TOKEN=$(node preview-token.ts open)
-          echo "::add-mask::$CLOUDFLARE_API_TOKEN"
-          export CLOUDFLARE_API_TOKEN
           bunx alchemy deploy preview.run.ts --stage "pr-${PR_NUMBER}" --yes --no-input
           bunx alchemy state read --config preview.run.ts "hackerfeed-preview/pr-${PR_NUMBER}/output" --no-input --log-level none > "$RUNNER_TEMP/preview.json"
         env:
           DO_NOT_TRACK: "1"
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SEALED_TOKEN: ${{ needs.token.outputs.sealed }}
-          PREVIEW_TOKEN_KEY: ${{ secrets.PREVIEW_TOKEN_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ steps.upload-token.outputs.token }}
           CLOUDFLARE_WORKERS_SUBDOMAIN: kgqk4vdcfq
 
       - name: Comment preview URL on PR
@@ -187,19 +174,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            infra/package.json
-            infra/preview-token.ts
-            infra/src/cloudflare/preview-token.ts
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
+          sparse-checkout: .github/actions/preview-token
 
       - name: Revoke upload token
-        run: node infra/preview-token.ts revoke
-        env:
-          TOKEN_ID: ${{ needs.token.outputs.id }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        uses: ./.github/actions/preview-token/revoke
+        with:
+          token-id: ${{ needs.token.outputs.id }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          minter: ${{ secrets.CLOUDFLARE_API_TOKEN }}

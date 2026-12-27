@@ -44,10 +44,11 @@ only in `preview-token`, never meets pull request files, and is made by hand so
 it stays out of Alchemy's state (readable with the dev token). Any step can read
 every secret in its job, so Upload preview splits the work into three jobs:
 
-1. `token` (`preview-token`): checks out only `infra/preview-token.ts` and its
-   module, installs nothing, pins actions by commit. It mints only if the pull
-   request is open against master, its head is still the built commit, and the
-   demo artifact exists; re-running this job re-checks. It creates
+1. `token` (`preview-token`): checks out only `.github/actions/check-pull-request`
+   and `.github/actions/preview-token`, installs nothing, pins actions by commit.
+   It mints only if the pull request is open against master, its head is still
+   the built commit, and the demo artifact exists; re-running this job
+   re-checks. It creates
    `hackerfeed-preview-pr-<number>` (Individual Workers Editor on
    `hackerfeed-web-dev`, plus Workers Scripts Read), expiring in five minutes,
    and passes it on sealed with AES-256-GCM, since GitHub drops outputs that
@@ -133,7 +134,7 @@ lets it push to master, which only Manage access does.
    and a pull request gets a preview. Cloudflare doesn't document the
    asset-upload call under the per-Worker Editor role; if the first preview
    fails there, widen `previewPolicies` in
-   `infra/src/cloudflare/preview-token.ts`.
+   `.github/actions/preview-token/src/preview-token.ts`.
 6. Once production succeeds, revoke Terraform's `hackerfeed-ci-deploy` and
    `hackerfeed-ci-preview`: `preview` can read Terraform's state, which holds
    the deploy token. Keep `hackerfeed-terraform-state` and its database while a

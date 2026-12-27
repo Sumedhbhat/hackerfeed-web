@@ -1,15 +1,14 @@
 import { PERMISSION_GROUPS_BY_NAME } from "@alchemy.run/cloudflare/ApiToken";
 import { expect, it } from "vitest";
+import type { Account } from "../../.github/actions/preview-token/src/cloudflare.ts";
 import {
-	type Cloudflare,
+	deleteExpiredPreviewTokens,
 	mintPreviewToken,
-	open,
 	PERMISSION_GROUPS,
-	PREVIEW_PARENT,
+	PREVIEW_WORKER,
 	revokePreviewToken,
-	seal,
-	sweepExpiredPreviewTokens,
-} from "../src/cloudflare/preview-token.ts";
+} from "../../.github/actions/preview-token/src/preview-token.ts";
+import { seal, unseal } from "../../.github/actions/preview-token/src/seal.ts";
 import { stages } from "../src/stages.ts";
 
 const NOW = new Date("2026-12-22T10:00:00.000Z");
@@ -44,8 +43,8 @@ function fakeCloudflare(
 			{ status },
 		);
 	};
-	const cf: Cloudflare = {
-		accountId: "acct",
+	const cf: Account = {
+		id: "acct",
 		apiToken: "minter",
 		fetch: async (input, init) => {
 			const url = new URL(String(input));
@@ -56,7 +55,7 @@ function fakeCloudflare(
 			if (path === "/workers/scripts")
 				return reply(200, [
 					{ id: "hackerfeed-web", tag: "prod-tag" },
-					{ id: PREVIEW_PARENT, tag: "dev-tag" },
+					{ id: PREVIEW_WORKER, tag: "dev-tag" },
 				]);
 			if (path === "/tokens" && method === "GET") {
 				if (failList) return reply(500, null);
@@ -81,7 +80,7 @@ function fakeCloudflare(
 
 it("mints a five-minute token that can only upload the dev web Worker", async () => {
 	const { cf, requests } = fakeCloudflare();
-	const token = await mintPreviewToken(cf, { pr: 17, now: NOW });
+	const token = await mintPreviewToken(cf, 17, NOW);
 	expect(token).toEqual({ id: "new", value: "secret-value" });
 	const create = requests.find((r) => r.method === "POST");
 	expect(create?.body).toEqual({
@@ -128,7 +127,7 @@ it("deletes expired preview tokens, and nothing else", async () => {
 		},
 		{ id: "forever", name: "hackerfeed-preview-pr-5" },
 	]);
-	await sweepExpiredPreviewTokens(cf, NOW);
+	await deleteExpiredPreviewTokens(cf, NOW);
 	expect(
 		requests.filter((r) => r.method === "DELETE").map((r) => r.path),
 	).toEqual(["/tokens/old"]);
@@ -141,7 +140,7 @@ it("reads every page of tokens, expired ones included, 50 at a time", async () =
 		expires_on: "2026-12-22T09:00:00Z",
 	}));
 	const { cf, requests } = fakeCloudflare(tokens);
-	await sweepExpiredPreviewTokens(cf, NOW);
+	await deleteExpiredPreviewTokens(cf, NOW);
 	const lists = requests.filter(
 		(r) => r.path === "/tokens" && r.method === "GET",
 	);
@@ -169,7 +168,7 @@ it("tries every expired token even when one can't be deleted", async () => {
 		],
 		403,
 	);
-	await expect(sweepExpiredPreviewTokens(cf, NOW)).rejects.toThrow(
+	await expect(deleteExpiredPreviewTokens(cf, NOW)).rejects.toThrow(
 		"Could not delete a, b",
 	);
 	expect(requests.filter((r) => r.method === "DELETE")).toHaveLength(2);
@@ -177,7 +176,7 @@ it("tries every expired token even when one can't be deleted", async () => {
 
 it("mints without listing or deleting other tokens", async () => {
 	const { cf, requests } = fakeCloudflare([], undefined, true);
-	await mintPreviewToken(cf, { pr: 17, now: NOW });
+	await mintPreviewToken(cf, 17, NOW);
 	expect(
 		requests.filter((r) => r.path === "/tokens" && r.method !== "POST"),
 	).toEqual([]);
@@ -186,9 +185,7 @@ it("mints without listing or deleting other tokens", async () => {
 
 it("deletes a token that came back without a value", async () => {
 	const { cf, requests } = fakeCloudflare([], undefined, false, { id: "bare" });
-	await expect(mintPreviewToken(cf, { pr: 17, now: NOW })).rejects.toThrow(
-		"no token value",
-	);
+	await expect(mintPreviewToken(cf, 17, NOW)).rejects.toThrow("no token value");
 	expect(
 		requests.filter((r) => r.method === "DELETE").map((r) => r.path),
 	).toEqual(["/tokens/bare"]);
@@ -198,9 +195,7 @@ it("fails on a reply without a token id", async () => {
 	const { cf } = fakeCloudflare([], undefined, false, {
 		value: "secret-value",
 	});
-	await expect(mintPreviewToken(cf, { pr: 17, now: NOW })).rejects.toThrow(
-		"no token id",
-	);
+	await expect(mintPreviewToken(cf, 17, NOW)).rejects.toThrow("no token id");
 });
 
 it("treats an already deleted token as revoked, and fails on other errors", async () => {
@@ -215,12 +210,12 @@ it("treats an already deleted token as revoked, and fails on other errors", asyn
 it("seals the token so only the key opens it", () => {
 	const sealed = seal("secret-value", KEY);
 	expect(sealed).not.toContain("secret-value");
-	expect(open(sealed, KEY)).toBe("secret-value");
-	expect(() => open(sealed, "cd".repeat(32))).toThrow();
+	expect(unseal(sealed, KEY)).toBe("secret-value");
+	expect(() => unseal(sealed, "cd".repeat(32))).toThrow();
 });
 
 it("names the same Worker and permission groups as the rest of infra", () => {
-	expect(PREVIEW_PARENT).toBe(stages.dev.workers.web);
+	expect(PREVIEW_WORKER).toBe(stages.dev.workers.web);
 	for (const [name, id] of Object.entries(PERMISSION_GROUPS)) {
 		expect(
 			PERMISSION_GROUPS_BY_NAME[name as keyof typeof PERMISSION_GROUPS].id,
