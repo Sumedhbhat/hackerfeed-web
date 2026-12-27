@@ -88,7 +88,7 @@ export function createTestApi(
 				body: toLines([{ _tag: "Request", id: 0, tag, payload, headers: [] }]),
 			});
 			const [answer] = fromLines(await response.text());
-			return { ...Object(answer), reported };
+			return { ...Object(answer), reported: reported.splice(0) };
 		},
 		/**
 		 * An API client signed in as this WorkOS user. Calls made in the same
