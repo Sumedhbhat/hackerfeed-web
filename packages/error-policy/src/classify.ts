@@ -1,6 +1,6 @@
 /** What kind of failure a thrown value is. */
 export type ApiFailure =
-	/** The request never reached the API: offline, DNS, CORS. */
+	/** The API couldn't be reached, or the connection dropped before it answered. */
 	| { kind: "network" }
 	/** The API turned the whole request away, before any procedure ran. */
 	| { kind: "http"; status: number }
