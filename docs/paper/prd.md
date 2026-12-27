@@ -382,5 +382,5 @@ No date library should be added.
 - The D1 schema uses text timestamps because existing migrations use text timestamp fields.
 - Define the schema and generate migrations with Drizzle. Wrangler remains
   responsible for applying the generated SQL migrations to D1.
-- Backend repositories receive the shared Drizzle `DatabaseContext`. Only the
-  Worker composition boundary accesses the raw D1 binding.
+- Backend repositories query through Effect's `SqlClient`. Only the Worker
+  composition boundary accesses the raw D1 binding.
