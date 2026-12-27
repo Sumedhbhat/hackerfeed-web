@@ -24,7 +24,15 @@ export function createRpcCall({
 }): Call {
 	const http = Layer.effect(
 		HttpClient.HttpClient,
-		Effect.map(HttpClient.HttpClient, HttpClient.filterStatusOk),
+		Effect.map(HttpClient.HttpClient, (client) =>
+			client.pipe(
+				HttpClient.filterStatusOk,
+				// The API's CORS rules refuse tracing headers.
+				HttpClient.transformResponse(
+					Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+				),
+			),
+		),
 	).pipe(
 		Layer.provide(FetchHttpClient.layer),
 		Layer.provide(
