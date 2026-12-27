@@ -306,6 +306,7 @@ export class NotificationRepository extends Context.Service<
 				existingNotificationIds: Effect.fn(
 					"NotificationRepository.existingNotificationIds",
 				)(function* (ids) {
+					if (ids.length === 0) return new Set<string>();
 					const rows = yield* decodeIds(
 						yield* sql`SELECT id FROM notifications WHERE id IN ${listOf(sql, ids)}`,
 					);
@@ -328,6 +329,7 @@ export class NotificationRepository extends Context.Service<
 				forgetPushEndpoints: Effect.fn(
 					"NotificationRepository.forgetPushEndpoints",
 				)(function* (endpoints) {
+					if (endpoints.length === 0) return;
 					yield* sql`DELETE FROM push_subscriptions WHERE endpoint IN ${listOf(sql, endpoints)}`;
 				}, Effect.orDie),
 
