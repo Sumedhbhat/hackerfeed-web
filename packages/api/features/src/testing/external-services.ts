@@ -1,3 +1,4 @@
+import { isPushServiceEndpoint } from "@hackerfeed/entity-state/notifications";
 import { vi } from "vitest";
 import { type DailyPapersEntry, dailyPapersEntry } from "./data";
 
@@ -48,6 +49,44 @@ export function createFakeHuggingFace() {
 			const editionDate = url.searchParams.get("date") ?? "";
 			return Response.json(editions.get(editionDate) ?? DEFAULT_EDITION);
 		},
+	};
+}
+
+export function createFakePushService() {
+	const requests: Request[] = [];
+	const statuses = new Map<string, number>();
+
+	return {
+		requests,
+		respondTo(endpoint: string, status: number) {
+			statuses.set(endpoint, status);
+		},
+		handle(request: Request): Response | undefined {
+			if (!isPushServiceEndpoint(request.url)) return undefined;
+			requests.push(request);
+			return new Response(null, { status: statuses.get(request.url) ?? 201 });
+		},
+	};
+}
+
+export const pushEndpoint = (id: string) =>
+	`https://fcm.googleapis.com/fcm/send/${id}`;
+
+export async function createVapidKeys() {
+	const pair = await crypto.subtle.generateKey(
+		{ name: "ECDSA", namedCurve: "P-256" },
+		true,
+		["sign", "verify"],
+	);
+	const raw = new Uint8Array(
+		await crypto.subtle.exportKey("raw", pair.publicKey),
+	);
+	const { d } = await crypto.subtle.exportKey("jwk", pair.privateKey);
+	if (!d) throw new Error("Exported VAPID key has no private part");
+	return {
+		publicKey: Buffer.from(raw).toString("base64url"),
+		privateKey: d,
+		verifyKey: pair.publicKey,
 	};
 }
 

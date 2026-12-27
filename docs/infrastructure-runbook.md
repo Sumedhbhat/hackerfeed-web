@@ -23,6 +23,10 @@ login.
 `preview` and `preview-token` need `CLOUDFLARE_ACCOUNT_ID`. No environment stores
 a token that can upload previews.
 
+`VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are optional: with both, the API
+sends Web Push and the web build offers it; otherwise notifications stay in the
+in-app inbox. Only `production` has them.
+
 ## Cloudflare tokens
 
 Create each under **Manage Account** > **Account API Tokens** > **Custom token**
