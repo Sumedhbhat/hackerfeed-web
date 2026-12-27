@@ -81,8 +81,9 @@ export class PaperFavoriteRepository extends Context.Service<
 							appUserId,
 							"paper.favorited",
 							sql`id FROM hf_papers
-									WHERE id = ${paperId} AND id NOT IN (
-										SELECT paperId FROM paper_favorites WHERE appUserId = ${appUserId}
+									WHERE id = ${paperId} AND NOT EXISTS (
+										SELECT 1 FROM paper_favorites
+										WHERE appUserId = ${appUserId} AND paperId = hf_papers.id
 									)`,
 						),
 						sql`

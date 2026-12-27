@@ -105,8 +105,9 @@ export class FavoriteRepository extends Context.Service<
 							appUserId,
 							"story.favorited",
 							sql`id FROM stories
-								WHERE hnStoryId = ${story.id} AND id NOT IN (
-									SELECT storyId FROM favorites WHERE appUserId = ${appUserId}
+								WHERE hnStoryId = ${story.id} AND NOT EXISTS (
+									SELECT 1 FROM favorites
+									WHERE appUserId = ${appUserId} AND storyId = stories.id
 								)`,
 						),
 						insertFavorite(appUserId, story.id),

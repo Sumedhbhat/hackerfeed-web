@@ -1,7 +1,4 @@
-import {
-	openTestDatabase,
-	type TestDatabase,
-} from "@hackerfeed/api-database/testing";
+import type { TestDatabase } from "@hackerfeed/api-database/testing";
 import {
 	appUserIdOf,
 	hnStory,
@@ -16,6 +13,7 @@ import {
 import { eq, sql } from "drizzle-orm";
 import { describe, expect } from "vitest";
 import { createTestApi } from "./support/api";
+import { countRowsRead } from "./support/rows-read";
 import { INTEGRATION, test } from "./support/test";
 
 function events(database: TestDatabase) {
@@ -30,36 +28,6 @@ function events(database: TestDatabase) {
 		.from(activityEvents)
 		.orderBy(activityEvents.id)
 		.all();
-}
-
-type Prepared = ReturnType<TestDatabase["$client"]["prepare"]>;
-
-/** The same D1, adding up the rows its statements read. */
-function countRowsRead(client: TestDatabase["$client"]) {
-	let total = 0;
-	const counting = (statement: Prepared): Prepared =>
-		new Proxy(statement, {
-			get(target, key) {
-				if (key === "bind")
-					return (...values: unknown[]) => counting(target.bind(...values));
-				if (key === "all")
-					return async () => {
-						const result = await target.all();
-						total += result.meta.rows_read;
-						return result;
-					};
-				return Reflect.get(target, key);
-			},
-		});
-	return {
-		binding: new Proxy(client, {
-			get: (target, key) =>
-				key === "prepare"
-					? (query: string) => counting(target.prepare(query))
-					: Reflect.get(target, key),
-		}),
-		rowsRead: () => total,
-	};
 }
 
 describe("recording a story view", () => {
@@ -174,8 +142,8 @@ describe("when a reader last viewed stories", () => {
 					SELECT ${event.appUserId}, ${event.action}, ${event.lastUpdatedBy}, ${event.storyId} FROM n`,
 			);
 
-			const { binding, rowsRead } = countRowsRead(database.$client);
-			await createTestApi(workos, openTestDatabase(binding))
+			const { counted, rowsRead } = countRowsRead(database);
+			await createTestApi(workos, counted)
 				.as("user_alice")
 				.views.storiesLastViewed({ hnStoryIds: [2] });
 

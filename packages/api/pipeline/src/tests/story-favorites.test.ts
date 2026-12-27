@@ -8,6 +8,8 @@ import {
 } from "@hackerfeed/entity-state/tables";
 import { asc, eq } from "drizzle-orm";
 import { describe, expect } from "vitest";
+import { createTestApi } from "./support/api";
+import { countRowsRead } from "./support/rows-read";
 import { INTEGRATION, test } from "./support/test";
 
 function byNumber(ids: number[]) {
@@ -58,6 +60,26 @@ describe("saving a story", () => {
 			expect(await favoritesOf(database, "user_alice")).toMatchObject([
 				{ hnStoryId: 123 },
 			]);
+		},
+	);
+
+	test(
+		"doesn't read the reader's other favorites",
+		INTEGRATION,
+		async ({ api, database, workos }) => {
+			await api.as("user_alice").favorites.importLocal({
+				stories: Array.from({ length: 200 }, (_, id) =>
+					hnStory({ id: id + 1_000 }),
+				),
+			});
+
+			const { counted, rowsRead } = countRowsRead(database);
+			await createTestApi(workos, counted)
+				.as("user_alice")
+				.favorites.add(hnStory());
+
+			expect(rowsRead()).toBeGreaterThan(0);
+			expect(rowsRead()).toBeLessThan(100);
 		},
 	);
 
