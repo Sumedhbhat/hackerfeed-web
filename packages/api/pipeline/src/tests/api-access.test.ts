@@ -96,10 +96,12 @@ describe("signed-out requests", () => {
 		"with a token that names no user get 401",
 		INTEGRATION,
 		async ({ api, workos }) => {
-			const token = await workos.accessToken("");
+			for (const subject of ["", " ", 123, null]) {
+				const token = await workos.accessToken("user_reader", { subject });
 
-			for (const path of PATHS)
-				expect((await api.request(path, { token })).status).toBe(401);
+				for (const path of PATHS)
+					expect((await api.request(path, { token })).status).toBe(401);
+			}
 		},
 	);
 });

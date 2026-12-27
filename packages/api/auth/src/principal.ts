@@ -1,5 +1,5 @@
 import { Context, Effect, Layer } from "effect";
-import { SqlClient } from "effect/sql/SqlClient";
+import { findOrCreateAppUserId } from "./repository";
 
 /** Every reader's role until roles are stored in D1. WorkOS never assigns one. */
 export const DEFAULT_ROLE = "base-user";
@@ -12,27 +12,11 @@ export type Principal = {
 	role: Role;
 };
 
-export const resolvePrincipal = Effect.fn("resolvePrincipal")(function* (
-	workosUserId: string,
-) {
-	const sql = yield* SqlClient;
-	const find = sql<{
-		id: string;
-	}>`SELECT id FROM app_users WHERE workosUserId = ${workosUserId}`;
-
-	let [appUser] = yield* find;
-	if (!appUser) {
-		yield* sql`INSERT INTO app_users ${sql.insert({ id: crypto.randomUUID(), workosUserId })} ON CONFLICT (workosUserId) DO NOTHING`;
-		[appUser] = yield* find;
-	}
-	if (!appUser) return yield* Effect.die("The reader could not be created");
-
-	return {
-		appUserId: appUser.id,
-		workosUserId,
-		role: DEFAULT_ROLE,
-	} satisfies Principal as Principal;
-}, Effect.orDie);
+export const resolvePrincipal = (workosUserId: string) =>
+	Effect.map(
+		findOrCreateAppUserId(workosUserId),
+		(appUserId): Principal => ({ appUserId, workosUserId, role: DEFAULT_ROLE }),
+	);
 
 /**
  * The reader the current request is for. Only a verified token (or the demo)

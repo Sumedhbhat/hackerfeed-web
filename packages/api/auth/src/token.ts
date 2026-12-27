@@ -108,7 +108,8 @@ export class TokenVerifier extends Context.Service<
 						return yield* new RejectedToken({ code: "client_id" });
 
 					const workosUserId = payload.sub;
-					if (!workosUserId?.trim()) return yield* new Unauthenticated();
+					if (typeof workosUserId !== "string" || !workosUserId.trim())
+						return yield* new Unauthenticated();
 
 					yield* Effect.sync(() => setLogUser(workosUserId));
 					return workosUserId;
