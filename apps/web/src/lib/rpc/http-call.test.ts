@@ -121,6 +121,28 @@ describe("calls made together", () => {
 		expect(deleted.status).toBe("rejected");
 	});
 
+	it("name a connection that drops before every answer arrived", async () => {
+		const { client } = clientAnswering(([first]) => {
+			const line = `${JSON.stringify(succeedWith(first as SentCall, []))}\n`;
+			return new Response(
+				new ReadableStream({
+					start: (body) => body.enqueue(new TextEncoder().encode(line)),
+					pull: (body) => body.error(new TypeError("network error")),
+				}),
+			);
+		});
+
+		const [palettes, favorites] = await Promise.allSettled([
+			client.palettes.list(),
+			client.favorites.list(),
+		]);
+
+		expect(palettes).toEqual({ status: "fulfilled", value: [] });
+		expect(
+			favorites.status === "rejected" && classifyApiError(favorites.reason),
+		).toEqual({ kind: "network" });
+	});
+
 	it("each learn the session expired when the API turns the request away", async () => {
 		const { client } = clientAnswering(() =>
 			Response.json(

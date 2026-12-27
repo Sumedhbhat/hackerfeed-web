@@ -33,7 +33,8 @@ function toApiError(error: unknown): unknown {
 			new ApiError({ kind: "http", status: cause.response.status }, cause),
 			cause.response.headers[SERVER_TRACE_ID_HEADER],
 		);
-	return reason.kind === "TransportError"
+	// Reading a streamed answer fails with DecodeError when the connection drops.
+	return reason.kind === "TransportError" || reason.kind === "DecodeError"
 		? new ApiError({ kind: "network" }, cause)
 		: error;
 }
