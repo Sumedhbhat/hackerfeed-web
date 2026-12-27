@@ -7,7 +7,7 @@ import {
 } from "@hackerfeed/entity-state/client";
 import type { Procedures } from "@hackerfeed/entity-state/contract";
 import { createRpcCall } from "@hackerfeed/entity-state/rpc-call";
-import { Effect } from "effect";
+import { Effect, ErrorReporter } from "effect";
 import { HttpEffect } from "effect/http";
 import { type HttpApiConfig, httpApi, observability } from "../../http";
 
@@ -22,17 +22,31 @@ export const fromLines = (text: string): unknown[] =>
 		.filter(Boolean)
 		.map((line) => JSON.parse(line));
 
-/** The answer to a call whose input the contract doesn't allow. */
+/** `answerTo` a call whose input the contract doesn't allow. A crash answers the same, but is reported. */
 export const INVALID_INPUT = {
-	requestId: 0,
 	exit: {
 		_tag: "Failure",
 		cause: [{ _tag: "Die", defect: { _tag: "InternalError" } }],
 	},
+	reported: [],
 };
 
-export const createHandler = (config: HttpApiConfig) =>
-	HttpEffect.toWebHandler(httpApi(config).pipe(Effect.provide(observability)));
+export const createHandler = (
+	config: HttpApiConfig,
+	reported: unknown[] = [],
+) => {
+	const recorder = ErrorReporter.make(({ error }) => {
+		reported.push(error);
+	});
+	return HttpEffect.toWebHandler(
+		httpApi(config).pipe(
+			Effect.provide(
+				ErrorReporter.layer([recorder], { mergeWithExisting: true }),
+			),
+			Effect.provide(observability),
+		),
+	);
+};
 
 /**
  * The API as the browser reaches it through apps/api: real auth, routing
@@ -42,10 +56,14 @@ export function createTestApi(
 	workos: ReturnType<typeof createFakeWorkos>,
 	database: TestDatabase,
 ) {
-	const handle = createHandler({
-		workos: { apiHostname: workos.apiHostname, clientId: workos.clientId },
-		database: layerD1(database.$client),
-	});
+	const reported: unknown[] = [];
+	const handle = createHandler(
+		{
+			workos: { apiHostname: workos.apiHostname, clientId: workos.clientId },
+			database: layerD1(database.$client),
+		},
+		reported,
+	);
 
 	function request(
 		path: string,
@@ -70,7 +88,7 @@ export function createTestApi(
 				body: toLines([{ _tag: "Request", id: 0, tag, payload, headers: [] }]),
 			});
 			const [answer] = fromLines(await response.text());
-			return answer;
+			return { ...Object(answer), reported };
 		},
 		/**
 		 * An API client signed in as this WorkOS user. Calls made in the same

@@ -208,7 +208,7 @@ describe("recording a paper view", () => {
 	);
 
 	test(
-		"answers NOT_FOUND for a paper that is not stored",
+		"answers PaperNotFound for a paper that is not stored",
 		INTEGRATION,
 		async ({ api, database }) => {
 			await expect(

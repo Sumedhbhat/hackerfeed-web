@@ -78,7 +78,7 @@ describe("saving a paper", () => {
 	);
 
 	test(
-		"answers NOT_FOUND for a paper that was never ingested",
+		"answers PaperNotFound for a paper that was never ingested",
 		INTEGRATION,
 		async ({ api, database }) => {
 			await expect(
@@ -335,15 +335,11 @@ describe("listing saved papers", () => {
 				extra: true,
 			}),
 		],
-	])(
-		"answers BAD_REQUEST for a cursor with %s",
-		INTEGRATION,
-		async ([, cursor], { api }) => {
-			await expect(
-				api.as("user_1").paperFavorites.list({ cursor }),
-			).rejects.toMatchObject({
-				_tag: "InvalidPaperFavoritesCursor",
-			});
-		},
-	);
+	])("refuses a cursor with %s", INTEGRATION, async ([, cursor], { api }) => {
+		await expect(
+			api.as("user_1").paperFavorites.list({ cursor }),
+		).rejects.toMatchObject({
+			_tag: "InvalidPaperFavoritesCursor",
+		});
+	});
 });

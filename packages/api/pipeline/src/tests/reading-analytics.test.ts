@@ -7,15 +7,9 @@ import {
 	stories,
 } from "@hackerfeed/entity-state/tables";
 import { sql } from "drizzle-orm";
-import { describe, expect, vi } from "vitest";
+import { describe, expect } from "vitest";
 import { INVALID_INPUT } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
-
-const captureException = vi.hoisted(() => vi.fn());
-vi.mock("@sentry/core", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@sentry/core")>()),
-	captureException,
-}));
 
 async function storyIds(database: TestDatabase, hnStoryIds: number[]) {
 	const rows = await database
@@ -174,7 +168,5 @@ describe("a reader's reading days", () => {
 			expect(
 				await api.answerTo("user_alice", "analytics.readingDays", { timeZone }),
 			).toMatchObject(INVALID_INPUT);
-		// The answer to a crash looks the same, but a crash is reported.
-		expect(captureException).not.toHaveBeenCalled();
 	});
 });
