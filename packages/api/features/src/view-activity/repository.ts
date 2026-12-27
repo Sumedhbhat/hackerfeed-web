@@ -7,9 +7,9 @@ import type {
 import { Context, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import { recordActivity } from "../activity/events";
-import { DateFromTimestamp, lastStoryViews } from "../activity/last-viewed";
+import { lastStoryViews } from "../activity/last-viewed";
 import { upsertStory } from "../hacker-news/repository";
-import { rowDecoder } from "../sql";
+import { DateFromTimestamp, rowDecoder } from "../sql";
 
 const decodeLastViews = rowDecoder({
 	hnStoryId: Schema.Int,

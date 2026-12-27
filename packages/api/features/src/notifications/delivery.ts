@@ -1,5 +1,5 @@
 import { DEFAULT_DIGEST_TIME } from "@hackerfeed/entity-state/notifications";
-import { Clock, Context, Effect, Layer, Result } from "effect";
+import { Context, DateTime, Effect, Layer, Result } from "effect";
 import { type DigestContents, NotificationRepository } from "./repository";
 import { localDateAt, nextDigestOccurrence } from "./schedule";
 import { WebPush } from "./web-push";
@@ -155,7 +155,7 @@ export class NotificationDelivery extends Context.Service<
 				run: Effect.fn("NotificationDelivery.run")(function* ({
 					digestsPerRun = DIGESTS_PER_RUN,
 				} = {}) {
-					const now = new Date(yield* Clock.currentTimeMillis);
+					const now = yield* DateTime.nowAsDate;
 
 					const instant = yield* repository.fanOutNewPapers(
 						now.toISOString(),

@@ -3,7 +3,7 @@ import type {
 	NotificationMode,
 	NotificationSchedule,
 } from "@hackerfeed/entity-state/notifications";
-import { Clock, Context, Effect, Layer, Option } from "effect";
+import { Context, DateTime, Effect, Layer, Option } from "effect";
 import type { Statement } from "effect/sql/Statement";
 import { NotificationRepository, type ScheduleState } from "./repository";
 import { localDateAt, nextDigestOccurrence } from "./schedule";
@@ -82,8 +82,7 @@ export function reschedule(
 	};
 }
 
-const currentDate = Effect.map(Clock.currentTimeMillis, (ms) => new Date(ms));
-const timestamp = Effect.map(currentDate, (date) => date.toISOString());
+const timestamp = Effect.map(DateTime.nowAsDate, (date) => date.toISOString());
 
 export class NotificationService extends Context.Service<
 	NotificationService,
@@ -122,7 +121,7 @@ export class NotificationService extends Context.Service<
 						const schedule = Option.getOrUndefined(
 							yield* repository.getSchedule(appUserId),
 						);
-						const now = yield* currentDate;
+						const now = yield* DateTime.nowAsDate;
 						return repository.saveSchedule(
 							appUserId,
 							reschedule(previous, schedule, next, now),

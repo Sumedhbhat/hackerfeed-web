@@ -1,4 +1,4 @@
-import { Cause, Clock, Context, Effect, Layer } from "effect";
+import { Cause, Context, DateTime, Effect, Layer } from "effect";
 import { getPreviousIndiaEditionDate } from "./edition-date";
 import { editionUrl, HuggingFace, type HuggingFaceError } from "./hugging-face";
 import {
@@ -12,11 +12,7 @@ export type IngestionResult = IngestionCounts & {
 	fetched: number;
 };
 
-const now = Effect.map(
-	Clock.currentTimeMillis,
-	(milliseconds) => new Date(milliseconds),
-);
-const timestamp = Effect.map(now, (date) => date.toISOString());
+const timestamp = Effect.map(DateTime.nowAsDate, (date) => date.toISOString());
 
 function errorMessage(cause: Cause.Cause<unknown>): string {
 	const error = Cause.squash(cause);
@@ -70,7 +66,9 @@ export class PaperIngestion extends Context.Service<
 			);
 
 			const run = Effect.gen(function* () {
-				const editionDate = getPreviousIndiaEditionDate(yield* now);
+				const editionDate = getPreviousIndiaEditionDate(
+					yield* DateTime.nowAsDate,
+				);
 				const runId = yield* repository.createRun({
 					editionDate,
 					startedAt: yield* timestamp,

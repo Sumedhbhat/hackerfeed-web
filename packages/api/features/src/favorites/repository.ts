@@ -6,9 +6,9 @@ import { Context, Effect, Layer, Schema, SchemaTransformation } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import type { Fragment } from "effect/sql/Statement";
 import { recordActivity } from "../activity/events";
-import { DateFromTimestamp, lastStoryViews } from "../activity/last-viewed";
+import { lastStoryViews } from "../activity/last-viewed";
 import { insertMissingStory, upsertStory } from "../hacker-news/repository";
-import { rowDecoder } from "../sql";
+import { DateFromTimestamp, rowDecoder } from "../sql";
 
 const UnixSecondsFromIso = Schema.String.pipe(
 	Schema.decodeTo(

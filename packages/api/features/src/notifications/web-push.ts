@@ -1,5 +1,5 @@
 import { isPushServiceEndpoint } from "@hackerfeed/entity-state/notifications";
-import { Clock, Context, Data, Effect, Layer } from "effect";
+import { Context, Data, DateTime, Effect, Layer } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 export type VapidConfig = {
@@ -101,7 +101,7 @@ export class WebPush extends Context.Service<
 
 				const tokenFor = Effect.fnUntraced(function* (audience: string) {
 					const key = yield* signingKey;
-					const now = new Date(yield* Clock.currentTimeMillis);
+					const now = yield* DateTime.nowAsDate;
 					let token = tokens.get(audience);
 					if (!token) {
 						token = signVapidToken(key, audience, config.subject, now);

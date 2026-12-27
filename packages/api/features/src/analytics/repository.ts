@@ -2,8 +2,7 @@ import { storyViewedActions } from "@hackerfeed/entity-state/activity";
 import { Context, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import { readerActivityEvents } from "../activity/events";
-import { DateFromTimestamp } from "../activity/last-viewed";
-import { rowDecoder } from "../sql";
+import { DateFromTimestamp, rowDecoder } from "../sql";
 
 const readingActions = [...storyViewedActions, "paper.read"];
 const pageSize = 1000;

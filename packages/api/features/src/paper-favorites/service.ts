@@ -10,21 +10,8 @@ import {
 import { Context, Effect, Layer, Schema } from "effect";
 import { projectPaperPresentation } from "../papers/paper-presentation";
 import { PaperRepository } from "../papers/repository";
+import { isTimestamp, timestampFromDate } from "../sql";
 import { PaperFavoriteRepository } from "./repository";
-
-const D1_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
-
-const toIsoDate = (timestamp: string) =>
-	new Date(`${timestamp.replace(" ", "T")}Z`).toISOString();
-
-const isTimestamp = Schema.makeFilter((value: string) => {
-	const date = new Date(`${value.replace(" ", "T")}Z`);
-	return (
-		D1_TIMESTAMP.test(value) &&
-		!Number.isNaN(date.getTime()) &&
-		date.toISOString().slice(0, 19).replace("T", " ") === value
-	);
-});
 
 /** Where a page ends, as URL-safe base64 of JSON, so the browser can hand it back. */
 const Cursor = Schema.StringFromBase64Url.pipe(
@@ -79,13 +66,13 @@ export class PaperFavoriteService extends Context.Service<
 					return {
 						items: page.map((paper) => ({
 							...projectPaperPresentation(paper),
-							savedAt: toIsoDate(paper.savedAt),
+							savedAt: paper.savedAt.toISOString(),
 						})),
 						nextCursor: last
 							? yield* Effect.orDie(
 									encodeCursor({
 										v: 1,
-										createdAt: last.savedAt,
+										createdAt: timestampFromDate(last.savedAt),
 										id: last.favoriteId,
 									}),
 								)
