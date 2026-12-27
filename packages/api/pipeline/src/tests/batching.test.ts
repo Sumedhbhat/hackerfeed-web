@@ -290,6 +290,17 @@ describe("calls sent together in one request", () => {
 			"a valid call before one without an ID",
 			toLines([createSunset, { _tag: "Request" }]),
 		],
+		[
+			"a valid call before one without a payload",
+			toLines([
+				createSunset,
+				{ ...call("2", "palettes.list", null), payload: undefined },
+			]),
+		],
+		[
+			"two calls with one ID",
+			toLines([createSunset, call("1", "palettes.list", null)]),
+		],
 		["nothing", ""],
 	] as const)(
 		"are refused together when the request holds %s",

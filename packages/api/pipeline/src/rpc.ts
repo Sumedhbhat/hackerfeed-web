@@ -16,9 +16,16 @@ const isCalls = Schema.is(
 			_tag: Schema.Literal("Request"),
 			id: Schema.Union([Schema.String, Schema.Int]),
 			tag: Schema.String,
+			payload: Schema.Unknown,
 			headers: Schema.Array(Schema.Tuple([Schema.String, Schema.String])),
 		}),
-	).check(Schema.isBetweenLength(1, MAX_CALLS_PER_REQUEST)),
+	).check(
+		Schema.isBetweenLength(1, MAX_CALLS_PER_REQUEST),
+		Schema.makeFilter(
+			(calls) =>
+				new Set(calls.map(({ id }) => String(id))).size === calls.length,
+		),
+	),
 );
 
 function parseLines(body: string): unknown {
