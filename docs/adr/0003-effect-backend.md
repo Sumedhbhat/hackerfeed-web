@@ -18,8 +18,16 @@ The API's request path is built from Effect 4: `effect/rpc` for the contract and
 
 - Everything behind the token check is built per request. Workers can't share I/O between requests, and no service can outlive the reader it was built for.
 - A handler gets its reader from `CurrentReader`, which only a verified token or the demo provides. Without it the code doesn't compile.
-- Expected failures are errors in the contract. Any other becomes `InternalError`, which carries only a trace ID; the cause goes to Sentry.
+- Expected failures are errors in the contract. Contracts declare procedures with `procedure`, whose defect schema turns anything else, including stored data the contract rejects, into `InternalError`. It carries only a trace ID; the cause goes to Sentry.
+- The compiler no longer checks SQL against the tables, as Drizzle did. Every row that leaves a repository is decoded by a schema instead, so a renamed column fails in the integration tests rather than in `tsc`.
 - Request CPU rises. For `account.me` in Node with a stub database: about 1.6 ms to 4.5 ms warm, and 50 ms to 130 ms for an isolate's first request. The Worker grows from 352 KB to 489 KB gzipped (measured before notifications were added).
 - The browser loads Effect in a separate chunk of about 64 KB gzipped on its first API call. The first load shrinks from 321 KB to 316 KB, as long as constants the pages use stay out of files that import `effect`.
 - The wire format changes, so tabs open during the deploy, or during a revert, fail their API calls until they are reloaded.
 - The `effect/rpc`, `effect/sql` and `effect/http` modules are marked unstable, so minor releases may break them. `effect` is pinned.
+
+## Rollback
+
+The API deploys before the web Worker, and each version of one works only with the same version of the other. There are no migrations to undo.
+
+- **The API deployed but the web deploy failed:** the live site can't call the API, and reloading doesn't help. Rerun the deploy, or restore the API: find the version deployed before this change with `wrangler deployments list --name hackerfeed-api`, then run `wrangler rollback <that-version-id> --name hackerfeed-api`.
+- **Both deployed:** restore both Workers the same way (`hackerfeed-api`, then `hackerfeed-web`), then revert the merge so the next deploy doesn't bring this change back.
