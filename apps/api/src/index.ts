@@ -55,7 +55,11 @@ const internalServerError = (cause: Cause.Cause<unknown>) =>
 const api = (env: WorkerEnv) =>
 	Effect.flatMap(Effect.orDie(readConfig(env)), ({ workos, allowedOrigin }) =>
 		httpApi({ workos, database: layerD1(env.DB) }).pipe(
-			Effect.catchCause(internalServerError),
+			// Effect itself answers a browser that hung up.
+			Effect.catchCauseIf(
+				(cause) => !Cause.hasInterruptsOnly(cause),
+				internalServerError,
+			),
 			onlyFromOrigin(allowedOrigin),
 		),
 	).pipe(Effect.provide(observability));
