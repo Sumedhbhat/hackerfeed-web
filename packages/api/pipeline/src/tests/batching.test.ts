@@ -301,6 +301,13 @@ describe("calls sent together in one request", () => {
 			"two calls with one ID",
 			toLines([createSunset, call("1", "palettes.list", null)]),
 		],
+		[
+			"a call with a field our client never sends",
+			toLines([
+				{ ...createSunset, id: "@effect/rpc/notification/0" },
+				{ ...call("2", "palettes.list", null), isNotification: true },
+			]),
+		],
 		["nothing", ""],
 	] as const)(
 		"are refused together when the request holds %s",

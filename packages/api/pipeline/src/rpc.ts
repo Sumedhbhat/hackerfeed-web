@@ -6,11 +6,12 @@ import {
 	MAX_CALLS_PER_REQUEST,
 } from "@hackerfeed/entity-state/contract";
 import { getTraceId, logger } from "@hackerfeed/runtime/logger";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import type { SqlClient } from "effect/sql/SqlClient";
 
-const isCalls = Schema.is(
+/** The envelopes our client sends; Effect gives extra fields meanings we don't use. */
+const decodeCalls = Schema.decodeUnknownOption(
 	Schema.Array(
 		Schema.Struct({
 			_tag: Schema.Literal("Request"),
@@ -26,6 +27,7 @@ const isCalls = Schema.is(
 				new Set(calls.map(({ id }) => String(id))).size === calls.length,
 		),
 	),
+	{ onExcessProperty: "error" },
 );
 
 function parseLines(body: string): unknown {
@@ -49,10 +51,12 @@ const fewCalls = Layer.succeed(RpcSerialization.RpcSerialization, {
 	makeUnsafe: (options) => ({
 		encode: RpcSerialization.ndjson.makeUnsafe(options).encode,
 		decode: (body) => {
-			const calls = parseLines(
-				typeof body === "string" ? body : new TextDecoder().decode(body),
+			const calls = decodeCalls(
+				parseLines(
+					typeof body === "string" ? body : new TextDecoder().decode(body),
+				),
 			);
-			if (isCalls(calls)) return calls;
+			if (Option.isSome(calls)) return calls.value;
 			logger.warn("Refused an API request that isn't a few calls");
 			throw `Expected 1 to ${MAX_CALLS_PER_REQUEST} API calls`;
 		},
