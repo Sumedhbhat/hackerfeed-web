@@ -1,5 +1,6 @@
 import { ErrorReporter, Schema } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import { RpcGroup } from "effect/rpc";
+import { procedure } from "../errors";
 import { paperEditionInputSchema, paperEditionOutputSchema } from "./models";
 
 export class PaperNotFound extends Schema.TaggedError<PaperNotFound>()(
@@ -10,7 +11,7 @@ export class PaperNotFound extends Schema.TaggedError<PaperNotFound>()(
 }
 
 export const papersRpcs = RpcGroup.make(
-	Rpc.make("papers.edition", {
+	procedure("papers.edition", {
 		payload: paperEditionInputSchema,
 		success: paperEditionOutputSchema,
 	}),

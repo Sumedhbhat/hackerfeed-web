@@ -1,5 +1,6 @@
 import { ErrorReporter, Schema } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import { RpcGroup } from "effect/rpc";
+import { procedure } from "../errors";
 import {
 	paletteIdInputSchema,
 	paletteInputSchema,
@@ -22,18 +23,18 @@ export class PaletteLimitReached extends Schema.TaggedError<PaletteLimitReached>
 }
 
 export const palettesRpcs = RpcGroup.make(
-	Rpc.make("palettes.list", {
+	procedure("palettes.list", {
 		success: Schema.mutable(Schema.Array(paletteSchema)),
 	}),
-	Rpc.make("palettes.create", {
+	procedure("palettes.create", {
 		payload: paletteInputSchema,
 		success: paletteSchema,
 		error: PaletteLimitReached,
 	}),
-	Rpc.make("palettes.update", {
+	procedure("palettes.update", {
 		payload: paletteUpdateInputSchema,
 		success: paletteSchema,
 		error: PaletteNotFound,
 	}),
-	Rpc.make("palettes.delete", { payload: paletteIdInputSchema }),
+	procedure("palettes.delete", { payload: paletteIdInputSchema }),
 );

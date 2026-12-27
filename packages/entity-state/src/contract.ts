@@ -1,7 +1,6 @@
 import type { RpcGroup } from "effect/rpc";
 import { analyticsRpcs } from "./analytics/contract";
 import { palettesRpcs } from "./appearance/contract";
-import { InternalErrors } from "./errors";
 import { favoritesRpcs } from "./favorites/contract";
 import { featureFlagsRpcs } from "./feature-flags/contract";
 import { notificationsRpcs } from "./notifications/contract";
@@ -14,7 +13,7 @@ export {
 	PaletteLimitReached,
 	PaletteNotFound,
 } from "./appearance/contract";
-export { InternalError, InternalErrors } from "./errors";
+export { CurrentTraceId, InternalError } from "./errors";
 export { InvalidPaperFavoritesCursor } from "./paper-favorites/contract";
 export { PaperNotFound } from "./papers/contract";
 export { TimeZoneRequired } from "./settings/contract";
@@ -31,17 +30,15 @@ export {
 };
 
 /** The API: every procedure the web app can call, with its input, output and errors. */
-export const contract = analyticsRpcs
-	.merge(
-		palettesRpcs,
-		favoritesRpcs,
-		featureFlagsRpcs,
-		notificationsRpcs,
-		paperFavoritesRpcs,
-		papersRpcs,
-		settingsRpcs,
-		viewsRpcs,
-	)
-	.middleware(InternalErrors);
+export const contract = analyticsRpcs.merge(
+	palettesRpcs,
+	favoritesRpcs,
+	featureFlagsRpcs,
+	notificationsRpcs,
+	paperFavoritesRpcs,
+	papersRpcs,
+	settingsRpcs,
+	viewsRpcs,
+);
 
 export type Procedures = RpcGroup.Rpcs<typeof contract>;

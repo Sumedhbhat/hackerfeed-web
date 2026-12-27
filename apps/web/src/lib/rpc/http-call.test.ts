@@ -34,6 +34,15 @@ const failWith = ({ id }: SentCall, error: Record<string, unknown>) => ({
 	exit: { _tag: "Failure", cause: [{ _tag: "Fail", error }] },
 });
 
+const dieWith = ({ id }: SentCall, traceId?: string) => ({
+	_tag: "Exit",
+	requestId: id,
+	exit: {
+		_tag: "Failure",
+		cause: [{ _tag: "Die", defect: { _tag: "InternalError", traceId } }],
+	},
+});
+
 const succeedWith = ({ id }: SentCall, value: unknown) => ({
 	_tag: "Exit",
 	requestId: id,
@@ -72,11 +81,7 @@ describe("one call", () => {
 
 	it("keeps the Worker's trace ID with an internal error", async () => {
 		const { client } = clientAnswering((calls) =>
-			Response.json(
-				calls.map((call) =>
-					failWith(call, { _tag: "InternalError", traceId: SERVER_TRACE_ID }),
-				),
-			),
+			Response.json(calls.map((call) => dieWith(call, SERVER_TRACE_ID))),
 		);
 		const error = await client.favorites.clear().catch((cause) => cause);
 
@@ -90,9 +95,7 @@ describe("calls made together", () => {
 		const { client, fetchMock } = clientAnswering((calls) =>
 			Response.json(
 				calls.map((call) =>
-					call.tag === "palettes.list"
-						? succeedWith(call, [])
-						: failWith(call, { _tag: "InternalError" }),
+					call.tag === "palettes.list" ? succeedWith(call, []) : dieWith(call),
 				),
 			),
 		);

@@ -1,4 +1,5 @@
-import { Rpc, RpcGroup } from "effect/rpc";
+import { RpcGroup } from "effect/rpc";
+import { procedure } from "../errors";
 import { PaperNotFound } from "../papers/contract";
 import {
 	paperViewInputSchema,
@@ -8,12 +9,12 @@ import {
 } from "./models";
 
 export const viewsRpcs = RpcGroup.make(
-	Rpc.make("views.story", { payload: storyViewInputSchema }),
-	Rpc.make("views.storiesLastViewed", {
+	procedure("views.story", { payload: storyViewInputSchema }),
+	procedure("views.storiesLastViewed", {
 		payload: storiesLastViewedInputSchema,
 		success: storiesLastViewedOutputSchema,
 	}),
-	Rpc.make("views.paper", {
+	procedure("views.paper", {
 		payload: paperViewInputSchema,
 		error: PaperNotFound,
 	}),

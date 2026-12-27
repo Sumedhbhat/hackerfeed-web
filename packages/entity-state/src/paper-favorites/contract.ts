@@ -1,5 +1,6 @@
 import { ErrorReporter, Schema } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import { RpcGroup } from "effect/rpc";
+import { procedure } from "../errors";
 import { PaperNotFound } from "../papers/contract";
 import {
 	paperFavoriteInputSchema,
@@ -15,16 +16,16 @@ export class InvalidPaperFavoritesCursor extends Schema.TaggedError<InvalidPaper
 }
 
 export const paperFavoritesRpcs = RpcGroup.make(
-	Rpc.make("paperFavorites.list", {
+	procedure("paperFavorites.list", {
 		payload: paperFavoritesListInputSchema,
 		success: paperFavoritesListOutputSchema,
 		error: InvalidPaperFavoritesCursor,
 	}),
-	Rpc.make("paperFavorites.add", {
+	procedure("paperFavorites.add", {
 		payload: paperFavoriteInputSchema,
 		success: paperFavoriteInputSchema,
 		error: PaperNotFound,
 	}),
-	Rpc.make("paperFavorites.remove", { payload: paperFavoriteInputSchema }),
-	Rpc.make("paperFavorites.clear"),
+	procedure("paperFavorites.remove", { payload: paperFavoriteInputSchema }),
+	procedure("paperFavorites.clear"),
 );

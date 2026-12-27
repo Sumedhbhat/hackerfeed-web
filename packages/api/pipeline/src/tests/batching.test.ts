@@ -1,7 +1,8 @@
 import { layerD1 } from "@hackerfeed/api-database/client";
 import { createApiClient } from "@hackerfeed/entity-state/client";
 import { createRpcCall } from "@hackerfeed/entity-state/rpc-call";
-import { palettes } from "@hackerfeed/entity-state/tables";
+import { hfPapers, palettes } from "@hackerfeed/entity-state/tables";
+import { eq } from "drizzle-orm";
 import { Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import { describe, expect, vi } from "vitest";
@@ -126,7 +127,10 @@ describe("calls sent together in one request", () => {
 			});
 
 			expect(await response.json()).toMatchObject([
-				{ requestId: "1", exit: { _tag: "Failure" } },
+				{
+					requestId: "1",
+					exit: { cause: [{ defect: { _tag: "InternalError" } }] },
+				},
 				{ requestId: "2", exit: { _tag: "Failure" } },
 			]);
 			expect(await database.$count(palettes)).toBe(0);
@@ -185,6 +189,31 @@ describe("calls sent together in one request", () => {
 			expect(captureException.mock.calls[0]?.[0]).toMatchObject({
 				message: secret,
 			});
+		},
+	);
+
+	test(
+		"survive stored data the contract doesn't allow, which is reported and never described",
+		INTEGRATION,
+		async ({ database, world: { alice } }) => {
+			captureException.mockClear();
+			await database
+				.update(hfPapers)
+				.set({ arxivId: "corrupt" })
+				.where(eq(hfPapers.arxivId, "2606.00001"))
+				.run();
+
+			const [flags, edition] = await Promise.allSettled([
+				alice.client.featureFlags.get(),
+				alice.client.papers.edition({}),
+			]);
+
+			expect(flags).toMatchObject({ status: "fulfilled" });
+			expect(edition).toMatchObject({
+				status: "rejected",
+				reason: { _tag: "InternalError", traceId: TRACE_ID },
+			});
+			expect(captureException).toHaveBeenCalledOnce();
 		},
 	);
 });

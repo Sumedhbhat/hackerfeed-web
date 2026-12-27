@@ -1,4 +1,5 @@
-import { Rpc, RpcGroup } from "effect/rpc";
+import { RpcGroup } from "effect/rpc";
+import { procedure } from "../errors";
 import {
 	markNotificationsReadInputSchema,
 	notificationListOutputSchema,
@@ -7,15 +8,15 @@ import {
 } from "./schemas";
 
 export const notificationsRpcs = RpcGroup.make(
-	Rpc.make("notifications.list", { success: notificationListOutputSchema }),
-	Rpc.make("notifications.markRead", {
+	procedure("notifications.list", { success: notificationListOutputSchema }),
+	procedure("notifications.markRead", {
 		payload: markNotificationsReadInputSchema,
 	}),
-	Rpc.make("notifications.schedule", { success: notificationScheduleSchema }),
-	Rpc.make("notifications.subscribePush", {
+	procedure("notifications.schedule", { success: notificationScheduleSchema }),
+	procedure("notifications.subscribePush", {
 		payload: pushSubscriptionInputSchema,
 	}),
-	Rpc.make("notifications.unsubscribePush", {
+	procedure("notifications.unsubscribePush", {
 		payload: pushSubscriptionInputSchema,
 	}),
 );

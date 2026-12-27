@@ -1,10 +1,10 @@
 import type { CurrentReader } from "@hackerfeed/api-auth";
 import { router } from "@hackerfeed/api-features/router";
-import { contract } from "@hackerfeed/entity-state/contract";
-import { Effect, type Layer } from "effect";
+import { CurrentTraceId, contract } from "@hackerfeed/entity-state/contract";
+import { getTraceId } from "@hackerfeed/runtime/logger";
+import { Effect, Layer } from "effect";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import type { SqlClient } from "effect/sql/SqlClient";
-import { internalErrors } from "./observability";
 
 /**
  * Answers one HTTP request's calls as `reader`. The server and every service
@@ -23,6 +23,10 @@ export const answerCalls = <E>(
 			}),
 	}).pipe(
 		Effect.flatten,
-		Effect.provide([router, internalErrors, RpcSerialization.layerJson]),
+		Effect.provide([
+			router,
+			Layer.succeed(CurrentTraceId, getTraceId),
+			RpcSerialization.layerJson,
+		]),
 		Effect.provide(reader),
 	);
