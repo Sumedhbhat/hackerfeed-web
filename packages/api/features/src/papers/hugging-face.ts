@@ -37,7 +37,7 @@ export class HuggingFaceError extends Data.TaggedError("HuggingFaceError")<{
 
 const requestFailed = (error: HttpClientError.HttpClientError) =>
 	new HuggingFaceError({
-		message: `Hugging Face Daily Papers request failed with ${error.response?.status ?? error.message}`,
+		message: `Hugging Face Daily Papers request failed with ${error.reason._tag === "StatusCodeError" ? error.reason.response.status : error.message}`,
 		cause: error,
 	});
 

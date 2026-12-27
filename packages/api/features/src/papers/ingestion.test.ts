@@ -326,7 +326,10 @@ describe("retrying Hugging Face", () => {
 			);
 			const { request, sleeps } = fetchEdition();
 
-			await expect(request).rejects.toThrow();
+			await expect(request).rejects.toMatchObject({
+				message: expect.not.stringContaining("failed with 200"),
+				cause: { reason: { _tag: "DecodeError" } },
+			});
 			expect(huggingFace.requests).toHaveLength(1);
 			expect(sleeps).toEqual([]);
 		},
@@ -352,7 +355,9 @@ describe("retrying Hugging Face", () => {
 			huggingFace.failNext(429, { retryAfter: "121" });
 			const { request, sleeps } = fetchEdition();
 
-			await expect(request).rejects.toThrow("failed with 429");
+			await expect(request).rejects.toMatchObject({
+				cause: { response: { status: 429 } },
+			});
 			expect(sleeps).toEqual([]);
 		},
 	);
