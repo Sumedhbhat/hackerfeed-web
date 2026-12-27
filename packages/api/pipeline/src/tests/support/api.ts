@@ -12,6 +12,15 @@ import { type HttpApiConfig, httpApi, observability } from "../../http";
 
 const API_ORIGIN = "https://api.hackerfeed.test";
 
+/** Calls or answers as the API's wire format has them: one JSON value per line. */
+export const toLines = (values: readonly unknown[]) =>
+	values.map((value) => `${JSON.stringify(value)}\n`).join("");
+export const fromLines = (text: string): unknown[] =>
+	text
+		.split("\n")
+		.filter(Boolean)
+		.map((line) => JSON.parse(line));
+
 export const createHandler = (config: HttpApiConfig) =>
 	HttpEffect.toWebHandler(httpApi(config).pipe(Effect.provide(observability)));
 

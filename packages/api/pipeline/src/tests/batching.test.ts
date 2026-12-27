@@ -3,10 +3,10 @@ import { createApiClient } from "@hackerfeed/entity-state/client";
 import { createRpcCall } from "@hackerfeed/entity-state/rpc-call";
 import { hfPapers, palettes } from "@hackerfeed/entity-state/tables";
 import { eq } from "drizzle-orm";
-import { Effect, Layer } from "effect";
+import { Deferred, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import { describe, expect, vi } from "vitest";
-import { createHandler } from "./support/api";
+import { createHandler, fromLines, toLines } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 import { SUNSET } from "./support/world";
 
@@ -69,15 +69,14 @@ describe("calls sent together in one request", () => {
 			const response = await api.request("/api/rpc/", {
 				method: "POST",
 				token: await workos.accessToken(alice.workosUserId),
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify([
+				body: toLines([
 					call("1", "settings.get", null, {
 						authorization: `Bearer ${await workos.accessToken(bob.workosUserId)}`,
 					}),
 				]),
 			});
 
-			expect(await response.json()).toMatchObject([
+			expect(fromLines(await response.text())).toMatchObject([
 				{
 					requestId: "1",
 					exit: { _tag: "Success", value: { theme: "dark" } },
@@ -93,8 +92,7 @@ describe("calls sent together in one request", () => {
 			const response = await api.request("/api/rpc/", {
 				method: "POST",
 				token: await workos.accessToken(alice.workosUserId),
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify([
+				body: toLines([
 					call("1", "paperFavorites.remove", {
 						arxivId: bob.savedPapers[0],
 						appUserId: bob.appUserId,
@@ -102,7 +100,7 @@ describe("calls sent together in one request", () => {
 				]),
 			});
 
-			expect(await response.json()).toMatchObject([
+			expect(fromLines(await response.text())).toMatchObject([
 				{ requestId: "1", exit: { _tag: "Success" } },
 			]);
 			expect((await bob.client.paperFavorites.list({})).items).toHaveLength(1);
@@ -116,8 +114,7 @@ describe("calls sent together in one request", () => {
 			const response = await api.request("/api/rpc/", {
 				method: "POST",
 				token: await workos.accessToken("user_reader"),
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify([
+				body: toLines([
 					call("1", "palettes.create", {
 						...SUNSET,
 						baseColor: "url(https://example.com/x)",
@@ -126,7 +123,7 @@ describe("calls sent together in one request", () => {
 				]),
 			});
 
-			expect(await response.json()).toMatchObject([
+			expect(fromLines(await response.text())).toMatchObject([
 				{
 					requestId: "1",
 					exit: { cause: [{ defect: { _tag: "InternalError" } }] },
@@ -214,6 +211,93 @@ describe("calls sent together in one request", () => {
 				reason: { _tag: "InternalError", traceId: TRACE_ID },
 			});
 			expect(captureException).toHaveBeenCalledOnce();
+		},
+	);
+
+	test(
+		"resolve as each is answered",
+		INTEGRATION,
+		async ({ database, workos }) => {
+			const slow = Effect.runSync(Deferred.make<void>());
+			const waiting = Layer.effect(
+				SqlClient,
+				Effect.map(
+					SqlClient,
+					(sql) =>
+						new Proxy(sql, {
+							get: (target, key) =>
+								key === "batch"
+									? () => Effect.as(Deferred.await(slow), [])
+									: Reflect.get(target, key),
+						}),
+				),
+			).pipe(Layer.provide(layerD1(database.$client)));
+			const handle = createHandler({
+				workos: { apiHostname: workos.apiHostname, clientId: workos.clientId },
+				database: waiting,
+			});
+			const token = await workos.accessToken("user_reader");
+			const client = createApiClient(
+				createRpcCall({
+					url: "https://api.hackerfeed.test/api/rpc",
+					fetch: async (request) => {
+						request.headers.set("Authorization", `Bearer ${token}`);
+						return handle(request);
+					},
+				}),
+			);
+
+			const answered: string[] = [];
+			const clear = client.favorites.clear().then(() => answered.push("clear"));
+			await client.featureFlags.get().then(() => answered.push("flags"));
+			Effect.runSync(Deferred.succeed(slow, undefined));
+			await clear;
+
+			expect(answered).toEqual(["flags", "clear"]);
+		},
+	);
+
+	test(
+		"are split by the client into requests of at most 10",
+		INTEGRATION,
+		async ({ api }) => {
+			const requests: Request[] = [];
+			const client = api.as("user_reader", requests);
+
+			await Promise.all(
+				Array.from({ length: 11 }, () => client.featureFlags.get()),
+			);
+
+			expect(requests).toHaveLength(2);
+		},
+	);
+
+	test.for([
+		[
+			"more than 10 calls",
+			toLines(
+				Array.from({ length: 11 }, (_, id) =>
+					call(String(id), "palettes.create", SUNSET),
+				),
+			),
+		],
+		["a body that isn't JSON", "{\n"],
+		["something that isn't a call", "null\n"],
+		["nothing", ""],
+	] as const)(
+		"are refused together when the request holds %s",
+		INTEGRATION,
+		async ([, body], { api, database, workos }) => {
+			const response = await api.request("/api/rpc/", {
+				method: "POST",
+				token: await workos.accessToken("user_reader"),
+				body,
+			});
+
+			expect(fromLines(await response.text())).toEqual([
+				{ _tag: "Defect", defect: "Expected 1 to 10 API calls" },
+			]);
+			expect(await database.$count(palettes)).toBe(0);
 		},
 	);
 });

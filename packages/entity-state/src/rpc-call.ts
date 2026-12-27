@@ -14,7 +14,10 @@ class Rpcs extends Context.Service<
 	);
 }
 
-/** Calls the API at `url` through `fetch`. Calls made in the same tick share one request. */
+/** Calls one request may carry; the client splits more, and the API refuses them. */
+export const MAX_CALLS_PER_REQUEST = 10;
+
+/** Calls the API at `url` through `fetch`. Calls made in the same tick share one request, and each resolves as soon as its own answer arrives. */
 export function createRpcCall({
 	url,
 	fetch,
@@ -43,8 +46,13 @@ export function createRpcCall({
 	);
 	const runtime = ManagedRuntime.make(
 		Rpcs.layer.pipe(
-			Layer.provide(RpcClient.layerProtocolHttp({ url, batch: { window: 0 } })),
-			Layer.provide([http, RpcSerialization.layerJson]),
+			Layer.provide(
+				RpcClient.layerProtocolHttp({
+					url,
+					batch: { window: 0, maxSize: MAX_CALLS_PER_REQUEST },
+				}),
+			),
+			Layer.provide([http, RpcSerialization.layerNdjson]),
 		),
 	);
 	return (tag, input, options) =>

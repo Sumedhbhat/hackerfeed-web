@@ -9,14 +9,22 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+const answer = (answers: unknown[]) =>
+	new Response(answers.map((value) => `${JSON.stringify(value)}\n`).join(""));
+
 type SentCall = { id: string; tag: string };
 
 function clientAnswering(
 	respond: (calls: SentCall[]) => Response | Promise<Response>,
 ) {
 	const fetchMock = vi.fn(async (request: Request) => {
-		const body: SentCall | SentCall[] = await request.clone().json();
-		return respond([body].flat());
+		const body = await request.clone().text();
+		return respond(
+			body
+				.trim()
+				.split("\n")
+				.map((line) => JSON.parse(line)),
+		);
 	});
 	vi.stubGlobal("fetch", fetchMock);
 	let refreshes = 0;
@@ -63,7 +71,7 @@ describe("one call", () => {
 
 	it("names the contract's error", async () => {
 		const { client } = clientAnswering((calls) =>
-			Response.json(
+			answer(
 				calls.map((call) =>
 					failWith(call, { _tag: "PaperNotFound", arxivId: "2607.00001" }),
 				),
@@ -81,7 +89,7 @@ describe("one call", () => {
 
 	it("keeps the Worker's trace ID with an internal error", async () => {
 		const { client } = clientAnswering((calls) =>
-			Response.json(calls.map((call) => dieWith(call, SERVER_TRACE_ID))),
+			answer(calls.map((call) => dieWith(call, SERVER_TRACE_ID))),
 		);
 		const error = await client.favorites.clear().catch((cause) => cause);
 
@@ -93,7 +101,7 @@ describe("one call", () => {
 describe("calls made together", () => {
 	it("share one request and still get their own results", async () => {
 		const { client, fetchMock } = clientAnswering((calls) =>
-			Response.json(
+			answer(
 				calls.map((call) =>
 					call.tag === "palettes.list" ? succeedWith(call, []) : dieWith(call),
 				),
