@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import type { Measure, Measured } from "./api-process.ts";
 import { CALLS } from "./calls.ts";
 
-const ROUNDS = 15;
+const ROUNDS = 25;
 const CALLS_PER_ROUND = 100;
 const WARM_UP_CALLS = 1000;
 /** What both stages set in infra/src/cloudflare/workers.ts. */
@@ -18,8 +18,9 @@ const baseCheckout = mkdtempSync(join(tmpdir(), "api-benchmark-"));
 
 const run = (command: string, args: string[], cwd: string) =>
 	execFileSync(command, args, { cwd, stdio: ["ignore", "ignore", "inherit"] });
-const median = (values: number[]) =>
-	[...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+/** The fast quartile: other work on this machine only ever adds time. */
+const typical = (values: number[]) =>
+	[...values].sort((a, b) => a - b)[Math.floor(values.length / 4)];
 const mean = (values: number[]) =>
 	values.reduce((total, value) => total + value, 0) / values.length;
 const ms = (value: number) => Number(value.toFixed(2));
@@ -89,7 +90,7 @@ for (const [tag, input] of Object.entries(CALLS)) {
 		for (const [part, spent] of byPart)
 			parts[version].set(part, (parts[version].get(part) ?? 0) + spent);
 	}
-	rows[tag] = { before: median(cpu[0]), now: median(cpu[1]) };
+	rows[tag] = { before: typical(cpu[0]), now: typical(cpu[1]) };
 }
 
 const table = (row: { before: number; now: number }) => ({

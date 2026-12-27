@@ -50,9 +50,8 @@ const env = {
 	SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
 	SENTRY_TRACES_SAMPLE_RATE: sentrySampleRate,
 };
-const { default: worker } = await import(
-	pathToFileURL(join(dist, "index.js")).href
-);
+const bundleUrl = pathToFileURL(join(dist, "index.js")).href;
+const { default: worker } = await import(bundleUrl);
 
 async function call(tag: string, input: unknown) {
 	const { path, body } = encodeCall(tag, input, wire);
@@ -87,6 +86,7 @@ process.on("message", async ({ tag, input, count, profiled }: Measure) => {
 	const byPart = profiled
 		? readCpuTime(
 				(await session.post("Profiler.stop")).profile as CpuProfile,
+				bundleUrl,
 				sourceMap,
 			)
 		: [];

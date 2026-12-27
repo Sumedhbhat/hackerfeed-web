@@ -27,6 +27,7 @@ function partOf(source: string) {
 /** Attributes built-in functions, like `JSON.parse`, to the module that called them. */
 export function readCpuTime(
 	{ nodes, samples, timeDeltas }: CpuProfile,
+	bundleUrl: string,
 	sourceMap: SourceMap,
 ): CpuTime {
 	const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -41,7 +42,7 @@ export function readCpuTime(
 		if (known) return known;
 		const frame = byId.get(id)?.callFrame;
 		const entry =
-			frame && frame.lineNumber >= 0
+			frame?.url === bundleUrl
 				? (sourceMap.findEntry(
 						frame.lineNumber,
 						frame.columnNumber,
@@ -51,7 +52,9 @@ export function readCpuTime(
 		const part = entry?.originalSource
 			? partOf(entry.originalSource)
 			: parent === undefined || parents.get(parent) === undefined
-				? frame?.functionName || "(runtime)"
+				? frame?.functionName.startsWith("(")
+					? frame.functionName
+					: "node"
 				: partOfNode(parent);
 		parts.set(id, part);
 		return part;
