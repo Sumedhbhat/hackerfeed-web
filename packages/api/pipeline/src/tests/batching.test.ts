@@ -88,6 +88,26 @@ describe("calls sent together in one request", () => {
 	);
 
 	test(
+		"run as their own reader while other readers' requests run too",
+		INTEGRATION,
+		async ({ world: { alice, bob } }) => {
+			const answers = await Promise.all(
+				Array.from({ length: 10 }, async () => [
+					...(await Promise.all([
+						alice.client.settings.get(),
+						bob.client.settings.get(),
+					])),
+				]),
+			);
+
+			for (const [alices, bobs] of answers) {
+				expect(alices.theme).toBe("dark");
+				expect(bobs.theme).toBe("light");
+			}
+		},
+	);
+
+	test(
 		"ignore a forged owner",
 		INTEGRATION,
 		async ({ api, workos, world: { alice, bob } }) => {

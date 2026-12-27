@@ -35,6 +35,13 @@ it("tells Sentry nothing about requests to other services, and them nothing abou
 				Origin: ORIGIN,
 				Authorization: `Bearer ${await workos.accessToken("user_reader")}`,
 			},
+			body: JSON.stringify({
+				_tag: "Request",
+				id: 0,
+				tag: "settings.get",
+				payload: null,
+				headers: [],
+			}),
 		}) as Send[0],
 		{
 			ALLOWED_ORIGIN: ORIGIN,

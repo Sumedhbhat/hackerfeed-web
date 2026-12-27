@@ -3,14 +3,18 @@ import * as Sentry from "@sentry/core";
 import { SentryEffectTracer } from "@sentry/effect/client";
 import {
 	Cause,
+	Context,
+	Effect,
 	ErrorReporter,
 	Layer,
 	Logger,
 	type LogLevel,
 	Predicate,
+	References,
 	Tracer,
 } from "effect";
 import { HttpClient } from "effect/http";
+import { buildOnce } from "./build-once";
 
 const LEVELS: Record<LogLevel.LogLevel, keyof typeof logger> = {
 	All: "debug",
@@ -46,10 +50,36 @@ const sentryTracer = Tracer.make({
 	span: (options) => SentryEffectTracer.span(options),
 });
 
-/** Sends Effect's spans, logs and unexpected errors to Sentry, and no trace headers to other services. */
+/**
+ * What every request and scheduled job runs with. Fibers never pause to let
+ * others run: a request that Workers cancels at such a pause would leave the
+ * database client, which all requests share, waiting for it forever.
+ *
+ * Sends Effect's spans, logs and unexpected errors to Sentry, and no trace headers to other services.
+ */
 export const observability = Layer.mergeAll(
+	Layer.succeed(References.PreventSchedulerYield, true),
 	Layer.succeed(HttpClient.TracerPropagationEnabled, false),
 	Layer.succeed(Tracer.Tracer, sentryTracer),
 	Logger.layer([runtimeLogger]),
 	ErrorReporter.layer([sentryReporter]),
 );
+
+/** Whether Sentry keeps the current request's trace. */
+const isTraced = () => {
+	const span = Sentry.getActiveSpan();
+	return span !== undefined && Sentry.spanIsSampled(span);
+};
+
+/** Runs a request's `effect` with `observability`, without the spans Sentry would drop. */
+export const observed = <A, E, R>(
+	effect: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> => {
+	const services = buildOnce(observability);
+	return Effect.suspend(() =>
+		Effect.provideContext(
+			effect,
+			Context.add(services, References.TracerEnabled, isTraced()),
+		),
+	);
+};

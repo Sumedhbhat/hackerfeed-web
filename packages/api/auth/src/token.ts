@@ -90,7 +90,7 @@ export class TokenVerifier extends Context.Service<
 >()("@hackerfeed/api-auth/TokenVerifier") {
 	static readonly layer = (workos: WorkosConfig) =>
 		Layer.succeed(TokenVerifier, {
-			verify: Effect.fn("TokenVerifier.verify")(
+			verify: Effect.fn("TokenVerifier.verify", { captureStackTrace: false })(
 				function* (authorization) {
 					const token = getBearerToken(authorization);
 					if (!token) return yield* new Unauthenticated();

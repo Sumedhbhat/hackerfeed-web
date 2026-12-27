@@ -4,14 +4,18 @@ import {
 	NotificationDelivery,
 	WebPush,
 } from "@hackerfeed/api-features/notifications";
-import { httpApi, observability } from "@hackerfeed/api-pipeline/http";
+import {
+	httpApi,
+	observability,
+	observed,
+} from "@hackerfeed/api-pipeline/http";
 import {
 	linkClientTrace,
 	withoutIncomingTrace,
-	withServerTraceId,
 } from "@hackerfeed/runtime/client-trace";
 import { getTraceId, logger } from "@hackerfeed/runtime/logger";
 import { sentryDataCollection } from "@hackerfeed/runtime/sentry-data-collection";
+import { SERVER_TRACE_ID_HEADER } from "@hackerfeed/runtime/trace-headers";
 import * as Sentry from "@sentry/cloudflare";
 import { Cause, Effect, Layer } from "effect";
 import {
@@ -53,7 +57,7 @@ const internalServerError = (cause: Cause.Cause<unknown>) =>
 	});
 
 const api = (env: WorkerEnv) =>
-	Effect.flatMap(Effect.orDie(readConfig(env)), ({ workos, allowedOrigin }) =>
+	Effect.map(Effect.orDie(readConfig(env)), ({ workos, allowedOrigin }) =>
 		httpApi({ workos, database: layerD1(env.DB) }).pipe(
 			// Effect itself answers a browser that hung up.
 			Effect.catchCauseIf(
@@ -61,8 +65,24 @@ const api = (env: WorkerEnv) =>
 				internalServerError,
 			),
 			onlyFromOrigin(allowedOrigin),
+			observed,
 		),
-	).pipe(Effect.provide(observability));
+	);
+
+/** One handler per isolate: `env.DB` is the same binding for all its requests. */
+const handlers = new WeakMap<
+	WorkerEnv["DB"],
+	(request: Request) => Promise<Response>
+>();
+
+function handlerFor(env: WorkerEnv) {
+	let handler = handlers.get(env.DB);
+	if (!handler) {
+		handler = HttpEffect.toWebHandler(Effect.runSync(api(env)));
+		handlers.set(env.DB, handler);
+	}
+	return handler;
+}
 
 const webPush = Effect.fnUntraced(function* (env: WorkerEnv) {
 	const { vapid, allowedOrigin } = yield* readConfig(env);
@@ -86,8 +106,10 @@ const runJobs = Effect.fnUntraced(function* (cron: string, env: WorkerEnv) {
 const worker = {
 	async fetch(request, env) {
 		linkClientTrace(request);
-		const response = await HttpEffect.toWebHandler(api(env))(request);
-		return withServerTraceId(response, getTraceId());
+		const response = await handlerFor(env)(request);
+		const traceId = getTraceId();
+		if (traceId) response.headers.set(SERVER_TRACE_ID_HEADER, traceId);
+		return response;
 	},
 	async scheduled(controller, env) {
 		await runJobs(controller.cron, env).pipe(

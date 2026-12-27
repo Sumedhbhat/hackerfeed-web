@@ -13,7 +13,8 @@ export const CurrentTraceId = Context.Reference<() => string | undefined>(
 	{ defaultValue: () => () => undefined },
 );
 
-const hiddenDefect = InternalError.pipe(
+/** Encodes any defect as an `InternalError`, never as what it was. */
+export const HiddenDefect = InternalError.pipe(
 	Schema.decodeTo(
 		Schema.Unknown,
 		SchemaTransformation.transformEffect<unknown, InternalError>({
@@ -35,5 +36,5 @@ interface HidingDefects extends Rpc.Custom {
 export const procedure = Rpc.custom<HidingDefects>(({ success, error }) => ({
 	success,
 	error,
-	defect: hiddenDefect,
+	defect: HiddenDefect,
 }));

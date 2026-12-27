@@ -1,15 +1,12 @@
-import {
-	CurrentReader,
-	TokenVerifier,
-	type WorkosConfig,
-} from "@hackerfeed/api-auth";
+import { TokenVerifier, type WorkosConfig } from "@hackerfeed/api-auth";
 import { evaluateFeatureFlags } from "@hackerfeed/api-features/feature-flags";
-import { Effect, type Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { SqlClient } from "effect/sql/SqlClient";
-import { answerCalls } from "./rpc";
+import { buildOnce } from "./build-once";
+import { answerCalls, rpcServices } from "./rpc";
 
-export { observability } from "./observability";
+export { observability, observed } from "./observability";
 
 export type HttpApiConfig = {
 	workos: WorkosConfig;
@@ -41,9 +38,7 @@ export const httpApi = ({ workos, database }: HttpApiConfig) =>
 
 		const { pathname } = new URL(request.url, "http://api");
 		if (pathname === "/api/rpc/" && request.method === "POST")
-			return yield* answerCalls(CurrentReader.layer(workosUserId)).pipe(
-				Effect.provide(database),
-			);
+			return yield* answerCalls(workosUserId);
 		// Kept for tabs opened before featureFlags.get; remove after the next release.
 		if (pathname === "/api/feature-flags" && request.method === "GET")
 			return HttpServerResponse.jsonUnsafe(
@@ -53,5 +48,12 @@ export const httpApi = ({ workos, database }: HttpApiConfig) =>
 		return notFound;
 	}).pipe(
 		Effect.catchTag("Unauthenticated", () => Effect.succeed(unauthorized)),
-		Effect.provide(TokenVerifier.layer(workos)),
+		Effect.provideContext(
+			buildOnce(
+				Layer.merge(
+					TokenVerifier.layer(workos),
+					Layer.provideMerge(rpcServices, database),
+				),
+			),
+		),
 	);

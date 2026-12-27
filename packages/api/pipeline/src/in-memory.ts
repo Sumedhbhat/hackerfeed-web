@@ -1,8 +1,8 @@
-import { CurrentReader } from "@hackerfeed/api-auth";
 import { Effect, Layer } from "effect";
 import { HttpEffect } from "effect/http";
 import { SqlClient } from "effect/sql/SqlClient";
-import { answerCalls } from "./rpc";
+import { buildOnce } from "./build-once";
+import { answerCalls, rpcServices } from "./rpc";
 
 export { createInMemoryDatabase } from "@hackerfeed/api-database/in-memory";
 
@@ -12,7 +12,10 @@ export const createInMemoryApi = (
 	workosUserId: string,
 ): ((request: Request) => Promise<Response>) =>
 	HttpEffect.toWebHandler(
-		answerCalls(CurrentReader.layer(workosUserId)).pipe(
-			Effect.provide(Layer.succeed(SqlClient, database)),
+		Effect.provideContext(
+			answerCalls(workosUserId),
+			buildOnce(
+				Layer.provideMerge(rpcServices, Layer.succeed(SqlClient, database)),
+			),
 		),
 	);

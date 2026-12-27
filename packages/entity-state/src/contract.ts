@@ -13,7 +13,7 @@ export {
 	PaletteLimitReached,
 	PaletteNotFound,
 } from "./appearance/contract";
-export { CurrentTraceId, InternalError } from "./errors";
+export { CurrentTraceId, HiddenDefect, InternalError } from "./errors";
 export { InvalidPaperFavoritesCursor } from "./paper-favorites/contract";
 export { PaperNotFound } from "./papers/contract";
 export { TimeZoneRequired } from "./settings/contract";

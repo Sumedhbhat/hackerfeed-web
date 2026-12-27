@@ -1,6 +1,8 @@
+import {
+	type D1DatabaseBinding,
+	layerD1,
+} from "@hackerfeed/api-database/client";
 import { featureFlagNames } from "@hackerfeed/entity-state/feature-flags";
-import { Effect, Layer } from "effect";
-import { SqlClient } from "effect/sql/SqlClient";
 import { describe, expect } from "vitest";
 import { createHandler } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
@@ -41,13 +43,14 @@ describe("GET /api/feature-flags, kept for tabs opened before featureFlags.get",
 		"answers without reaching the database",
 		INTEGRATION,
 		async ({ workos }) => {
-			const unavailable = Layer.effect(
-				SqlClient,
-				Effect.die(new Error("D1 is unavailable")),
-			);
+			const unavailable = {
+				prepare: () => {
+					throw new Error("D1 is unavailable");
+				},
+			} as unknown as D1DatabaseBinding;
 			const handle = createHandler({
 				workos: { apiHostname: workos.apiHostname, clientId: workos.clientId },
-				database: unavailable,
+				database: layerD1(unavailable),
 			});
 
 			const response = await handle(

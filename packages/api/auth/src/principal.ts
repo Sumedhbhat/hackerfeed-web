@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect } from "effect";
 import { findOrCreateAppUserId } from "./repository";
 
 /** Every reader's role until roles are stored in D1. WorkOS never assigns one. */
@@ -24,7 +24,4 @@ export const resolvePrincipal = (workosUserId: string) =>
  */
 export class CurrentReader extends Context.Service<CurrentReader, Principal>()(
 	"@hackerfeed/api-auth/CurrentReader",
-) {
-	static readonly layer = (workosUserId: string) =>
-		Layer.effect(CurrentReader, resolvePrincipal(workosUserId));
-}
+) {}
