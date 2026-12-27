@@ -58,8 +58,8 @@ Read the code when the evidence points into it. The key pieces:
   request's trace, so one server trace can hold several procedures.
 - Error screens and error toasts show the server trace ID for unexpected
   failures the Worker answered, and the browser trace ID otherwise. A failure
-  the contract names (`PaperNotFound`) isn't reported to Sentry and shows the
-  browser's; find its server trace with `client.trace_id`.
+  the contract names (`PaperNotFound`) isn't reported by the Worker, though the
+  browser may report it, and shows the browser's; find its server trace with `client.trace_id`.
 - Traces are sampled at 10%, separately in the browser and the Worker; errors
   are always captured. An unsampled trace can show only the error itself (one
   span, no duration), and a linked trace on the other side may be missing.
