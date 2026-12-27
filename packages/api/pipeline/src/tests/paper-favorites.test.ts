@@ -315,6 +315,18 @@ describe("listing saved papers", () => {
 			}),
 		],
 		[
+			"an upper-case favorite ID",
+			encodeCursor({
+				v: 1,
+				createdAt: "2026-07-10 12:00:00",
+				id: "ABCDEF00-0000-4000-8000-000000000001",
+			}),
+		],
+		[
+			"padding",
+			`${encodeCursor({ v: 1, createdAt: "2026-07-10 12:00:00", id: favoriteId })}==`,
+		],
+		[
 			"an extra field",
 			encodeCursor({
 				v: 1,

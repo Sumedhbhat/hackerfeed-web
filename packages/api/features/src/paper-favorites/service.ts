@@ -14,13 +14,14 @@ import { isTimestamp, timestampFromDate } from "../sql";
 import { PaperFavoriteRepository } from "./repository";
 
 /** Where a page ends, as URL-safe base64 of JSON, so the browser can hand it back. */
-const Cursor = Schema.StringFromBase64Url.pipe(
+const Cursor = Schema.String.check(Schema.isPattern(/^[\w-]+$/)).pipe(
+	Schema.decodeTo(Schema.StringFromBase64Url),
 	Schema.decodeTo(
 		Schema.fromJsonString(
 			Schema.Struct({
 				v: Schema.Literal(1),
 				createdAt: Schema.String.check(isTimestamp),
-				id: Schema.String.check(Schema.isUUID(4)),
+				id: Schema.String.check(Schema.isUUID(4), Schema.isLowercased()),
 			}),
 		),
 	),
