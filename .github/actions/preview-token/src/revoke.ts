@@ -9,8 +9,13 @@ const account = {
 	apiToken: input("CLOUDFLARE_API_TOKEN"),
 };
 
-await revokePreviewToken(account, input("TOKEN_ID"));
+let revokeFailure: unknown;
+await revokePreviewToken(account, input("TOKEN_ID")).catch((error) => {
+	revokeFailure = error;
+});
 
 await deleteExpiredPreviewTokens(account, new Date()).catch((error: Error) =>
 	warn(`Expired preview tokens remain: ${error.message}`),
 );
+
+if (revokeFailure) throw revokeFailure;

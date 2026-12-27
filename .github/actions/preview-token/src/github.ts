@@ -10,6 +10,10 @@ export function hideInLogs(secret: string) {
 	console.log(`::add-mask::${secret}`);
 }
 
+export function checkOutputs() {
+	appendFileSync(input("GITHUB_OUTPUT"), "");
+}
+
 export function setOutput(name: string, value: string) {
 	appendFileSync(input("GITHUB_OUTPUT"), `${name}=${value}\n`);
 }
