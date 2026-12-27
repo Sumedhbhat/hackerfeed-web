@@ -1,0 +1,10 @@
+{
+	"$schema": "../../node_modules/nx/schemas/project-schema.json",
+	"name": "api-benchmark",
+	"tags": ["scope:tooling", "type:util"],
+	"projectType": "library",
+	"sourceRoot": "tools/api-benchmark/src",
+	"targets": {
+		"typecheck": {}
+	}
+}

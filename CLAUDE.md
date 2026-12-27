@@ -67,4 +67,5 @@ bun run test       # All tests
 bun run e2e        # End-to-end tests
 bun run check      # Lint and format check
 bun run typecheck  # Type check every project
+bun run bench:api  # The API's CPU time per request, master against this checkout
 ```
