@@ -78,6 +78,7 @@ export function ActivityCalendar({
 			<p className="sr-only">{label}</p>
 			<div
 				aria-hidden="true"
+				data-skeleton="block"
 				className="grid w-fit max-w-full grid-cols-[auto_repeat(var(--weeks-phone),minmax(0,1rem))] gap-[3px] sm:grid-cols-[auto_repeat(var(--weeks-tablet),minmax(0,1rem))] lg:grid-cols-[auto_repeat(var(--weeks),minmax(0,1rem))]"
 				style={
 					{

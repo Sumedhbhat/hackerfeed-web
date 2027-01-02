@@ -1,9 +1,9 @@
+import { Skeleton } from "@autoskeleton/react";
 import type { PaperNotification } from "@hackerfeed/entity-state/notifications";
 import { Button, ButtonLink } from "@hackerfeed/ui/atoms/Button";
 import { TextLink } from "@hackerfeed/ui/atoms/Link";
 import { PageContainer } from "@hackerfeed/ui/atoms/PageContainer";
 import { ReadingList } from "@hackerfeed/ui/atoms/ReadingList";
-import { Skeleton, SkeletonGroup } from "@hackerfeed/ui/atoms/Skeleton";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { Text } from "@hackerfeed/ui/atoms/Text";
 import { EmptyState } from "@hackerfeed/ui/molecules/EmptyState";
@@ -16,6 +16,15 @@ import { useFeatureFlag } from "#/hooks/useFeatureFlags";
 import { useNotificationInbox } from "#/hooks/useNotifications";
 import { formatEditionDate } from "#/lib/dates/edition";
 import { deviceTimeZone, formatInZone } from "#/lib/notifications/time";
+
+const PLACEHOLDERS: PaperNotification[] = ["a", "b"].map((id) => ({
+	id,
+	kind: "new_papers",
+	editionDate: "2026-01-01",
+	paperCount: 30,
+	createdAt: "2026-01-01T00:00:00.000Z",
+	read: true,
+}));
 
 const papers = (count: number) =>
 	`${count} new ${count === 1 ? "paper" : "papers"}`;
@@ -61,8 +70,7 @@ function PaperNotificationItem({
 }
 
 export function NotificationsPage() {
-	const { data, isPending, isError, refetch, markRead } =
-		useNotificationInbox();
+	const { data, isError, refetch, markRead } = useNotificationInbox();
 	const [timeZone] = useState(deviceTimeZone);
 	const storyAlerts = useFeatureFlag("interestAlerts");
 	const newest = data?.items[0]?.createdAt;
@@ -93,14 +101,7 @@ export function NotificationsPage() {
 						Settings
 					</ButtonLink>
 				</PageHeader>
-				{isPending ? (
-					<SkeletonGroup>
-						<Stack gap="md">
-							<Skeleton height="block" />
-							<Skeleton height="block" />
-						</Stack>
-					</SkeletonGroup>
-				) : isError ? (
+				{isError ? (
 					<EmptyState
 						headingSize="section"
 						title="Couldn't load your notifications"
@@ -111,35 +112,49 @@ export function NotificationsPage() {
 							</Button>
 						}
 					/>
-				) : data.items.length === 0 ? (
-					<EmptyState
-						headingSize="section"
-						title="Nothing yet"
-						description="Turn on notifications in settings to hear when new research papers arrive, or get one digest a day at a time you choose."
-						action={
-							<ButtonLink to="/settings" hash="notifications" variant="primary">
-								Choose notifications
-							</ButtonLink>
-						}
-					/>
 				) : (
-					<ReadingList aria-label="Notifications">
-						{data.items.map((notification) =>
-							notification.kind === "story_alert" ? (
-								<StoryAlertItem
-									key={notification.id}
-									notification={notification}
-									timeZone={timeZone}
+					<Skeleton
+						data={data?.items}
+						placeholder={PLACEHOLDERS}
+						label="Loading notifications"
+					>
+						{(items) =>
+							items.length === 0 ? (
+								<EmptyState
+									headingSize="section"
+									title="Nothing yet"
+									description="Turn on notifications in settings to hear when new research papers arrive, or get one digest a day at a time you choose."
+									action={
+										<ButtonLink
+											to="/settings"
+											hash="notifications"
+											variant="primary"
+										>
+											Choose notifications
+										</ButtonLink>
+									}
 								/>
 							) : (
-								<PaperNotificationItem
-									key={notification.id}
-									notification={notification}
-									timeZone={timeZone}
-								/>
-							),
-						)}
-					</ReadingList>
+								<ReadingList aria-label="Notifications">
+									{items.map((notification) =>
+										notification.kind === "story_alert" ? (
+											<StoryAlertItem
+												key={notification.id}
+												notification={notification}
+												timeZone={timeZone}
+											/>
+										) : (
+											<PaperNotificationItem
+												key={notification.id}
+												notification={notification}
+												timeZone={timeZone}
+											/>
+										),
+									)}
+								</ReadingList>
+							)
+						}
+					</Skeleton>
 				)}
 			</Stack>
 		</PageContainer>

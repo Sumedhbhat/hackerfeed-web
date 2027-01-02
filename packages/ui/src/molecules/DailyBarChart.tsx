@@ -35,6 +35,7 @@ export function DailyBarChart({
 					<span className="-mb-2.5">0</span>
 				</div>
 				<div
+					data-skeleton="block"
 					className={`flex h-40 items-end border-y border-line ${bars.length > 40 ? "gap-px" : "gap-1"}`}
 				>
 					{bars.map((bar) => (

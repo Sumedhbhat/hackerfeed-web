@@ -1,7 +1,6 @@
 import { Button } from "@hackerfeed/ui/atoms/Button";
 import { Icon } from "@hackerfeed/ui/atoms/Icon";
 import { PaperFeedMessage } from "@hackerfeed/ui/molecules/PaperFeedMessage";
-import { PaperFeedSkeleton } from "@hackerfeed/ui/molecules/PaperFeedSkeleton";
 import { RefreshCw } from "lucide-react";
 import {
 	type PaperFilters,
@@ -16,8 +15,6 @@ type PapersPageProps = {
 
 export function PapersPage({ filters, onFiltersChange }: PapersPageProps) {
 	const edition = usePaperEdition(filters.date);
-
-	if (edition.isPending) return <PaperFeedSkeleton />;
 
 	if (edition.isError) {
 		return (

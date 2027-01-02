@@ -87,6 +87,7 @@
   --shadow-tone: light-dark(color-mix(in srgb, var(--ink) 12%, transparent), rgb(0 0 0 / 0.5));
   --shadow-raised: 0 1px 2px var(--shadow-tone), 0 4px 16px -8px var(--shadow-tone);
   --shadow-popup: 0 12px 32px -12px var(--shadow-tone);
+  --autoskeleton-color: var(--muted-line);
 }
 
 :root[data-theme="light"] {

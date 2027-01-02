@@ -1,8 +1,7 @@
-import { StoryPageSkeleton } from "@hackerfeed/ui/molecules/StoryPageSkeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { StoryErrorPage } from "#/components/pages/StoryErrorPage";
 import { StoryNotFoundPage } from "#/components/pages/StoryNotFoundPage";
-import { StoryPage } from "#/components/pages/StoryPage";
+import { StoryPage, StoryPagePending } from "#/components/pages/StoryPage";
 
 export const Route = createFileRoute("/story/$storyId")({
 	params: {
@@ -10,7 +9,7 @@ export const Route = createFileRoute("/story/$storyId")({
 		stringify: (params) => ({ storyId: String(params.storyId) }),
 	},
 	component: StoryRoute,
-	pendingComponent: StoryPageSkeleton,
+	pendingComponent: StoryPagePending,
 	pendingMs: 0,
 	pendingMinMs: 0,
 	errorComponent: StoryErrorPage,

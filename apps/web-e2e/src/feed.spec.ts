@@ -101,7 +101,9 @@ test("Back while a story is still loading keeps the feed's tab, stories, scroll 
 	const scrolled = await page.evaluate(() => window.scrollY);
 
 	await page.keyboard.press("Enter");
-	await expect(ui.status({ name: "Loading story" })).toBeVisible();
+	await expect(ui.status().filter({ hasText: /^Loading story$/ })).toHaveCount(
+		1,
+	);
 	await page.goBack();
 
 	await expect(ui.tab({ name: "Best", selected: true })).toBeVisible();

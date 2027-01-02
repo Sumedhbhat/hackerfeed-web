@@ -1,3 +1,4 @@
+import { Skeleton } from "@autoskeleton/react";
 import {
 	DEFAULT_DIGEST_TIME,
 	digestTimeSchema,
@@ -7,7 +8,6 @@ import {
 import { Button } from "@hackerfeed/ui/atoms/Button";
 import { Field, FieldError, FieldLabel } from "@hackerfeed/ui/atoms/Field";
 import { PanelSection } from "@hackerfeed/ui/atoms/PanelSection";
-import { Skeleton, SkeletonGroup } from "@hackerfeed/ui/atoms/Skeleton";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { Text } from "@hackerfeed/ui/atoms/Text";
 import { TextInput } from "@hackerfeed/ui/atoms/TextField";
@@ -111,6 +111,28 @@ export function NotificationSettings() {
 		settings.timeZone !== deviceTimeZone &&
 		mode !== "off";
 
+	const modeChoice = (
+		<>
+			<ToggleGroup
+				value={mode}
+				onValueChange={(next) =>
+					change([{ name: "paperNotifications", value: next }])
+				}
+				layout="segmented"
+				aria-labelledby="notifications-heading"
+			>
+				{notificationModeSchema.options.map((option) => (
+					<ToggleGroupItem key={option} variant="segment" value={option}>
+						{MODE_NAMES[option]}
+					</ToggleGroupItem>
+				))}
+			</ToggleGroup>
+			<Text tone="soft" size="xs" relaxed>
+				{MODE_HELP[mode]}
+			</Text>
+		</>
+	);
+
 	return (
 		<PanelSection id="notifications" aria-labelledby="notifications-heading">
 			<Stack gap="md" align="start">
@@ -133,28 +155,12 @@ export function NotificationSettings() {
 						}
 					/>
 				) : !settings ? (
-					<SkeletonGroup>
-						<Skeleton width="18rem" height="control" />
-					</SkeletonGroup>
+					<Skeleton placeholder={mode} label="Loading notification settings">
+						{() => modeChoice}
+					</Skeleton>
 				) : (
 					<>
-						<ToggleGroup
-							value={mode}
-							onValueChange={(next) =>
-								change([{ name: "paperNotifications", value: next }])
-							}
-							layout="segmented"
-							aria-labelledby="notifications-heading"
-						>
-							{notificationModeSchema.options.map((option) => (
-								<ToggleGroupItem key={option} variant="segment" value={option}>
-									{MODE_NAMES[option]}
-								</ToggleGroupItem>
-							))}
-						</ToggleGroup>
-						<Text tone="soft" size="xs" relaxed>
-							{MODE_HELP[mode]}
-						</Text>
+						{modeChoice}
 						{mode === "digest" ? (
 							<Field invalid={!timeValid}>
 								<FieldLabel>Digest time</FieldLabel>

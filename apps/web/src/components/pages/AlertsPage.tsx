@@ -1,7 +1,8 @@
+import { Skeleton } from "@autoskeleton/react";
+import type { InterestOverview } from "@hackerfeed/entity-state/interest-alerts";
 import { Button, ButtonLink } from "@hackerfeed/ui/atoms/Button";
 import { PageContainer } from "@hackerfeed/ui/atoms/PageContainer";
 import { Panel } from "@hackerfeed/ui/atoms/Panel";
-import { Skeleton, SkeletonGroup } from "@hackerfeed/ui/atoms/Skeleton";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { EmptyState } from "@hackerfeed/ui/molecules/EmptyState";
 import { PageHeader } from "@hackerfeed/ui/molecules/PageHeader";
@@ -11,6 +12,24 @@ import { AlertSettingsPanel } from "#/components/organisms/alerts/AlertSettingsP
 import { InterestTopicsPanel } from "#/components/organisms/alerts/InterestTopicsPanel";
 import { useFeatureFlag } from "#/hooks/useFeatureFlags";
 import { useInterestOverview } from "#/hooks/useInterestAlerts";
+
+const PLACEHOLDER: InterestOverview = {
+	settings: {
+		enabled: true,
+		sensitivity: "balanced",
+		dailyLimit: 3,
+		lastCheckedAt: null,
+	},
+	topics: ["a", "b"].map((id) => ({
+		id,
+		label: "machine learning",
+		kind: "term",
+		status: "followed",
+		alertsSent: 0,
+		alertsOpened: 0,
+	})),
+	suggestions: [],
+};
 
 function AlertControls() {
 	const overview = useInterestOverview();
@@ -28,28 +47,23 @@ function AlertControls() {
 			/>
 		);
 	}
-	if (!overview.data) {
-		return (
-			<SkeletonGroup>
-				<Stack gap="section">
-					<Skeleton height="block" shape="block" />
-					<Skeleton height="block" shape="block" />
-				</Stack>
-			</SkeletonGroup>
-		);
-	}
 	return (
-		<>
-			<Panel>
-				<AlertSettingsPanel settings={overview.data.settings} />
-			</Panel>
-			<Panel>
-				<InterestTopicsPanel
-					topics={overview.data.topics}
-					suggestions={overview.data.suggestions}
-				/>
-			</Panel>
-		</>
+		<Skeleton
+			data={overview.data}
+			placeholder={PLACEHOLDER}
+			label="Loading alerts"
+		>
+			{({ settings, topics, suggestions }) => (
+				<Stack gap="section">
+					<Panel>
+						<AlertSettingsPanel settings={settings} />
+					</Panel>
+					<Panel>
+						<InterestTopicsPanel topics={topics} suggestions={suggestions} />
+					</Panel>
+				</Stack>
+			)}
+		</Skeleton>
 	);
 }
 
