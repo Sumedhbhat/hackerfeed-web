@@ -1,0 +1,130 @@
+import type { Notification } from "@hackerfeed/entity-state/notifications";
+import { Button, ButtonLink } from "@hackerfeed/ui/atoms/Button";
+import { TextLink } from "@hackerfeed/ui/atoms/Link";
+import { PageContainer } from "@hackerfeed/ui/atoms/PageContainer";
+import { ReadingList } from "@hackerfeed/ui/atoms/ReadingList";
+import { Skeleton, SkeletonGroup } from "@hackerfeed/ui/atoms/Skeleton";
+import { Stack } from "@hackerfeed/ui/atoms/Stack";
+import { Text } from "@hackerfeed/ui/atoms/Text";
+import { EmptyState } from "@hackerfeed/ui/molecules/EmptyState";
+import { NotificationRow } from "@hackerfeed/ui/molecules/NotificationRow";
+import { PageHeader } from "@hackerfeed/ui/molecules/PageHeader";
+import { CalendarClock, FileText, Settings } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useNotificationInbox } from "#/hooks/useNotifications";
+import { formatEditionDate } from "#/lib/dates/edition";
+import { deviceTimeZone, formatInZone } from "#/lib/notifications/time";
+
+const papers = (count: number) =>
+	`${count} new ${count === 1 ? "paper" : "papers"}`;
+
+function title(notification: Notification) {
+	return notification.kind === "daily_digest"
+		? `Your daily digest: ${papers(notification.paperCount)}`
+		: `${papers(notification.paperCount)} just arrived`;
+}
+
+function NotificationItem({
+	notification,
+	timeZone,
+}: {
+	notification: Notification;
+	timeZone: string;
+}) {
+	return (
+		<NotificationRow
+			icon={notification.kind === "daily_digest" ? CalendarClock : FileText}
+			unread={!notification.read}
+			title={
+				<Text as="div" weight="semibold">
+					<TextLink
+						to="/papers"
+						search={{ date: notification.editionDate }}
+						variant="card"
+					>
+						{title(notification)}
+					</TextLink>
+				</Text>
+			}
+			meta={
+				<Text as="div" size="xs" tone="soft">
+					{formatEditionDate(notification.editionDate)} edition ·{" "}
+					<time dateTime={notification.createdAt}>
+						{formatInZone(notification.createdAt, timeZone)}
+					</time>
+				</Text>
+			}
+		/>
+	);
+}
+
+export function NotificationsPage() {
+	const { data, isPending, isError, refetch, markRead } =
+		useNotificationInbox();
+	const [timeZone] = useState(deviceTimeZone);
+	const newest = data?.items[0]?.createdAt;
+	const hasUnread = (data?.unreadCount ?? 0) > 0;
+
+	const markedThrough = useRef<string | null>(null);
+	useEffect(() => {
+		if (!newest || !hasUnread || markedThrough.current === newest) return;
+		markedThrough.current = newest;
+		markRead(newest);
+	}, [newest, hasUnread, markRead]);
+
+	return (
+		<PageContainer spacing="compact">
+			<Stack gap="section">
+				<PageHeader
+					title="Notifications"
+					description={`New research papers, shown in your time zone, ${timeZone.replaceAll("_", " ")}.`}
+				>
+					<ButtonLink to="/settings" hash="notifications" variant="secondary">
+						<Settings size={15} aria-hidden="true" />
+						Settings
+					</ButtonLink>
+				</PageHeader>
+				{isPending ? (
+					<SkeletonGroup>
+						<Stack gap="md">
+							<Skeleton height="block" />
+							<Skeleton height="block" />
+						</Stack>
+					</SkeletonGroup>
+				) : isError ? (
+					<EmptyState
+						headingSize="section"
+						title="Couldn't load your notifications"
+						description="Check your connection and try again."
+						action={
+							<Button variant="secondary" onClick={() => refetch()}>
+								Try again
+							</Button>
+						}
+					/>
+				) : data.items.length === 0 ? (
+					<EmptyState
+						headingSize="section"
+						title="Nothing yet"
+						description="Turn on notifications in settings to hear when new research papers arrive, or get one digest a day at a time you choose."
+						action={
+							<ButtonLink to="/settings" hash="notifications" variant="primary">
+								Choose notifications
+							</ButtonLink>
+						}
+					/>
+				) : (
+					<ReadingList aria-label="Notifications">
+						{data.items.map((notification) => (
+							<NotificationItem
+								key={notification.id}
+								notification={notification}
+								timeZone={timeZone}
+							/>
+						))}
+					</ReadingList>
+				)}
+			</Stack>
+		</PageContainer>
+	);
+}

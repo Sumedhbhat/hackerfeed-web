@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vitest";
 import app from "../app.run.ts";
+import { pushKeys } from "../src/cloudflare/workers.ts";
 import { stages } from "../src/stages.ts";
 import { bindingsOf, plan } from "./plan.ts";
 
@@ -40,7 +43,7 @@ describe.each(Object.values(stages))("the $name stage", (stage) => {
 				compatibility: { date: "2025-09-02", flags: ["nodejs_compat"] },
 			});
 		}
-		expect(resource("Api").props.crons).toEqual(["30 23 * * *"]);
+		expect(resource("Api").props.crons).toEqual(["30 23 * * *", "*/5 * * * *"]);
 		expect(resource("Web").props.name).toBe(stage.workers.web);
 	});
 
@@ -81,3 +84,30 @@ it("refuses to deploy an unknown stage", async () => {
 		/Unknown stage/,
 	);
 });
+
+it.for([
+	{ env: {}, bound: false },
+	{ env: { VAPID_PUBLIC_KEY: "public" }, bound: false },
+	{ env: { VAPID_PRIVATE_KEY: "private" }, bound: false },
+	{ env: { VAPID_PUBLIC_KEY: "public", VAPID_PRIVATE_KEY: "" }, bound: false },
+	{ env: { VAPID_PUBLIC_KEY: "", VAPID_PRIVATE_KEY: "private" }, bound: false },
+	{
+		env: { VAPID_PUBLIC_KEY: "public", VAPID_PRIVATE_KEY: "private" },
+		bound: true,
+	},
+])(
+	"binds the push keys only when both are set: $env",
+	async ({ env, bound }) => {
+		const keys = await Effect.runPromise(
+			pushKeys.pipe(
+				Effect.provideService(
+					ConfigProvider.ConfigProvider,
+					ConfigProvider.fromEnvRecord(env),
+				),
+			),
+		);
+		expect(Object.keys(keys)).toEqual(
+			bound ? ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"] : [],
+		);
+	},
+);

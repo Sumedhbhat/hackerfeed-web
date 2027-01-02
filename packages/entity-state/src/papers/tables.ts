@@ -121,6 +121,7 @@ export const hfDailyPaperEntries = sqliteTable(
 			table.rank,
 		),
 		index("hf_daily_paper_entries_paper_id_idx").on(table.paperId),
+		index("hf_daily_paper_entries_created_at_idx").on(table.createdAt),
 		check("hf_daily_paper_entries_rank_check", sql`${table.rank} >= 1`),
 	],
 );

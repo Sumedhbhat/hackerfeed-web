@@ -6,6 +6,7 @@ import { useLocation } from "@tanstack/react-router";
 import { useAuthSession } from "#/hooks/useAuthSession";
 import { useFavorites } from "#/hooks/useFavorites";
 import { usePaperFavorites } from "#/hooks/usePaperFavorites";
+import NotificationBell from "./NotificationBell";
 import ThemeToggle from "./ThemeToggle";
 import UserMenu from "./UserMenu";
 
@@ -39,7 +40,7 @@ export default function SiteHeader() {
 						{totalCount > 0 ? (
 							<>
 								{" "}
-								<CountBadge count={totalCount} compact />
+								<CountBadge count={totalCount} />
 							</>
 						) : null}
 					</TextLink>
@@ -47,6 +48,7 @@ export default function SiteHeader() {
 			}
 			actions={
 				<>
+					<NotificationBell />
 					<ThemeToggle />
 					<UserMenu />
 				</>

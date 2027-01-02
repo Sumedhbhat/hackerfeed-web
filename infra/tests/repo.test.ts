@@ -1,10 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import repo from "../repo.run.ts";
-import { rotation } from "../src/cloudflare/ci-token.ts";
 import { checkPeople } from "../src/github/people.ts";
 import { NOW, plan } from "./plan.ts";
-
-const previewToken = `PreviewToken-${rotation(NOW).period}`;
 
 vi.mock("../people.json", () => ({
 	default: { admins: ["ada"], contributors: ["grace"] },
@@ -26,6 +23,7 @@ it("lets only master use an environment, and admins approve production", async (
 		"DevEnvironment",
 		"ProductionEnvironment",
 		"PreviewEnvironment",
+		"PreviewTokenEnvironment",
 	]) {
 		expect(resource(id).props.deploymentBranchPolicy).toEqual(masterOnly);
 		expect(resource(id).resource.RemovalPolicy).toBe("retain");
@@ -74,37 +72,34 @@ it("keeps master behind reviewed pull requests and passing checks", async () => 
 	]);
 });
 
-it("lets the preview token change only the dev web Worker", async () => {
-	const token = (await planned())(previewToken).props;
-	expect(token.policies).toEqual([
-		{
-			effect: "allow",
-			permissionGroups: ["Individual Workers Editor"],
-			resources: {
-				"com.cloudflare.api.account.test": {
-					"com.cloudflare.edge.worker.script.hackerfeed-web-dev-id": "*",
-				},
-			},
-		},
-		{
-			effect: "allow",
-			permissionGroups: ["Workers Scripts Read"],
-			resources: { "com.cloudflare.api.account.test": "*" },
-		},
-	]);
-	expect(token.expiresOn).toBe("2027-03-03T00:00:00.000Z");
+it("shares one sealing key between the preview and preview-token environments", async () => {
+	const resource = await planned();
+	expect(resource("PreviewTokenEnvironment").props).toMatchObject({
+		name: "preview-token",
+	});
+	expect(resource("PreviewTokenEnvironment").props.reviewers).toBeUndefined();
+	for (const [id, environment] of [
+		["PreviewTokenKey-preview", "PreviewEnvironment"],
+		["PreviewTokenKey-previewToken", "PreviewTokenEnvironment"],
+	]) {
+		const secret = resource(id).resource.Props as unknown as {
+			name: string;
+			environment: { LogicalId: string };
+			value: { expr: { src: { FQN: string } } };
+		};
+		expect(secret.name).toBe("PREVIEW_TOKEN_KEY");
+		expect(secret.environment.LogicalId).toBe(environment);
+		expect(secret.value.expr.src.FQN).toBe("PreviewTokenKey");
+	}
 });
 
-it("hands pull requests only the preview token, through the preview environment", async () => {
-	const secret = (await planned())("PreviewTokenSecret").resource
-		.Props as unknown as {
-		name: string;
-		environment: { LogicalId: string };
-		value: { expr: { src: { FQN: string } } };
-	};
-	expect(secret.name).toBe("CLOUDFLARE_API_TOKEN");
-	expect(secret.environment.LogicalId).toBe("PreviewEnvironment");
-	expect(secret.value.expr.src.FQN).toBe(previewToken);
+it("stores no Cloudflare token in any environment", async () => {
+	const resource = await planned();
+	for (const id of resource.ids) {
+		expect(resource(id).resource.Props).not.toMatchObject({
+			name: "CLOUDFLARE_API_TOKEN",
+		});
+	}
 });
 
 it.each([

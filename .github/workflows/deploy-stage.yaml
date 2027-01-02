@@ -16,7 +16,7 @@ on:
         type: string
         required: true
       repository:
-        description: Also apply the repository stack (GitHub settings, access, preview token)
+        description: Also apply the repository stack (GitHub settings, access, preview token key)
         type: boolean
         default: false
       force:
@@ -41,7 +41,7 @@ jobs:
     permissions:
       contents: read
     env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       DO_NOT_TRACK: "1"
     steps:
       - uses: actions/checkout@v7
@@ -66,6 +66,7 @@ jobs:
           BUILD: ${{ inputs.build }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_WORKOS_CLIENT_ID: ${{ secrets.VITE_WORKOS_CLIENT_ID }}
+          VITE_VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PRIVATE_KEY && secrets.VAPID_PUBLIC_KEY || '' }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_RELEASE: ${{ github.sha }}
 
@@ -89,6 +90,8 @@ jobs:
           WORKOS_CLIENT_ID: ${{ secrets.VITE_WORKOS_CLIENT_ID }}
           SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           SENTRY_RELEASE: ${{ github.sha }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
 
       # An older run approved late must not undo a newer access change.
       - name: Check this is master's head

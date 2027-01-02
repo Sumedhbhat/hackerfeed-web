@@ -20,6 +20,7 @@ const SCREENS = [
 	["profile", "/profile"],
 	["settings", "/settings"],
 	["rss feeds", "/rss"],
+	["notifications", "/notifications"],
 	["analytics", "/analytics"],
 	["signed out", "/auth/signed-out"],
 ] as const;

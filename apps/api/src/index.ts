@@ -3,6 +3,10 @@ import {
 	type D1DatabaseBinding,
 } from "@hackerfeed/api-database/client";
 import { runHuggingFaceDailyPapersIngestion } from "@hackerfeed/api-features/ingestion";
+import {
+	pushSenderFrom,
+	runNotificationDelivery,
+} from "@hackerfeed/api-features/notifications";
 import { createHttpApi } from "@hackerfeed/api-pipeline/http";
 import {
 	linkClientTrace,
@@ -23,7 +27,11 @@ type WorkerEnv = {
 	SENTRY_DSN?: string;
 	SENTRY_ENVIRONMENT?: string;
 	SENTRY_TRACES_SAMPLE_RATE?: string;
+	VAPID_PUBLIC_KEY?: string;
+	VAPID_PRIVATE_KEY?: string;
 };
+
+const INGESTION_CRON = "30 23 * * *";
 
 function getSentrySampleRate(value: string | undefined, fallback: number) {
 	if (!value) return fallback;
@@ -70,8 +78,17 @@ async function handleApiFetch(request: Request, env: WorkerEnv) {
 
 const worker = {
 	fetch: handleApiFetch,
-	async scheduled(_controller, env) {
-		await runHuggingFaceDailyPapersIngestion(createDatabaseContext(env.DB));
+	async scheduled(controller, env) {
+		const database = createDatabaseContext(env.DB);
+		if (controller.cron === INGESTION_CRON)
+			await runHuggingFaceDailyPapersIngestion(database);
+		await runNotificationDelivery(database, {
+			push: pushSenderFrom({
+				publicKey: env.VAPID_PUBLIC_KEY,
+				privateKey: env.VAPID_PRIVATE_KEY,
+				subject: env.ALLOWED_ORIGIN,
+			}),
+		});
 	},
 } satisfies ExportedHandler<WorkerEnv>;
 

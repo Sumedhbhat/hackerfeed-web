@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as FavoritesRouteImport } from './routes/favorites'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PapersRouteImport } from './routes/papers'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RssRouteImport } from './routes/rss'
@@ -33,6 +34,11 @@ const AnalyticsRoute = AnalyticsRouteImport.update({
 const FavoritesRoute = FavoritesRouteImport.update({
   id: '/favorites',
   path: '/favorites',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PapersRoute = PapersRouteImport.update({
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
   '/favorites': typeof FavoritesRoute
+  '/notifications': typeof NotificationsRoute
   '/papers': typeof PapersRoute
   '/profile': typeof ProfileRoute
   '/rss': typeof RssRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
   '/favorites': typeof FavoritesRoute
+  '/notifications': typeof NotificationsRoute
   '/papers': typeof PapersRoute
   '/profile': typeof ProfileRoute
   '/rss': typeof RssRoute
@@ -100,6 +108,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
   '/favorites': typeof FavoritesRoute
+  '/notifications': typeof NotificationsRoute
   '/papers': typeof PapersRoute
   '/profile': typeof ProfileRoute
   '/rss': typeof RssRoute
@@ -114,6 +123,7 @@ export interface FileRouteTypes {
     | '/'
     | '/analytics'
     | '/favorites'
+    | '/notifications'
     | '/papers'
     | '/profile'
     | '/rss'
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/'
     | '/analytics'
     | '/favorites'
+    | '/notifications'
     | '/papers'
     | '/profile'
     | '/rss'
@@ -138,6 +149,7 @@ export interface FileRouteTypes {
     | '/'
     | '/analytics'
     | '/favorites'
+    | '/notifications'
     | '/papers'
     | '/profile'
     | '/rss'
@@ -151,6 +163,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnalyticsRoute: typeof AnalyticsRoute
   FavoritesRoute: typeof FavoritesRoute
+  NotificationsRoute: typeof NotificationsRoute
   PapersRoute: typeof PapersRoute
   ProfileRoute: typeof ProfileRoute
   RssRoute: typeof RssRoute
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/favorites'
       fullPath: '/favorites'
       preLoaderRoute: typeof FavoritesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/papers': {
@@ -239,6 +259,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnalyticsRoute: AnalyticsRoute,
   FavoritesRoute: FavoritesRoute,
+  NotificationsRoute: NotificationsRoute,
   PapersRoute: PapersRoute,
   ProfileRoute: ProfileRoute,
   RssRoute: RssRoute,

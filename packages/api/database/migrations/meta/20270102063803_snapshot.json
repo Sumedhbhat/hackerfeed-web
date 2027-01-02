@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "270abfa1-f5ed-42c1-81cd-b0860e7e455d",
-  "prevId": "ec9e7a75-1c04-4d35-b0c9-e98d812acb6c",
+  "id": "df179f87-05d4-486b-bcb9-2089b18ba2cd",
+  "prevId": "f125cfa5-adc7-4f3f-bdd5-88933cbfa4ae",
   "tables": {
     "activity_events": {
       "name": "activity_events",
@@ -507,6 +507,257 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "notification_schedules": {
+      "name": "notification_schedules",
+      "columns": {
+        "appUserId": {
+          "name": "appUserId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nextDigestAt": {
+          "name": "nextDigestAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "lastDigestDate": {
+          "name": "lastDigestDate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "digestCursor": {
+          "name": "digestCursor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "instantSince": {
+          "name": "instantSince",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "notification_schedules_next_digest_at_idx": {
+          "name": "notification_schedules_next_digest_at_idx",
+          "columns": [
+            "nextDigestAt"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "notification_schedules_appUserId_app_users_id_fk": {
+          "name": "notification_schedules_appUserId_app_users_id_fk",
+          "tableFrom": "notification_schedules",
+          "tableTo": "app_users",
+          "columnsFrom": [
+            "appUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "notifications": {
+      "name": "notifications",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "appUserId": {
+          "name": "appUserId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "dedupeKey": {
+          "name": "dedupeKey",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "editionDate": {
+          "name": "editionDate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "paperCount": {
+          "name": "paperCount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "readAt": {
+          "name": "readAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "notifications_app_user_id_created_at_idx": {
+          "name": "notifications_app_user_id_created_at_idx",
+          "columns": [
+            "appUserId",
+            "createdAt"
+          ],
+          "isUnique": false
+        },
+        "notifications_created_at_idx": {
+          "name": "notifications_created_at_idx",
+          "columns": [
+            "createdAt"
+          ],
+          "isUnique": false
+        },
+        "notifications_appUserId_dedupeKey_unique": {
+          "name": "notifications_appUserId_dedupeKey_unique",
+          "columns": [
+            "appUserId",
+            "dedupeKey"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "notifications_appUserId_app_users_id_fk": {
+          "name": "notifications_appUserId_app_users_id_fk",
+          "tableFrom": "notifications",
+          "tableTo": "app_users",
+          "columnsFrom": [
+            "appUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "notifications_kind_check": {
+          "name": "notifications_kind_check",
+          "value": "\"notifications\".\"kind\" in ('new_papers', 'daily_digest')"
+        }
+      }
+    },
+    "push_subscriptions": {
+      "name": "push_subscriptions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "appUserId": {
+          "name": "appUserId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "push_subscriptions_endpoint_unique": {
+          "name": "push_subscriptions_endpoint_unique",
+          "columns": [
+            "endpoint"
+          ],
+          "isUnique": true
+        },
+        "push_subscriptions_app_user_id_created_at_idx": {
+          "name": "push_subscriptions_app_user_id_created_at_idx",
+          "columns": [
+            "appUserId",
+            "createdAt"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "push_subscriptions_appUserId_app_users_id_fk": {
+          "name": "push_subscriptions_appUserId_app_users_id_fk",
+          "tableFrom": "push_subscriptions",
+          "tableTo": "app_users",
+          "columnsFrom": [
+            "appUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "paper_favorites": {
       "name": "paper_favorites",
       "columns": {
@@ -775,6 +1026,13 @@
           "name": "hf_daily_paper_entries_paper_id_idx",
           "columns": [
             "paperId"
+          ],
+          "isUnique": false
+        },
+        "hf_daily_paper_entries_created_at_idx": {
+          "name": "hf_daily_paper_entries_created_at_idx",
+          "columns": [
+            "createdAt"
           ],
           "isUnique": false
         },
@@ -1561,6 +1819,112 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "user_settings": {
+      "name": "user_settings",
+      "columns": {
+        "appUserId": {
+          "name": "appUserId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "theme": {
+          "name": "theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "paletteId": {
+          "name": "paletteId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "chatProvider": {
+          "name": "chatProvider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "paperNotifications": {
+          "name": "paperNotifications",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "digestTime": {
+          "name": "digestTime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "timeZone": {
+          "name": "timeZone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "user_settings_paper_notifications_idx": {
+          "name": "user_settings_paper_notifications_idx",
+          "columns": [
+            "paperNotifications"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "user_settings_appUserId_app_users_id_fk": {
+          "name": "user_settings_appUserId_app_users_id_fk",
+          "tableFrom": "user_settings",
+          "tableTo": "app_users",
+          "columnsFrom": [
+            "appUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "user_settings_theme_check": {
+          "name": "user_settings_theme_check",
+          "value": "\"user_settings\".\"theme\" in ('light', 'dark', 'auto')"
+        },
+        "user_settings_chat_provider_check": {
+          "name": "user_settings_chat_provider_check",
+          "value": "\"user_settings\".\"chatProvider\" in ('chatgpt', 'claude', 'perplexity', 'grok')"
+        },
+        "user_settings_paper_notifications_check": {
+          "name": "user_settings_paper_notifications_check",
+          "value": "\"user_settings\".\"paperNotifications\" in ('off', 'instant', 'digest')"
+        },
+        "user_settings_digest_time_check": {
+          "name": "user_settings_digest_time_check",
+          "value": "(\"user_settings\".\"digestTime\" glob '[01][0-9]:[0-5][0-9]' or \"user_settings\".\"digestTime\" glob '2[0-3]:[0-5][0-9]')"
+        }
+      }
     },
     "app_users": {
       "name": "app_users",
