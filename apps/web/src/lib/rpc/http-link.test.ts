@@ -31,7 +31,7 @@ describe("one call", () => {
 		const { client } = clientAnswering(() =>
 			Response.json({ error: "Unauthorized" }, { status: 401 }),
 		);
-		const error = await client.account.me().catch((cause) => cause);
+		const error = await client.settings.get().catch((cause) => cause);
 
 		expect(classifyApiError(error)).toEqual({
 			kind: "known",
@@ -99,7 +99,7 @@ describe("calls made together", () => {
 		);
 
 		const results = await Promise.allSettled([
-			client.account.me(),
+			client.settings.get(),
 			client.palettes.list(),
 		]);
 

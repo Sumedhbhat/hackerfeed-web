@@ -1,0 +1,38 @@
+name: Check pull request
+description: Fail unless the pull request is still open against the base branch, from this repository, at the given commit.
+inputs:
+  number:
+    description: Pull request number
+    required: true
+  commit:
+    description: Commit the pull request's head must still be at
+    required: true
+  base:
+    description: Branch the pull request must target
+    default: master
+  token:
+    description: Token with pull-requests read access
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        NUMBER: ${{ inputs.number }}
+        COMMIT: ${{ inputs.commit }}
+        BASE: ${{ inputs.base }}
+      run: |
+        pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER")
+        field() { jq -r "$1 // \"\"" <<<"$pr"; }
+
+        state=$(field .state)
+        base=$(field .base.ref)
+        repo=$(field .head.repo.full_name)
+        head=$(field .head.sha)
+
+        fail() { echo "::error::Pull request #$NUMBER $1"; exit 1; }
+        [ "$state" = open ] || fail "is $state"
+        [ "$base" = "$BASE" ] || fail "targets $base, not $BASE"
+        [ "$repo" = "$GITHUB_REPOSITORY" ] || fail "comes from ${repo:-a deleted repository}"
+        [ "$head" = "$COMMIT" ] || fail "moved from $COMMIT to $head"

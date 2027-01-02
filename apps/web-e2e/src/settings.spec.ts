@@ -63,7 +63,7 @@ test("a new palette is previewed, saved, selected, and can be deleted again", as
 	).toBeVisible();
 
 	await ui.button({ name: "Save palette" }).click();
-	const toast = ui.region({ name: "Notifications" });
+	const toast = ui.region({ name: "Notifications", exact: true });
 	await expect(toast).toContainText("Saved Plum");
 	await expect(ui.button({ name: "New palette" })).toBeFocused();
 	await expect(ui.button({ name: "Plum", exact: true })).toHaveAttribute(
@@ -102,7 +102,7 @@ test("editing a palette saves the change and keeps it selected", async ({
 	await accentField.press("Enter");
 	await ui.button({ name: "Save palette" }).click();
 
-	await expect(ui.region({ name: "Notifications" })).toContainText(
+	await expect(ui.region({ name: "Notifications", exact: true })).toContainText(
 		"Saved Dusk",
 	);
 	await expect(ui.button({ name: "Dusk", exact: true })).toHaveAttribute(

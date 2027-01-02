@@ -4,12 +4,10 @@ import {
 	DEFAULT_PALETTE,
 	MAX_PALETTES_PER_USER,
 } from "@hackerfeed/entity-state/appearance";
-import { palettes, userPreferences } from "@hackerfeed/entity-state/tables";
+import { palettes } from "@hackerfeed/entity-state/tables";
 import { describe, expect } from "vitest";
 import { INTEGRATION, test } from "./support/test";
 import { SUNSET as sunset } from "./support/world";
-
-const unknownPaletteId = "3f0e7c0a-5b0e-4f43-9d0b-1c2d3e4f5a6b";
 
 describe("appearance access", () => {
 	test(
@@ -17,9 +15,7 @@ describe("appearance access", () => {
 		INTEGRATION,
 		async ({ api }) => {
 			for (const [path, method] of [
-				["account.me", "GET"],
 				["palettes.list", "GET"],
-				["preferences.update", "POST"],
 				["palettes.create", "POST"],
 				["palettes.update", "POST"],
 				["palettes.delete", "POST"],
@@ -30,94 +26,6 @@ describe("appearance access", () => {
 				);
 				expect(response.status).toBe(401);
 			}
-		},
-	);
-});
-
-describe("preferences", () => {
-	test(
-		"answer with the defaults, unsaved, for a reader who never chose",
-		INTEGRATION,
-		async ({ api, database }) => {
-			expect(await api.as("user_reader").account.me()).toEqual({
-				preferences: {
-					mode: "auto",
-					palette: DEFAULT_PALETTE,
-					chatProvider: "chatgpt",
-					saved: false,
-				},
-			});
-			expect(await database.select().from(userPreferences).all()).toEqual([]);
-		},
-	);
-
-	test(
-		"save a mode without touching the palette, and the other way round",
-		INTEGRATION,
-		async ({ api }) => {
-			const reader = api.as("user_reader");
-
-			await reader.preferences.update({ paletteId: "ember" });
-			const account = await reader.preferences.update({ mode: "dark" });
-
-			expect(account.preferences).toMatchObject({
-				mode: "dark",
-				palette: { id: "ember", builtIn: true },
-				chatProvider: "chatgpt",
-				saved: true,
-			});
-			expect(await reader.account.me()).toEqual(account);
-		},
-	);
-
-	test(
-		"save a chat provider without touching the look",
-		INTEGRATION,
-		async ({ api }) => {
-			const reader = api.as("user_reader");
-
-			await reader.preferences.update({ mode: "dark" });
-			const account = await reader.preferences.update({
-				chatProvider: "claude",
-			});
-
-			expect(account.preferences).toEqual({
-				mode: "dark",
-				palette: DEFAULT_PALETTE,
-				chatProvider: "claude",
-				saved: true,
-			});
-		},
-	);
-
-	test(
-		"are each reader's own",
-		INTEGRATION,
-		async ({ world: { alice, bob } }) => {
-			await bob.client.preferences.update({ mode: "auto" });
-
-			expect((await alice.client.account.me()).preferences).toEqual({
-				mode: alice.preferences.mode,
-				palette: { ...alice.palette, id: alice.paletteId, builtIn: false },
-				chatProvider: alice.preferences.chatProvider,
-				saved: true,
-			});
-			expect((await bob.client.account.me()).preferences).toMatchObject({
-				mode: "auto",
-				palette: { id: bob.preferences.paletteId, builtIn: true },
-			});
-		},
-	);
-
-	test(
-		"answer NOT_FOUND for a palette the reader can't use",
-		INTEGRATION,
-		async ({ api }) => {
-			await expect(
-				api
-					.as("user_reader")
-					.preferences.update({ paletteId: unknownPaletteId }),
-			).rejects.toMatchObject({ code: "NOT_FOUND" });
 		},
 	);
 });
@@ -190,7 +98,9 @@ describe("palettes", () => {
 			const theirs = alice.paletteId ?? "";
 
 			await expect(
-				bob.client.preferences.update({ paletteId: theirs }),
+				bob.client.settings.update({
+					changes: [{ name: "palette", value: theirs }],
+				}),
 			).rejects.toMatchObject({ code: "NOT_FOUND" });
 			await expect(
 				bob.client.palettes.update({
@@ -201,7 +111,7 @@ describe("palettes", () => {
 			).rejects.toMatchObject({ code: "NOT_FOUND" });
 			await bob.client.palettes.delete({ id: theirs });
 
-			expect((await alice.client.account.me()).preferences).toMatchObject({
+			expect(await alice.client.settings.get()).toMatchObject({
 				palette: { ...sunset, id: theirs, builtIn: false },
 			});
 		},
@@ -213,10 +123,10 @@ describe("palettes", () => {
 		async ({ world: { alice } }) => {
 			await alice.client.palettes.delete({ id: alice.paletteId ?? "" });
 
-			expect((await alice.client.account.me()).preferences).toEqual({
-				mode: alice.preferences.mode,
+			expect(await alice.client.settings.get()).toMatchObject({
+				theme: alice.settings.theme,
 				palette: DEFAULT_PALETTE,
-				chatProvider: alice.preferences.chatProvider,
+				chatProvider: alice.settings.chatProvider,
 				saved: true,
 			});
 		},
@@ -227,7 +137,7 @@ describe("palettes", () => {
 		INTEGRATION,
 		async ({ api, database }) => {
 			const reader = api.as("user_reader");
-			await reader.account.me();
+			await reader.settings.get();
 			const owner = await appUserIdOf(database, "user_reader");
 			const [first, ...rest] = Array.from(
 				{ length: MAX_PALETTES_PER_USER },

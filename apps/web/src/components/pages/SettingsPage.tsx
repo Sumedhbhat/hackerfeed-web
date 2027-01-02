@@ -4,6 +4,7 @@ import { Panel } from "@hackerfeed/ui/atoms/Panel";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { AppearanceSettings } from "#/components/organisms/settings/AppearanceSettings";
 import { ChatProviderSettings } from "#/components/organisms/settings/ChatProviderSettings";
+import { NotificationSettings } from "#/components/organisms/settings/NotificationSettings";
 
 export function SettingsPage() {
 	return (
@@ -15,6 +16,7 @@ export function SettingsPage() {
 					</Heading>
 					<AppearanceSettings />
 					<ChatProviderSettings />
+					<NotificationSettings />
 				</Stack>
 			</Panel>
 		</PageContainer>
