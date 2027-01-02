@@ -1,0 +1,37 @@
+name: Mint preview token
+description: Create a Cloudflare token that can upload only the dev web Worker for five minutes, and return it sealed.
+inputs:
+  pull-request:
+    description: Pull request number, used in the token's name
+    required: true
+  account-id:
+    description: Cloudflare account ID
+    required: true
+  minter:
+    description: Cloudflare token that can create tokens
+    required: true
+  key:
+    description: Key that seals the token for the upload job
+    required: true
+outputs:
+  id:
+    description: The token's ID, for revoking it
+    value: ${{ steps.mint.outputs.id }}
+  sealed:
+    description: The token, sealed with the key
+    value: ${{ steps.mint.outputs.sealed }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+
+    - id: mint
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/../src/mint.ts"
+      env:
+        PULL_REQUEST: ${{ inputs.pull-request }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.account-id }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.minter }}
+        PREVIEW_TOKEN_KEY: ${{ inputs.key }}

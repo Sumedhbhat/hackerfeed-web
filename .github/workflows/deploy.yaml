@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: Reconcile every resource, e.g. to re-mint a token deleted by hand
+        description: Reconcile every resource, e.g. after a change made by hand
         type: boolean
         default: false
   push:

@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import { WEB_ASSETS } from "./src/cloudflare/workers.ts";
 import { stages } from "./src/stages.ts";
 
-// Runs on pull requests with the preview token only. State stays on the
+// Runs on pull requests with a five-minute upload token only. State stays on the
 // runner: an uploaded version is immutable, so there is nothing to update or
 // tear down later.
 export default Alchemy.Stack(

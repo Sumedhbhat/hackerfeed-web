@@ -1,5 +1,6 @@
 import type * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Provider from "alchemy/Provider";
+import { Random } from "alchemy/Random";
 import type { ResourceClass } from "alchemy/Resource";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -30,7 +31,7 @@ vi.mock("@alchemy.run/cloudflare", async (load) => {
 					}),
 				),
 				Provider.succeed(cf.D1.Database, inert),
-				Provider.succeed(cf.ApiToken.AccountApiToken, inert),
+				Provider.succeed(Random, inert),
 				Provider.succeed(cf.Worker as unknown as ResourceClass<Worker>, {
 					...inert,
 					lookup: ({ name }) =>
