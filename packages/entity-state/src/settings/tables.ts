@@ -1,5 +1,11 @@
 import { sql } from "drizzle-orm";
-import { check, index, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+	check,
+	index,
+	integer,
+	sqliteTable,
+	text,
+} from "drizzle-orm/sqlite-core";
 import { themeModes } from "../appearance/models";
 import { chatProviderIds } from "../chat-providers/models";
 import { notificationModes } from "../notifications/models";
@@ -21,6 +27,7 @@ export const userSettings = sqliteTable(
 		paperNotifications: text({ enum: notificationModes }),
 		digestTime: text(),
 		timeZone: text(),
+		cardView: integer({ mode: "boolean" }),
 		updatedAt: text().notNull().default(sql`CURRENT_TIMESTAMP`),
 	},
 	(table) => [

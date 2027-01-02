@@ -12,6 +12,7 @@ export const demoSettings: UserSettings = {
 	paperNotifications: null,
 	digestTime: null,
 	timeZone: null,
+	cardView: null,
 	updatedAt: sqliteAt("09:00:00"),
 };
 

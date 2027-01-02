@@ -74,11 +74,15 @@ function FavoritesProbe() {
 	return (
 		<div>
 			<p data-testid="count">{favorites.count}</p>
+			<p data-testid="ready">{String(favorites.ready)}</p>
 			<button
 				type="button"
 				onClick={() => favorites.toggleFavorite(makeStory({ id: 30 }))}
 			>
 				save story
+			</button>
+			<button type="button" onClick={favorites.clearAllFavorites}>
+				clear
 			</button>
 			<ul>
 				{favorites.getFavorites().map((story) => (
@@ -205,5 +209,119 @@ describe("useFavorites backend source of truth", () => {
 			),
 		);
 		expect(screen.getByTestId("count").textContent).toBe("0");
+	});
+
+	it("waits for a pending save before removing the same story", async () => {
+		authMock.user = { id: "workos-use-favorites-serial" };
+		let finishAdd: () => void = () => undefined;
+		apiMock.add.mockReturnValue(
+			new Promise<void>((resolve) => {
+				finishAdd = resolve;
+			}),
+		);
+
+		render(<FavoritesProbe />);
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
+		fireEvent.click(ui.button({ name: "save story" }));
+		fireEvent.click(ui.button({ name: "save story" }));
+
+		expect(screen.getByTestId("count").textContent).toBe("0");
+		expect(apiMock.remove).not.toHaveBeenCalled();
+		await act(async () => finishAdd());
+		await waitFor(() =>
+			expect(apiMock.remove).toHaveBeenCalledWith({ hnStoryId: 30 }),
+		);
+	});
+
+	it("stays not ready while the saved list loads, even after a save", async () => {
+		authMock.user = { id: "workos-use-favorites-ready" };
+		let finishList: (stories: HackerNewsStoryRecord[]) => void = () =>
+			undefined;
+		apiMock.list.mockReturnValue(
+			new Promise<HackerNewsStoryRecord[]>((resolve) => {
+				finishList = resolve;
+			}),
+		);
+
+		render(<FavoritesProbe />);
+		await waitFor(() => expect(apiMock.list).toHaveBeenCalled());
+		fireEvent.click(ui.button({ name: "save story" }));
+
+		expect(screen.getByTestId("ready").textContent).toBe("false");
+		await act(async () => finishList([]));
+		expect(screen.getByTestId("ready").textContent).toBe("true");
+	});
+
+	it("leaves a story absent when its save and the removal after it both fail", async () => {
+		authMock.user = { id: "workos-use-favorites-both-fail" };
+		apiMock.add.mockRejectedValue(new Error("offline"));
+		apiMock.remove.mockRejectedValue(new Error("offline"));
+
+		render(<FavoritesProbe />);
+		await waitFor(() =>
+			expect(screen.getByTestId("ready").textContent).toBe("true"),
+		);
+		fireEvent.click(ui.button({ name: "save story" }));
+		fireEvent.click(ui.button({ name: "save story" }));
+
+		await waitFor(() => expect(reportErrorMock).toHaveBeenCalledTimes(2));
+		expect(screen.getByTestId("count").textContent).toBe("0");
+	});
+
+	it("puts a story back where it was, still viewed, when its removal fails", async () => {
+		authMock.user = { id: "workos-use-favorites-remove-fails" };
+		apiMock.list.mockResolvedValue([
+			makeStory({ id: 1, title: "Newest" }),
+			{
+				...makeStory({ id: 30, title: "Middle" }),
+				lastViewedAt: new Date("2026-11-21T08:00:00Z"),
+			},
+			makeStory({ id: 2, title: "Oldest" }),
+		]);
+		apiMock.remove.mockRejectedValue(new Error("offline"));
+
+		render(<FavoritesProbe />);
+		await screen.findByText("Newest");
+		fireEvent.click(ui.button({ name: "save story" }));
+		expect(screen.getByTestId("count").textContent).toBe("2");
+
+		await waitFor(() =>
+			expect(ui.all.listitem().map((item) => item.textContent)).toEqual([
+				"Newest",
+				"Middle (viewed 2026-11-21)",
+				"Oldest",
+			]),
+		);
+	});
+
+	it("clears after earlier saves and before later ones", async () => {
+		authMock.user = { id: "workos-use-favorites-clear-order" };
+		const sent: string[] = [];
+		let finishFirst: () => void = () => undefined;
+		apiMock.add.mockImplementation(() => {
+			sent.push("add");
+			return sent.length > 1
+				? Promise.resolve()
+				: new Promise<void>((resolve) => {
+						finishFirst = resolve;
+					});
+		});
+		apiMock.clear.mockImplementation(async () => {
+			sent.push("clear");
+		});
+
+		render(<FavoritesProbe />);
+		await waitFor(() =>
+			expect(screen.getByTestId("ready").textContent).toBe("true"),
+		);
+		fireEvent.click(ui.button({ name: "save story" }));
+		fireEvent.click(ui.button({ name: "clear" }));
+		expect(screen.getByTestId("count").textContent).toBe("0");
+		fireEvent.click(ui.button({ name: "save story" }));
+		expect(sent).toEqual(["add"]);
+
+		await act(async () => finishFirst());
+		await waitFor(() => expect(sent).toEqual(["add", "clear", "add"]));
+		expect(screen.getByTestId("count").textContent).toBe("1");
 	});
 });
