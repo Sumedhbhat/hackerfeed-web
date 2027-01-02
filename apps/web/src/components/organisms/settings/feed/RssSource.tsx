@@ -1,6 +1,5 @@
 import type { RssFeed } from "@hackerfeed/entity-state/rss-feeds";
 import { Button } from "@hackerfeed/ui/atoms/Button";
-import { ExternalLink } from "@hackerfeed/ui/atoms/Link";
 import { Row } from "@hackerfeed/ui/atoms/Row";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { ConfirmButton } from "@hackerfeed/ui/molecules/ConfirmButton";
@@ -33,11 +32,9 @@ export function RssSource({ feed }: { feed: RssFeed }) {
 		>
 			<Stack gap="xs">
 				<StoryMeta
+					domain={getHostname(feed.siteUrl ?? feed.url)}
 					trailing={
 						<>
-							<ExternalLink href={feed.siteUrl ?? feed.url}>
-								{getHostname(feed.siteUrl ?? feed.url)}
-							</ExternalLink>
 							<span>
 								{feed.itemCount} {feed.itemCount === 1 ? "post" : "posts"}
 							</span>

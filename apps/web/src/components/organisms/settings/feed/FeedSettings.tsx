@@ -80,7 +80,7 @@ function FeedSources() {
 						onClick={() => refresh.mutate(feeds.data)}
 					>
 						<RefreshCw size={15} aria-hidden="true" />
-						{refresh.isPending ? "Refreshing…" : "Refresh all RSS feeds"}
+						{refresh.isPending ? "Refreshing…" : "Refresh all"}
 					</Button>
 				) : null}
 			</Row>
