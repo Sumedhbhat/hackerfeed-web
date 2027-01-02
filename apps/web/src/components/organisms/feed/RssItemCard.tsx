@@ -7,27 +7,23 @@ import { Text } from "@hackerfeed/ui/atoms/Text";
 import { ChatLink } from "@hackerfeed/ui/molecules/ChatLink";
 import { FeedRow } from "@hackerfeed/ui/molecules/FeedRow";
 import { StoryMeta } from "@hackerfeed/ui/molecules/StoryMeta";
+import { Rss } from "lucide-react";
 import { useChatProvider } from "#/hooks/useAppearance";
-import {
-	buildRssItemChatUrl,
-	formatDateAge,
-	getHostname,
-} from "#/lib/rss/display";
+import { buildRssItemChatUrl, formatDateAge } from "#/lib/rss/display";
 
 export function RssItemCard({
 	item,
-	showFeed = true,
+	showSummary,
 }: {
 	item: RssItem;
-	/** Off inside a feed's own group, where its name is the heading. */
-	showFeed?: boolean;
+	showSummary: boolean;
 }) {
 	const { chatProvider } = useChatProvider();
 
 	return (
 		<FeedRow
 			title={
-				<Heading level={showFeed ? 2 : 3} size="row">
+				<Heading level={2} size="row">
 					{item.url ? (
 						<ExternalLink href={item.url} variant="card">
 							{item.title}
@@ -40,11 +36,11 @@ export function RssItemCard({
 			meta={
 				<Stack gap="sm">
 					<StoryMeta
-						domain={showFeed ? item.feedTitle : getHostname(item.url)}
-						age={formatDateAge(item.publishedAt)}
+						source={{ icon: Rss, name: item.feedTitle }}
+						age={formatDateAge(item.postedAt)}
 						by={item.author}
 					/>
-					{item.summary ? (
+					{showSummary && item.summary ? (
 						<Text tone="soft" relaxed>
 							{item.summary}
 						</Text>

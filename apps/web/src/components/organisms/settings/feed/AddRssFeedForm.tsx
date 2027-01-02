@@ -3,7 +3,6 @@ import { Button } from "@hackerfeed/ui/atoms/Button";
 import { Card } from "@hackerfeed/ui/atoms/Card";
 import { Field, FieldError, FieldLabel } from "@hackerfeed/ui/atoms/Field";
 import { Heading } from "@hackerfeed/ui/atoms/Heading";
-import { PanelSection } from "@hackerfeed/ui/atoms/PanelSection";
 import { Row } from "@hackerfeed/ui/atoms/Row";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { Text } from "@hackerfeed/ui/atoms/Text";
@@ -55,7 +54,7 @@ function FeedPreview({
 					<Text size="xs" tone="soft">
 						Connection works
 					</Text>
-					<Heading level={3} size="small" id="rss-preview-heading">
+					<Heading level={4} size="small" id="rss-preview-heading">
 						{preview.title}
 					</Heading>
 					<StoryMeta
@@ -151,11 +150,11 @@ export function AddRssFeedForm() {
 	}
 
 	return (
-		<PanelSection aria-labelledby="rss-add-heading">
+		<section aria-labelledby="rss-add-heading">
 			<Stack gap="md">
 				<Stack gap="sm">
-					<IconHeading icon={Plus} id="rss-add-heading">
-						Add a feed
+					<IconHeading icon={Plus} level={3} id="rss-add-heading">
+						Add an RSS feed
 					</IconHeading>
 					<Text tone="soft" relaxed>
 						Paste the address of an RSS or Atom feed. HackerFeed checks the
@@ -218,10 +217,10 @@ export function AddRssFeedForm() {
 				{added ? (
 					<InlineNotice
 						boxed
-						message={`Added ${added}. Its posts are in the RSS tab on Stories.`}
+						message={`Added ${added}. Its posts are in your feed on Stories.`}
 					/>
 				) : null}
 			</Stack>
-		</PanelSection>
+		</section>
 	);
 }

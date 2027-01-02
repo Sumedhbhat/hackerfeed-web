@@ -2,6 +2,7 @@ import {
 	BUILT_IN_PALETTES,
 	DEFAULT_PALETTE,
 } from "@hackerfeed/entity-state/appearance";
+import { DEFAULT_FEED_SETTINGS } from "@hackerfeed/entity-state/feed";
 import type { Settings } from "@hackerfeed/entity-state/settings";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
@@ -40,6 +41,7 @@ const account = (settings: Partial<Settings>): Settings => ({
 	chatProvider: "chatgpt",
 	paperNotifications: "off",
 	digestTime: "08:00",
+	...DEFAULT_FEED_SETTINGS,
 	timeZone: null,
 	saved: true,
 	...settings,

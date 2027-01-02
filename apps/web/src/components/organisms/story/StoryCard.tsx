@@ -11,7 +11,7 @@ import { WideText } from "@hackerfeed/ui/atoms/WideText";
 import { ChatLink } from "@hackerfeed/ui/molecules/ChatLink";
 import { FeedRow } from "@hackerfeed/ui/molecules/FeedRow";
 import { StoryMeta } from "@hackerfeed/ui/molecules/StoryMeta";
-import { Bookmark, MessageSquare } from "lucide-react";
+import { Bookmark, MessageSquare, Newspaper } from "lucide-react";
 import { useChatProvider } from "#/hooks/useAppearance";
 import { useFavorites } from "#/hooks/useFavorites";
 import { useViewActivity } from "#/hooks/useViewActivity";
@@ -29,9 +29,15 @@ import {
 type StoryCardProps = {
 	story: ViewedStoryRecord;
 	markSaved?: boolean;
+	/** Name Hacker News as the source, where other sources show too. */
+	showSource?: boolean;
 };
 
-export function StoryCard({ story, markSaved = true }: StoryCardProps) {
+export function StoryCard({
+	story,
+	markSaved = true,
+	showSource = false,
+}: StoryCardProps) {
 	const { isFavorited, toggleFavorite } = useFavorites();
 	const { recordStoryView } = useViewActivity();
 	const { chatProvider } = useChatProvider();
@@ -92,6 +98,9 @@ export function StoryCard({ story, markSaved = true }: StoryCardProps) {
 			}
 			meta={
 				<StoryMeta
+					source={
+						showSource ? { icon: Newspaper, name: "Hacker News" } : undefined
+					}
 					domain={story.url ? getStoryDomain(story.url) : null}
 					score={story.score}
 					by={story.by}

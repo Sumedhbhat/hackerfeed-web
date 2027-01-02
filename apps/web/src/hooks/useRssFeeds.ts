@@ -29,7 +29,11 @@ export function useRssItems() {
 function useInvalidateRss() {
 	const { user } = useAuthSession();
 	const queryClient = useQueryClient();
-	return () => queryClient.invalidateQueries({ queryKey: rssKey(user?.id) });
+	return () =>
+		queryClient.invalidateQueries({
+			queryKey: rssKey(user?.id),
+			refetchType: "all",
+		});
 }
 
 export function useCheckRssFeed() {
@@ -60,6 +64,24 @@ export function useRefreshRssFeeds() {
 			if (failed) throw failed.reason;
 		},
 		meta: { errorMessage: "Sorry, we couldn't refresh your feeds." },
+		onSettled: invalidate,
+	});
+}
+
+export function useSetRssFeedEnabled() {
+	const { user } = useAuthSession();
+	const queryClient = useQueryClient();
+	const queryKey = [...rssKey(user?.id), "list"];
+	const invalidate = useInvalidateRss();
+	return useMutation({
+		mutationFn: ({ id, enabled }: Pick<RssFeed, "id" | "enabled">) =>
+			getApiClient().rssFeeds.update({ feedId: id, enabled }),
+		onMutate: async ({ id, enabled }) => {
+			await queryClient.cancelQueries({ queryKey });
+			queryClient.setQueryData<RssFeed[]>(queryKey, (feeds) =>
+				feeds?.map((feed) => (feed.id === id ? { ...feed, enabled } : feed)),
+			);
+		},
 		onSettled: invalidate,
 	});
 }

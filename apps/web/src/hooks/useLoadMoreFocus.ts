@@ -11,8 +11,9 @@ export function useLoadMoreFocus(listId: string, count: number) {
 		firstNewRef.current = null;
 		focusFirstIn(document.getElementById(listId)?.children[firstNew]);
 	}, [count, listId]);
-	return (loadMore: () => void) => () => {
-		firstNewRef.current = count;
-		loadMore();
-	};
+	return (loadMore: () => void, firstNew = count) =>
+		() => {
+			firstNewRef.current = firstNew;
+			loadMore();
+		};
 }

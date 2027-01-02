@@ -1,293 +1,216 @@
+import { DEFAULT_FEED_SETTINGS } from "@hackerfeed/entity-state/feed";
+import type { RssItem } from "@hackerfeed/entity-state/rss-feeds";
+import { ui } from "@hackerfeed/ui/testing/roles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
 	screen,
-	waitFor,
 } from "@testing-library/react";
-import React, { Suspense } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", async () => ({
 	createLink: (await import("#/test/createLinkMock")).createLinkMock,
-	Link: ({
-		to,
-		children,
-		...rest
-	}: {
-		to: string;
-		children: React.ReactNode;
-		[key: string]: unknown;
-	}) => React.createElement("a", { href: to, ...rest }, children),
+}));
+vi.mock("#/hooks/useAuthSession", () => ({
+	useAuthSession: () => ({ isLoading: false, user: { id: "reader" } }),
 }));
 
-const mockUseSuspenseQuery = vi.fn();
-const mockUseSuspenseQueries = vi.fn();
-
-vi.mock("@tanstack/react-query", async (importOriginal) => {
-	const original =
-		await importOriginal<typeof import("@tanstack/react-query")>();
-	return {
-		...original,
-		useSuspenseQuery: (...args: unknown[]) => mockUseSuspenseQuery(...args),
-		useSuspenseQueries: (...args: unknown[]) => mockUseSuspenseQueries(...args),
-	};
-});
-
-vi.mock("#/hooks/useAuthSession", () => ({
-	useAuthSession: () => ({
-		isLoading: false,
-		user: null,
+const { getJson, listItems, settings } = vi.hoisted(() => ({
+	getJson: vi.fn(),
+	listItems: vi.fn(),
+	settings: vi.fn(),
+}));
+vi.mock("@hackerfeed/runtime/http", () => ({
+	http: {
+		get: async (url: string) => Response.json(await getJson(url)),
+	},
+}));
+vi.mock("#/lib/rpc/client", () => ({
+	getApiClient: () => ({
+		settings: { get: settings },
+		rssFeeds: { items: listItems },
+		favorites: { list: async () => [] },
+		views: { storiesLastViewed: async () => [] },
 	}),
 }));
 
-import { ui } from "@hackerfeed/ui/testing/roles";
 import { FeedPage } from "#/components/pages/FeedPage";
+import { feedStoryIdsQueryOptions } from "#/lib/hacker-news/queries";
 
-function readyIdsQuery(ids: number[]) {
-	return {
-		data: ids,
-		refetch: vi.fn(),
-	};
-}
+const HOUR_MS = 3_600_000;
+const hoursAgo = (hours: number) => Date.now() - hours * HOUR_MS;
 
-const emptyIdsQuery = {
-	data: [] as number[],
-	refetch: vi.fn(),
-};
-
-function storyResult(id: number) {
-	return {
-		data: {
-			by: "user",
-			descendants: 5,
+/** Story `id` was posted `100 - id` hours ago. */
+function serveHackerNews(ids: number[]) {
+	getJson.mockImplementation(async (url: string) => {
+		const id = Number(/item\/(\d+)/.exec(url)?.[1]);
+		if (!id) return ids;
+		return {
 			id,
-			score: 100,
-			text: null,
-			time: 1_700_000_000,
+			type: "story",
 			title: `Story ${id}`,
-			type: "story" as const,
 			url: `https://example.com/${id}`,
-			kids: [],
-		},
-	};
+			time: Math.floor(hoursAgo(100 - id) / 1000),
+		};
+	});
 }
 
-function Wrapper({ children }: { children: React.ReactNode }) {
-	return (
-		<QueryClientProvider client={new QueryClient()}>
-			<Suspense fallback={<div data-testid="suspense-fallback" />}>
-				{children}
-			</Suspense>
-		</QueryClientProvider>
+const post = (title: string, hours: number): RssItem => ({
+	id: title,
+	feedId: "blog",
+	feedTitle: "A Blog",
+	title,
+	url: null,
+	summary: `About ${title}`,
+	author: null,
+	postedAt: new Date(hoursAgo(hours)),
+});
+
+function open() {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedPage />
+		</QueryClientProvider>,
 	);
+	return client;
 }
+
+const titles = () =>
+	ui
+		.within(ui.list({ name: "Stories" }))
+		.queryAll.heading({ level: 2 })
+		.map((heading) => heading.textContent);
 
 beforeEach(() => {
-	vi.clearAllMocks();
-	localStorage.clear();
+	settings.mockResolvedValue({ ...DEFAULT_FEED_SETTINGS });
+	listItems.mockResolvedValue([]);
 });
-
 afterEach(() => {
 	cleanup();
-	localStorage.clear();
+	vi.resetAllMocks();
 });
 
-describe("feed tabs", () => {
-	beforeEach(() => {
-		const ids = [1, 2];
-		mockUseSuspenseQuery.mockReturnValue(readyIdsQuery(ids));
-		mockUseSuspenseQueries.mockReturnValue(ids.map(storyResult));
-	});
+it("mixes both sources newest first, whatever Hacker News ranks higher", async () => {
+	serveHackerNews([90, 99, 95]);
+	listItems.mockResolvedValue([post("Fresh post", 3), post("Old post", 50)]);
+	open();
 
-	it("renders all three feed tabs", () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		expect(ui.tab({ name: /top/i })).toBeDefined();
-		expect(ui.tab({ name: /new/i })).toBeDefined();
-		expect(ui.tab({ name: /best/i })).toBeDefined();
-	});
-
-	it("'Top' tab is active (aria-selected=true) by default", () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		const topBtn = ui.tab({ name: /^top$/i });
-		expect(topBtn.getAttribute("aria-selected")).toBe("true");
-	});
-
-	it("'New' and 'Best' tabs are inactive (aria-selected=false) by default", () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		const newBtn = ui.tab({ name: /^new$/i });
-		const bestBtn = ui.tab({ name: /^best$/i });
-		expect(newBtn.getAttribute("aria-selected")).toBe("false");
-		expect(bestBtn.getAttribute("aria-selected")).toBe("false");
-	});
+	await screen.findByText("Story 90");
+	expect(titles()).toEqual([
+		"Story 99",
+		"Fresh post",
+		"Story 95",
+		"Story 90",
+		"Old post",
+	]);
+	expect(screen.getAllByText("Hacker News")).toHaveLength(3);
+	expect(screen.getAllByText("A Blog")).toHaveLength(2);
 });
 
-describe("tab switching", () => {
-	beforeEach(() => {
-		const ids = [1, 2];
-		mockUseSuspenseQuery.mockReturnValue(readyIdsQuery(ids));
-		mockUseSuspenseQueries.mockReturnValue(ids.map(storyResult));
-	});
+it("shows Hacker News without waiting for RSS", async () => {
+	serveHackerNews([99]);
+	listItems.mockReturnValue(new Promise(() => {}));
+	open();
 
-	it("clicking 'New' makes it the active tab", () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		fireEvent.click(ui.tab({ name: /^new$/i }));
-
-		expect(ui.tab({ name: /^new$/i }).getAttribute("aria-selected")).toBe(
-			"true",
-		);
-	});
-
-	it("clicking 'Best' makes it the active tab", () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		fireEvent.click(ui.tab({ name: /^best$/i }));
-
-		expect(ui.tab({ name: /^best$/i }).getAttribute("aria-selected")).toBe(
-			"true",
-		);
-	});
-
-	const requestedFeeds = () =>
-		new Set(
-			mockUseSuspenseQuery.mock.calls.map(([options]) => options.queryKey[2]),
-		);
-
-	it("loads a feed straight away when its tab is opened", () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		expect(requestedFeeds()).toEqual(new Set(["top"]));
-
-		fireEvent.click(ui.tab({ name: /^new$/i }));
-
-		expect(requestedFeeds()).toEqual(new Set(["top", "new"]));
-	});
-
-	it("loads the other feeds once the page is idle", async () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		await waitFor(() =>
-			expect(requestedFeeds()).toEqual(new Set(["top", "new", "best"])),
-		);
-	});
-
-	it("switching tab deactivates the previously active tab", () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		fireEvent.click(ui.tab({ name: /^new$/i }));
-
-		expect(ui.tab({ name: /^top$/i }).getAttribute("aria-selected")).toBe(
-			"false",
-		);
-	});
-
-	it("switching to 'New' deactivates other tabs", () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		fireEvent.click(ui.tab({ name: /^new$/i }));
-
-		expect(ui.tab({ name: /^top$/i }).getAttribute("aria-selected")).toBe(
-			"false",
-		);
-		expect(ui.tab({ name: /^best$/i }).getAttribute("aria-selected")).toBe(
-			"false",
-		);
-	});
-
-	it("switching to 'Best' deactivates other tabs", () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		fireEvent.click(ui.tab({ name: /^best$/i }));
-
-		expect(ui.tab({ name: /^top$/i }).getAttribute("aria-selected")).toBe(
-			"false",
-		);
-		expect(ui.tab({ name: /^new$/i }).getAttribute("aria-selected")).toBe(
-			"false",
-		);
-	});
-
-	it("switching back to 'Top' reactivates it", () => {
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		fireEvent.click(ui.tab({ name: /^new$/i }));
-		fireEvent.click(ui.tab({ name: /^top$/i }));
-
-		expect(ui.tab({ name: /^top$/i }).getAttribute("aria-selected")).toBe(
-			"true",
-		);
-	});
+	expect(await screen.findByText("Story 99")).toBeDefined();
 });
 
-describe("empty state", () => {
-	it("renders the empty state panel when the feed returns no IDs", () => {
-		mockUseSuspenseQuery.mockReturnValue(emptyIdsQuery);
-		mockUseSuspenseQueries.mockReturnValue([]);
+it("keeps what's on screen in place when more is loaded", async () => {
+	serveHackerNews(Array.from({ length: 30 }, (_, index) => 99 - index));
+	listItems.mockResolvedValue([post("Fresh post", 3), post("Later post", 20)]);
+	open();
+	await ui.find.button({ name: "Load 12 more" });
+	const before = titles();
+	expect(before).toHaveLength(12);
 
-		render(<FeedPage />, { wrapper: Wrapper });
+	fireEvent.click(ui.button({ name: "Load 12 more" }));
 
-		// Activity renders all three panes in the DOM (hidden ones get display:none),
-		// so use getAllBy* and assert at least one match.
-		expect(screen.getAllByText(/nothing here yet/i).length).toBeGreaterThan(0);
-		expect(ui.all.button({ name: /refresh feed/i }).length).toBeGreaterThan(0);
-	});
+	await ui.find.button({ name: "Load 8 more" });
+	expect(titles().slice(0, 12)).toEqual(before);
+	expect(titles()).toHaveLength(24);
 });
 
-describe("error state", () => {
-	it("renders the reporting boundary fallback when a feed query throws", () => {
-		const consoleError = vi
-			.spyOn(console, "error")
-			.mockImplementation(() => undefined);
-		mockUseSuspenseQuery.mockImplementation(() => {
-			throw new Error("feed unavailable");
-		});
+it("offers newer stories instead of inserting them", async () => {
+	serveHackerNews([98, 97]);
+	const client = open();
+	await screen.findByText("Story 97");
 
-		render(<FeedPage />, { wrapper: Wrapper });
+	serveHackerNews([99, 98, 97]);
+	await act(() =>
+		client.refetchQueries({
+			queryKey: feedStoryIdsQueryOptions("top").queryKey,
+		}),
+	);
+	expect(titles()).toEqual(["Story 98", "Story 97"]);
 
-		expect(screen.getByText("Feed unavailable")).toBeDefined();
-		expect(ui.button({ name: /retry/i })).toBeDefined();
-		consoleError.mockRestore();
-	});
+	fireEvent.click(await ui.find.button({ name: "Show 1 new story" }));
+	await screen.findByText("Story 99");
+	expect(titles()).toEqual(["Story 99", "Story 98", "Story 97"]);
 });
 
-describe("ready state", () => {
-	it("renders story titles when feed and items resolve successfully", () => {
-		const ids = [101, 102];
-		mockUseSuspenseQuery.mockReturnValue(readyIdsQuery(ids));
-		mockUseSuspenseQueries.mockReturnValue(ids.map(storyResult));
-
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		// Activity renders all three panes in DOM; use getAllBy* variants.
-		expect(screen.getAllByText("Story 101").length).toBeGreaterThan(0);
-		expect(screen.getAllByText("Story 102").length).toBeGreaterThan(0);
+it("takes its stories from the chosen Hacker News view", async () => {
+	serveHackerNews([99]);
+	settings.mockResolvedValue({
+		...DEFAULT_FEED_SETTINGS,
+		hackerNewsView: "best",
 	});
+	open();
 
-	it("shows 'Load N more' button when there are more stories than the initial page", () => {
-		// Create more IDs than PAGE_SIZE (12) so "Load more" appears.
-		const ids = Array.from({ length: 20 }, (_, i) => i + 1);
-		mockUseSuspenseQuery.mockReturnValue(readyIdsQuery(ids));
-		// Only the first 12 stories resolve (PAGE_SIZE).
-		const firstPage = ids.slice(0, 12).map(storyResult);
-		mockUseSuspenseQueries.mockReturnValue(firstPage);
+	await vi.waitFor(() =>
+		expect(getJson).toHaveBeenCalledWith(
+			expect.stringContaining("/beststories.json"),
+		),
+	);
+});
 
-		render(<FeedPage />, { wrapper: Wrapper });
-
-		expect(ui.all.button({ name: /load \d+ more/i }).length).toBeGreaterThan(0);
+it("shows only RSS, without summaries, when the reader chose that", async () => {
+	settings.mockResolvedValue({
+		...DEFAULT_FEED_SETTINGS,
+		hackerNews: false,
+		feedSummaries: false,
 	});
+	serveHackerNews([99]);
+	listItems.mockResolvedValue([post("Fresh post", 3)]);
+	open();
 
-	it("does not show 'Load more' when all stories fit on the first page", () => {
-		const ids = [301, 302, 303];
-		mockUseSuspenseQuery.mockReturnValue(readyIdsQuery(ids));
-		mockUseSuspenseQueries.mockReturnValue(ids.map(storyResult));
+	await vi.waitFor(() => expect(titles()).toEqual(["Fresh post"]));
+	expect(screen.queryByText("About Fresh post")).toBeNull();
+});
 
-		render(<FeedPage />, { wrapper: Wrapper });
+it("points an empty feed to its settings", async () => {
+	settings.mockResolvedValue({ ...DEFAULT_FEED_SETTINGS, hackerNews: false });
+	open();
 
-		expect(ui.queryAll.button({ name: /load \d+ more/i })).toHaveLength(0);
-	});
+	expect(await screen.findByText("Your feed is empty.")).toBeDefined();
+	expect(screen.getByText(/Hacker News is off/)).toBeDefined();
+});
+
+it("keeps RSS posts when Hacker News fails, and can retry", async () => {
+	getJson.mockRejectedValue(new Error("down"));
+	listItems.mockResolvedValue([post("Fresh post", 3)]);
+	open();
+
+	expect(
+		await screen.findByText("Couldn't load everything from Hacker News."),
+	).toBeDefined();
+	expect(titles()).toEqual(["Fresh post"]);
+
+	serveHackerNews([99]);
+	fireEvent.click(ui.button({ name: "Retry" }));
+	await screen.findByText("Story 99");
+	expect(titles()).toEqual(["Story 99", "Fresh post"]);
+});
+
+it("says so when no source answers", async () => {
+	getJson.mockRejectedValue(new Error("down"));
+	listItems.mockRejectedValue(new Error("down"));
+	open();
+
+	expect(await screen.findByText("Couldn't load your feed.")).toBeDefined();
 });

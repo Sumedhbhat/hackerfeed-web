@@ -28,12 +28,14 @@ createFrom({
 });
 ```
 
-- `hn-stories.ts` and `hn-comments.ts`: the Top, New and Best feeds, each an
-  array of `createFrom` calls in the order the feed shows, as
+- `hn-stories.ts` and `hn-comments.ts`: the Top, New and Best rankings, each an
+  array of `createFrom` calls in ranking order, as
   `HackerNewsStoryRecord` and `HackerNewsCommentRecord` from
   `@hackerfeed/entity-state/hacker-news`. Show HN and Ask HN
   posts are the same story type made from the `showHn` or `askHn` template.
-  A story in two feeds is declared once above the lists. Every story and
+  A story in two rankings is declared once above the lists. The feed is newest
+  first, so the demo API dates items by id: the higher, the later, ending a few
+  minutes ago. Every story and
   comment arrives after a simulated network delay (`DEMO_ITEM_LATENCY_MS` in
   `src/lib/hacker-news/demo-api.ts`), so previews and e2e tests show the same
   loading states readers see.

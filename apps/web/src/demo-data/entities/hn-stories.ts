@@ -6,10 +6,10 @@ import { topStoriesSecond } from "./hn-top-stories-second";
 
 export type { HnThread };
 
-// Item ids come from one counter, so the lists are built in this order.
+// Item ids come from one counter, so the lists are built oldest first.
+export const bestStories: HnThread[] = best();
 export const topStories: HnThread[] = [
 	...topStoriesFirst(),
 	...topStoriesSecond(),
 ];
 export const newStories: HnThread[] = latest();
-export const bestStories: HnThread[] = best();

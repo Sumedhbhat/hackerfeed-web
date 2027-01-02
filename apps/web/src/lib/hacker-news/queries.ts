@@ -1,3 +1,4 @@
+import type { HackerNewsView } from "@hackerfeed/entity-state/feed";
 import type {
 	HackerNewsCommentRecord,
 	HackerNewsStoryRecord,
@@ -10,12 +11,6 @@ const HACKER_NEWS_API_BASE_URL = "https://hacker-news.firebaseio.com/v0";
 const DEFAULT_FEED_STORY_LIMIT = 12;
 
 export const PAGE_SIZE = 12;
-
-export enum HackerNewsFeedKey {
-	Top = "top",
-	New = "new",
-	Best = "best",
-}
 
 type HackerNewsStoryResponse = {
 	by?: string;
@@ -34,7 +29,7 @@ type HackerNewsStoryResponse = {
 };
 
 type FeedStoriesResult = {
-	feed: HackerNewsFeedKey;
+	feed: HackerNewsView;
 	ids: number[];
 	stories: HackerNewsStoryRecord[];
 };
@@ -164,7 +159,7 @@ function normalizeComment(
 }
 
 export async function fetchFeedStoryIds(
-	feed: HackerNewsFeedKey,
+	feed: HackerNewsView,
 	signal?: AbortSignal,
 ): Promise<number[]> {
 	return normalizeStoryIds(
@@ -185,7 +180,7 @@ export async function fetchStory(
 }
 
 export async function fetchFeedStories(
-	feed: HackerNewsFeedKey,
+	feed: HackerNewsView,
 	{
 		limit = DEFAULT_FEED_STORY_LIMIT,
 		signal,
@@ -221,7 +216,7 @@ export async function fetchFeedStories(
 	};
 }
 
-export function feedStoryIdsQueryOptions(feed: HackerNewsFeedKey) {
+export function feedStoryIdsQueryOptions(feed: HackerNewsView) {
 	return queryOptions({
 		queryKey: ["hacker-news", "feed", feed, "ids"],
 		queryFn: ({ signal }) => fetchFeedStoryIds(feed, signal),
@@ -257,7 +252,7 @@ export function commentQueryOptions(commentId: number) {
 }
 
 export function feedStoriesQueryOptions(
-	feed: HackerNewsFeedKey,
+	feed: HackerNewsView,
 	limit = DEFAULT_FEED_STORY_LIMIT,
 ) {
 	return queryOptions({

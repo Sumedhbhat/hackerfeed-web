@@ -142,10 +142,11 @@ describe("demo Hacker News items", () => {
 
 	it("is served by the app in demo builds", async () => {
 		vi.stubEnv("VITE_DEMO_DATA", "true");
-		const { fetchComment, fetchFeedStoryIds, fetchStory, HackerNewsFeedKey } =
-			await import("#/lib/hacker-news/queries");
+		const { fetchComment, fetchFeedStoryIds, fetchStory } = await import(
+			"#/lib/hacker-news/queries"
+		);
 
-		expect(await fetchFeedStoryIds(HackerNewsFeedKey.Top)).toEqual(feeds.top);
+		expect(await fetchFeedStoryIds("top")).toEqual(feeds.top);
 		const fetched = await Promise.all(
 			items.map((item) =>
 				item.type === "story" ? fetchStory(item.id) : fetchComment(item.id),

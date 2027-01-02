@@ -40,7 +40,7 @@ export const DEMO_FEEDS: DemoFeed[] = [
 				title: "Running SQLite at the edge without losing writes",
 				summary:
 					"Replicating a single-writer database across regions, and the two places it still surprised us.",
-				hoursAgo: 20,
+				hoursAgo: 9,
 				author: "Mira Okafor",
 			},
 			{
@@ -56,6 +56,22 @@ export const DEMO_FEEDS: DemoFeed[] = [
 				summary:
 					"Why queues that never say no eventually say it all at once, and how to design for it.",
 				hoursAgo: 96,
+			},
+			{
+				slug: "cache-invalidation",
+				title: "Cache invalidation, four ways, with the bugs each one brings",
+				summary:
+					"TTL, versioned keys, events and leases: what broke for us under each, and which we kept.",
+				hoursAgo: 240,
+				author: "Mira Okafor",
+			},
+			{
+				slug: "raft-from-memory",
+				title: "Writing Raft from memory, then checking it against the paper",
+				summary:
+					"The three details everyone forgets, found by a test that reorders messages.",
+				hoursAgo: 1080,
+				author: "Mira Okafor",
 			},
 		],
 	},
@@ -79,7 +95,15 @@ export const DEMO_FEEDS: DemoFeed[] = [
 				title: "How to read an ablation table without fooling yourself",
 				summary:
 					"A checklist for the table every paper has, and the questions it rarely answers.",
-				hoursAgo: 30,
+				hoursAgo: 7,
+				author: "Theo Lindqvist",
+			},
+			{
+				slug: "evaluation-leakage",
+				title: "When your benchmark is already in the training data",
+				summary:
+					"Three cheap checks for leakage, run on two popular evaluation sets.",
+				hoursAgo: 26,
 				author: "Theo Lindqvist",
 			},
 			{
