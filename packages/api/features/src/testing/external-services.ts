@@ -95,6 +95,70 @@ export const DEFAULT_EDITION = [
 	dailyPapersEntry({ arxivId: "2606.00002", title: "Second Paper" }),
 ];
 
+type PostedStory = {
+	hnStoryId: number;
+	title: string;
+	url: string | null;
+	points: number;
+	commentCount: number;
+	postedAt: Date;
+};
+
+export function createFakeHackerNewsSearch() {
+	const posted: PostedStory[] = [];
+	const failures: number[] = [];
+	const requests: Request[] = [];
+
+	function bounds(filters: string) {
+		const bound = (name: string, op: string) => {
+			const match = new RegExp(`${name}${op}(\\d+)`).exec(filters);
+			return match?.[1] === undefined ? undefined : Number(match[1]);
+		};
+		return {
+			from: bound("created_at_i", ">=") ?? 0,
+			to: bound("created_at_i", "<") ?? Number.POSITIVE_INFINITY,
+			minPoints: bound("points", ">=") ?? 0,
+		};
+	}
+
+	return {
+		requests,
+		post(...stories: PostedStory[]) {
+			posted.push(...stories);
+		},
+		failNext(status: number) {
+			failures.push(status);
+		},
+		handle(request: Request): Response | undefined {
+			const url = new URL(request.url);
+			if (url.hostname !== "hn.algolia.com") return undefined;
+			if (url.pathname !== "/api/v1/search_by_date") {
+				return Response.json({ error: "Not found" }, { status: 404 });
+			}
+			requests.push(request);
+			const status = failures.shift();
+			if (status) return Response.json({ error: "Unavailable" }, { status });
+			const { from, to, minPoints } = bounds(
+				url.searchParams.get("numericFilters") ?? "",
+			);
+			const hits = posted
+				.filter((story) => {
+					const seconds = Math.floor(story.postedAt.getTime() / 1000);
+					return seconds >= from && seconds < to && story.points >= minPoints;
+				})
+				.map((story) => ({
+					objectID: String(story.hnStoryId),
+					title: story.title,
+					url: story.url,
+					points: story.points,
+					num_comments: story.commentCount,
+					created_at_i: Math.floor(story.postedAt.getTime() / 1000),
+				}));
+			return Response.json({ hits });
+		},
+	};
+}
+
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 type ExternalService = { handle(request: Request): Response | undefined };

@@ -1,5 +1,5 @@
 import { Skeleton } from "@autoskeleton/react";
-import type { Notification } from "@hackerfeed/entity-state/notifications";
+import type { PaperNotification } from "@hackerfeed/entity-state/notifications";
 import { Button, ButtonLink } from "@hackerfeed/ui/atoms/Button";
 import { TextLink } from "@hackerfeed/ui/atoms/Link";
 import { PageContainer } from "@hackerfeed/ui/atoms/PageContainer";
@@ -9,13 +9,15 @@ import { Text } from "@hackerfeed/ui/atoms/Text";
 import { EmptyState } from "@hackerfeed/ui/molecules/EmptyState";
 import { NotificationRow } from "@hackerfeed/ui/molecules/NotificationRow";
 import { PageHeader } from "@hackerfeed/ui/molecules/PageHeader";
-import { CalendarClock, FileText, Settings } from "lucide-react";
+import { CalendarClock, FileText, Settings, TrendingUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { StoryAlertItem } from "#/components/organisms/alerts/StoryAlertItem";
+import { useFeatureFlag } from "#/hooks/useFeatureFlags";
 import { useNotificationInbox } from "#/hooks/useNotifications";
 import { formatEditionDate } from "#/lib/dates/edition";
 import { deviceTimeZone, formatInZone } from "#/lib/notifications/time";
 
-const PLACEHOLDERS: Notification[] = ["a", "b"].map((id) => ({
+const PLACEHOLDERS: PaperNotification[] = ["a", "b"].map((id) => ({
 	id,
 	kind: "new_papers",
 	editionDate: "2026-01-01",
@@ -27,17 +29,17 @@ const PLACEHOLDERS: Notification[] = ["a", "b"].map((id) => ({
 const papers = (count: number) =>
 	`${count} new ${count === 1 ? "paper" : "papers"}`;
 
-function title(notification: Notification) {
+function title(notification: PaperNotification) {
 	return notification.kind === "daily_digest"
 		? `Your daily digest: ${papers(notification.paperCount)}`
 		: `${papers(notification.paperCount)} just arrived`;
 }
 
-function NotificationItem({
+function PaperNotificationItem({
 	notification,
 	timeZone,
 }: {
-	notification: Notification;
+	notification: PaperNotification;
 	timeZone: string;
 }) {
 	return (
@@ -70,6 +72,7 @@ function NotificationItem({
 export function NotificationsPage() {
 	const { data, isError, refetch, markRead } = useNotificationInbox();
 	const [timeZone] = useState(deviceTimeZone);
+	const storyAlerts = useFeatureFlag("interestAlerts");
 	const newest = data?.items[0]?.createdAt;
 	const hasUnread = (data?.unreadCount ?? 0) > 0;
 
@@ -85,8 +88,14 @@ export function NotificationsPage() {
 			<Stack gap="section">
 				<PageHeader
 					title="Notifications"
-					description={`New research papers, shown in your time zone, ${timeZone.replaceAll("_", " ")}.`}
+					description={`${storyAlerts ? "New research papers and stories on topics you follow" : "New research papers"}, shown in your time zone, ${timeZone.replaceAll("_", " ")}.`}
 				>
+					{storyAlerts ? (
+						<ButtonLink to="/alerts" variant="secondary">
+							<TrendingUp size={15} aria-hidden="true" />
+							Topics
+						</ButtonLink>
+					) : null}
 					<ButtonLink to="/settings" hash="notifications" variant="secondary">
 						<Settings size={15} aria-hidden="true" />
 						Settings
@@ -127,13 +136,21 @@ export function NotificationsPage() {
 								/>
 							) : (
 								<ReadingList aria-label="Notifications">
-									{items.map((notification) => (
-										<NotificationItem
-											key={notification.id}
-											notification={notification}
-											timeZone={timeZone}
-										/>
-									))}
+									{items.map((notification) =>
+										notification.kind === "story_alert" ? (
+											<StoryAlertItem
+												key={notification.id}
+												notification={notification}
+												timeZone={timeZone}
+											/>
+										) : (
+											<PaperNotificationItem
+												key={notification.id}
+												notification={notification}
+												timeZone={timeZone}
+											/>
+										),
+									)}
 								</ReadingList>
 							)
 						}

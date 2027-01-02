@@ -143,6 +143,7 @@
         "@hackerfeed/api-database": "workspace:*",
         "@hackerfeed/entity-state": "workspace:*",
         "@hackerfeed/runtime": "workspace:*",
+        "@orpc/server": "1.16.6",
         "drizzle-orm": "^0.45.3",
         "zod": "^4.6.5",
       },

@@ -76,10 +76,11 @@ describe("the inbox", () => {
 			const inbox = await alice.client.notifications.list();
 
 			expect(inbox.unreadCount).toBe(2);
-			expect(inbox.items.map((item) => item.editionDate)).toEqual([
-				"2026-06-22",
-				"2026-06-21",
-			]);
+			expect(
+				inbox.items.map((item) =>
+					item.kind === "story_alert" ? null : item.editionDate,
+				),
+			).toEqual(["2026-06-22", "2026-06-21"]);
 		},
 	);
 
@@ -97,7 +98,7 @@ describe("the inbox", () => {
 
 			expect(
 				(await alice.client.notifications.list()).items.map((item) => [
-					item.editionDate,
+					item.kind === "story_alert" ? null : item.editionDate,
 					item.read,
 				]),
 			).toEqual([
