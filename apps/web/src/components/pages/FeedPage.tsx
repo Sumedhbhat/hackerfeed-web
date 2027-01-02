@@ -5,6 +5,7 @@ import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { Tab, TabList, TabPanel, Tabs } from "@hackerfeed/ui/atoms/Tabs";
 import { PageHeader } from "@hackerfeed/ui/molecules/PageHeader";
 import * as Sentry from "@sentry/react";
+import { QueryErrorResetBoundary } from "@tanstack/react-query";
 import { Activity, Suspense, useEffect, useState } from "react";
 import { FeedError } from "#/components/organisms/feed/FeedError";
 import { FeedPane, FeedStories } from "#/components/organisms/feed/FeedPane";
@@ -66,29 +67,37 @@ export function FeedPage() {
 						<TabPanel key={feed.key} value={feed.key} keepMounted>
 							{openedFeeds.has(feed.key) && (
 								<Activity mode={activeFeed === feed.key ? "visible" : "hidden"}>
-									<Sentry.ErrorBoundary
-										fallback={({ resetError }) => (
-											<FeedError feed={feed} onRetry={resetError} />
-										)}
-									>
-										<Suspense
-											fallback={
-												<Skeleton
-													placeholder={STORY_PLACEHOLDERS}
-													label="Loading stories"
+									<QueryErrorResetBoundary>
+										{({ reset }) => (
+											<Sentry.ErrorBoundary
+												onReset={reset}
+												fallback={({ resetError }) => (
+													<FeedError feed={feed} onRetry={resetError} />
+												)}
+											>
+												<Suspense
+													fallback={
+														<Skeleton
+															placeholder={STORY_PLACEHOLDERS}
+															label="Loading stories"
+														>
+															{(stories) => (
+																<FeedStories
+																	feed={feed.key}
+																	stories={stories}
+																/>
+															)}
+														</Skeleton>
+													}
 												>
-													{(stories) => (
-														<FeedStories feed={feed.key} stories={stories} />
-													)}
-												</Skeleton>
-											}
-										>
-											<FeedPane
-												feed={feed.key}
-												prefetchNextBatch={activeFeed === feed.key}
-											/>
-										</Suspense>
-									</Sentry.ErrorBoundary>
+													<FeedPane
+														feed={feed.key}
+														prefetchNextBatch={activeFeed === feed.key}
+													/>
+												</Suspense>
+											</Sentry.ErrorBoundary>
+										)}
+									</QueryErrorResetBoundary>
 								</Activity>
 							)}
 						</TabPanel>
