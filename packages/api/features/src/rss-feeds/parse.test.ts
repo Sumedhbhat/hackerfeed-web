@@ -316,6 +316,14 @@ describe("a feed's encoding", () => {
 		expect(decodeFeed(latin1(text), contentType)).toBe(text);
 	});
 
+	test("is UTF-8 with its byte order mark, whatever the response's charset", () => {
+		const bytes = new TextEncoder().encode("\ufeff<rss>Caf\u00e9</rss>");
+
+		expect(decodeFeed(bytes, "text/xml; charset=ISO-8859-1")).toBe(
+			"<rss>Caf\u00e9</rss>",
+		);
+	});
+
 	test.each([null, "text/xml; charset=nonsense"])(
 		"is UTF-8 when the content type is %s",
 		(contentType) => {

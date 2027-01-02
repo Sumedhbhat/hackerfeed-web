@@ -50,6 +50,8 @@ export function decodeFeed(bytes: Uint8Array, contentType: string | null) {
 		return new TextDecoder("utf-16le").decode(bytes);
 	if (bytes[0] === 0xfe && bytes[1] === 0xff)
 		return new TextDecoder("utf-16be").decode(bytes);
+	if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)
+		return new TextDecoder().decode(bytes);
 	const declaration = new TextDecoder("latin1").decode(bytes.subarray(0, 200));
 	const charset =
 		/charset\s*=\s*["']?([\w.:-]+)/i.exec(contentType ?? "")?.[1] ??
