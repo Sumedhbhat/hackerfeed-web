@@ -3,6 +3,7 @@ import { PageContainer } from "@hackerfeed/ui/atoms/PageContainer";
 import { Panel } from "@hackerfeed/ui/atoms/Panel";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { AppearanceSettings } from "#/components/organisms/settings/AppearanceSettings";
+import { CardViewSettings } from "#/components/organisms/settings/CardViewSettings";
 import { ChatProviderSettings } from "#/components/organisms/settings/ChatProviderSettings";
 import { NotificationSettings } from "#/components/organisms/settings/NotificationSettings";
 
@@ -15,6 +16,7 @@ export function SettingsPage() {
 						Settings
 					</Heading>
 					<AppearanceSettings />
+					<CardViewSettings />
 					<ChatProviderSettings />
 					<NotificationSettings />
 				</Stack>

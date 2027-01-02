@@ -13,6 +13,7 @@ import { FeedError } from "#/components/organisms/feed/FeedError";
 import { FeedPane } from "#/components/organisms/feed/FeedPane";
 import { feedTabs } from "#/components/organisms/feed/feedTabs";
 import { StoryDeck } from "#/components/organisms/feed/StoryDeck";
+import { useCardView } from "#/hooks/useCardView";
 import { useHistoryEntryState } from "#/hooks/useHistoryEntryState";
 import { HackerNewsFeedKey, PAGE_SIZE } from "#/lib/hacker-news/queries";
 
@@ -23,7 +24,12 @@ export function FeedPage() {
 		"feed",
 		HackerNewsFeedKey.Top,
 	);
-	const [view, setView] = useHistoryEntryState<FeedView>("feed:view", "list");
+	const { cardView = false } = useCardView();
+	const [chosenView, setView] = useHistoryEntryState<FeedView>(
+		"feed:view",
+		"list",
+	);
+	const view = cardView ? chosenView : "list";
 	const [openedFeeds, setOpenedFeeds] = useState(() => new Set([activeFeed]));
 
 	function openFeed(feed: HackerNewsFeedKey) {
@@ -52,21 +58,23 @@ export function FeedPage() {
 									</Tab>
 								))}
 							</TabList>
-							<ToggleGroup
-								layout="segmented"
-								value={view}
-								onValueChange={setView}
-								aria-label="View"
-							>
-								<ToggleGroupItem variant="segment" value="list">
-									<Icon icon={List} />
-									List
-								</ToggleGroupItem>
-								<ToggleGroupItem variant="segment" value="cards">
-									<Icon icon={GalleryVerticalEnd} />
-									Cards
-								</ToggleGroupItem>
-							</ToggleGroup>
+							{cardView ? (
+								<ToggleGroup
+									layout="segmented"
+									value={view}
+									onValueChange={setView}
+									aria-label="View"
+								>
+									<ToggleGroupItem variant="segment" value="list">
+										<Icon icon={List} />
+										List
+									</ToggleGroupItem>
+									<ToggleGroupItem variant="segment" value="cards">
+										<Icon icon={GalleryVerticalEnd} />
+										Cards
+									</ToggleGroupItem>
+								</ToggleGroup>
+							) : null}
 						</Row>
 					</PageHeader>
 

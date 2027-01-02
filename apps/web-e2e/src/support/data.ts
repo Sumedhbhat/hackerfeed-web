@@ -7,7 +7,7 @@ const stories = new Map(threads.map(({ story }) => [story.id, story]));
 const kids = new Map(items.map((item) => [item.id, item.kids]));
 const feed = (name: string) =>
 	feeds[name].map((id) => stories.get(id) as Story);
-const topStories = feed("top");
+export const topStories = feed("top");
 
 export const threadStory = topStories.find((story) =>
 	story.kids.some((kid) => kids.get(kid)?.length),
