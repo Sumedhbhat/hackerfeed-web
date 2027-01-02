@@ -17,10 +17,8 @@ import { useViewActivity } from "#/hooks/useViewActivity";
 import {
 	formatShortAge,
 	formatStoryAge,
-	getDiscussionUrl,
 	getStoryDomain,
 	getStoryTitle,
-	isDiscussionPost,
 	splitPostKind,
 	stripHtml,
 } from "#/lib/hacker-news/display";
@@ -79,19 +77,15 @@ export function StoryDeck({ feed }: { feed: HackerNewsFeedKey }) {
 			});
 		}
 		if (direction !== "up") return;
-		if (isDiscussionPost(story)) {
+		if (story.url) {
+			recordStoryView(story, "read");
+			window.open(story.url, "_blank", "noopener,noreferrer");
+		} else {
 			recordStoryView(story, "discussion_opened");
 			void navigate({
 				to: "/story/$storyId",
 				params: { storyId: story.id },
 			});
-		} else {
-			recordStoryView(story, "read");
-			window.open(
-				story.url ?? getDiscussionUrl(story.id),
-				"_blank",
-				"noopener,noreferrer",
-			);
 		}
 	}
 
