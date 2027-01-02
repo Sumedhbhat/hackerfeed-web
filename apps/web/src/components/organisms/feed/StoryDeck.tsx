@@ -9,9 +9,9 @@ import {
 } from "@hackerfeed/ui/molecules/SwipeDeck";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import { type HandledStory, useDeckHistory } from "#/hooks/useDeckHistory";
 import { useFavorites } from "#/hooks/useFavorites";
 import { useFeed } from "#/hooks/useFeed";
-import { useHistoryEntryState } from "#/hooks/useHistoryEntryState";
 import { useStoriesLastViewed } from "#/hooks/useStoriesLastViewed";
 import { useViewActivity } from "#/hooks/useViewActivity";
 import {
@@ -26,22 +26,13 @@ import type { HackerNewsFeedKey } from "#/lib/hacker-news/queries";
 
 const REFILL_BELOW = 5;
 
-type Handled = {
-	story: HackerNewsStoryRecord;
-	direction: SwipeDirection;
-	savedHere: boolean;
-};
-
 export function StoryDeck({ feed }: { feed: HackerNewsFeedKey }) {
 	const { displayedIds, storyQueries, hasMore, loadMore } = useFeed(feed);
 	const lastViewed = useStoriesLastViewed(displayedIds);
 	const { ready, isFavorited, toggleFavorite } = useFavorites();
 	const { recordStoryView } = useViewActivity();
 	const navigate = useNavigate();
-	const [handled, setHandled] = useHistoryEntryState<Handled[]>(
-		`feed:${feed}:handled`,
-		[],
-	);
+	const [handled, setHandled] = useDeckHistory(feed);
 
 	const handledIds = new Set(handled.map((entry) => entry.story.id));
 	const stories = new Map<number, HackerNewsStoryRecord>();
@@ -68,7 +59,11 @@ export function StoryDeck({ feed }: { feed: HackerNewsFeedKey }) {
 		const story = stories.get(Number(key));
 		if (!story) return;
 		const saving = direction === "right" && !isFavorited(story.id);
-		const entry: Handled = { story, direction, savedHere: saving && ready };
+		const entry: HandledStory = {
+			story,
+			direction,
+			savedHere: saving && ready,
+		};
 		setHandled((current) => [...current, entry]);
 		if (saving) {
 			void toggleFavorite(withViews(story)).then((stored) => {
@@ -145,7 +140,7 @@ export function StoryDeck({ feed }: { feed: HackerNewsFeedKey }) {
 					headingSize="section"
 					description={`${handled.filter((h) => h.direction === "right").length} saved for later.`}
 					action={
-						<Button variant="secondary" onClick={() => setHandled([])}>
+						<Button variant="secondary" onClick={() => setHandled(() => [])}>
 							Go through them again
 						</Button>
 					}
