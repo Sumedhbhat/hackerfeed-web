@@ -137,6 +137,7 @@ export function SwipeDeck({
 	const deckRef = useRef<HTMLElement>(null);
 	const topRef = useRef<HTMLElement>(null);
 	const drag = useRef<{
+		card: string;
 		pointerId: number;
 		x: number;
 		y: number;
@@ -182,9 +183,10 @@ export function SwipeDeck({
 	}
 
 	function onPointerDown(event: PointerEvent<HTMLElement>) {
-		if (event.button !== 0) return;
+		if (event.button !== 0 || !top) return;
 		event.currentTarget.setPointerCapture(event.pointerId);
 		drag.current = {
+			card: top.key,
 			pointerId: event.pointerId,
 			x: event.clientX,
 			y: event.clientY,
@@ -195,9 +197,18 @@ export function SwipeDeck({
 		};
 	}
 
-	function onPointerMove(event: PointerEvent<HTMLElement>) {
+	function dragOf(event: PointerEvent<HTMLElement>) {
 		const current = drag.current;
-		if (!current || current.pointerId !== event.pointerId) return;
+		if (!current || current.pointerId !== event.pointerId) return null;
+		if (current.card === top?.key) return current;
+		drag.current = null;
+		setPull(0, 0, false);
+		return null;
+	}
+
+	function onPointerMove(event: PointerEvent<HTMLElement>) {
+		const current = dragOf(event);
+		if (!current) return;
 		const dx = event.clientX - current.x;
 		const dy = event.clientY - current.y;
 		const elapsed = Math.max(1, event.timeStamp - current.time);
@@ -209,8 +220,8 @@ export function SwipeDeck({
 	}
 
 	function onPointerUp(event: PointerEvent<HTMLElement>) {
-		const current = drag.current;
-		if (!current || current.pointerId !== event.pointerId) return;
+		const current = dragOf(event);
+		if (!current) return;
 		const { dx, dy } = current;
 		const speed =
 			event.timeStamp - current.time > FLICK_WINDOW_MS ? 0 : current.speed;
@@ -227,7 +238,9 @@ export function SwipeDeck({
 	function onKeyDown(event: KeyboardEvent<HTMLElement>) {
 		const direction = KEYS[event.key];
 		if (!direction || !top) return;
+		if (event.altKey || event.ctrlKey || event.metaKey) return;
 		event.preventDefault();
+		if (event.repeat) return;
 		swipe(direction);
 	}
 
