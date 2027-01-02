@@ -1,43 +1,39 @@
-import { z } from "zod";
+import { Schema } from "effect";
 import { hackerNewsStorySchema } from "../favorites/models";
 import { arxivIdSchema } from "../papers/models";
 
-export const storyViewActionSchema = z.enum([
+export const storyViewActionSchema = Schema.Literals([
 	"read",
 	"discussion_opened",
 	"chat_opened",
 ]);
-export type StoryViewAction = z.infer<typeof storyViewActionSchema>;
+export type StoryViewAction = typeof storyViewActionSchema.Type;
 
-export const paperViewActionSchema = z.enum(["read", "chat_opened"]);
-export type PaperViewAction = z.infer<typeof paperViewActionSchema>;
+export const paperViewActionSchema = Schema.Literals(["read", "chat_opened"]);
+export type PaperViewAction = typeof paperViewActionSchema.Type;
 
-export const storyViewInputSchema = z
-	.object({
-		action: storyViewActionSchema,
-		story: hackerNewsStorySchema,
-	})
-	.strict();
+export const storyViewInputSchema = Schema.Struct({
+	action: storyViewActionSchema,
+	story: hackerNewsStorySchema,
+});
 
-export const storiesLastViewedInputSchema = z
-	.object({
-		hnStoryIds: z.array(z.number().int().positive()).max(50),
-	})
-	.strict();
+const hnStoryIdSchema = Schema.Int.check(Schema.isGreaterThan(0));
 
-export const storiesLastViewedOutputSchema = z.array(
-	z.object({
-		hnStoryId: z.number().int().positive(),
-		lastViewedAt: z.date(),
-	}),
+export const storiesLastViewedInputSchema = Schema.Struct({
+	hnStoryIds: Schema.Array(hnStoryIdSchema).check(Schema.isMaxLength(50)),
+});
+
+const storyLastViewedSchema = Schema.Struct({
+	hnStoryId: hnStoryIdSchema,
+	lastViewedAt: Schema.Date,
+});
+export type StoryLastViewed = typeof storyLastViewedSchema.Type;
+
+export const storiesLastViewedOutputSchema = Schema.mutable(
+	Schema.Array(storyLastViewedSchema),
 );
-export type StoryLastViewed = z.infer<
-	typeof storiesLastViewedOutputSchema
->[number];
 
-export const paperViewInputSchema = z
-	.object({
-		action: paperViewActionSchema,
-		arxivId: arxivIdSchema,
-	})
-	.strict();
+export const paperViewInputSchema = Schema.Struct({
+	action: paperViewActionSchema,
+	arxivId: arxivIdSchema,
+});

@@ -1,15 +1,18 @@
-import { z } from "zod";
+import type {
+	notificationListOutputSchema,
+	notificationScheduleSchema,
+	notificationSchema,
+	pushSubscriptionInputSchema,
+} from "./schemas";
 
 export const notificationModes = ["off", "instant", "digest"] as const;
-export const notificationModeSchema = z.enum(notificationModes);
-export type NotificationMode = z.infer<typeof notificationModeSchema>;
+export type NotificationMode = (typeof notificationModes)[number];
 
 export const notificationKinds = ["new_papers", "daily_digest"] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 
-export const digestTimeSchema = z
-	.string()
-	.regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 08:00");
+export const isDigestTime = (value: string) =>
+	/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 export function isTimeZone(value: string): boolean {
 	try {
@@ -20,38 +23,13 @@ export function isTimeZone(value: string): boolean {
 	}
 }
 
-export const timeZoneSchema = z
-	.string()
-	.min(1)
-	.max(64)
-	.refine(isTimeZone, "Unknown time zone");
-
 export const DEFAULT_DIGEST_TIME = "08:00";
 
-export const notificationScheduleSchema = z.object({
-	nextDigestAt: z.iso.datetime().nullable(),
-});
-export type NotificationSchedule = z.infer<typeof notificationScheduleSchema>;
+export type NotificationSchedule = typeof notificationScheduleSchema.Type;
 
-export const notificationSchema = z.object({
-	id: z.string(),
-	kind: z.enum(notificationKinds),
-	editionDate: z.string(),
-	paperCount: z.number().int().nonnegative(),
-	createdAt: z.iso.datetime(),
-	read: z.boolean(),
-});
-export type Notification = z.infer<typeof notificationSchema>;
+export type Notification = typeof notificationSchema.Type;
 
-export const notificationListOutputSchema = z.object({
-	items: z.array(notificationSchema),
-	unreadCount: z.number().int().nonnegative(),
-});
-export type NotificationList = z.infer<typeof notificationListOutputSchema>;
-
-export const markNotificationsReadInputSchema = z
-	.object({ through: z.iso.datetime() })
-	.strict();
+export type NotificationList = typeof notificationListOutputSchema.Type;
 
 export const PUSH_SERVICE_HOSTS = [
 	"fcm.googleapis.com",
@@ -74,12 +52,4 @@ export function isPushServiceEndpoint(endpoint: string): boolean {
 	);
 }
 
-export const pushSubscriptionInputSchema = z
-	.object({
-		endpoint: z
-			.string()
-			.max(2048)
-			.refine(isPushServiceEndpoint, "Not a browser push service"),
-	})
-	.strict();
-export type PushSubscriptionInput = z.infer<typeof pushSubscriptionInputSchema>;
+export type PushSubscriptionInput = typeof pushSubscriptionInputSchema.Type;

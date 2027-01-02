@@ -1,5 +1,6 @@
-import { oc } from "@orpc/contract";
-import { z } from "zod";
+import { RpcGroup } from "effect/rpc";
+import { procedure } from "../errors";
+import { PaperNotFound } from "../papers/contract";
 import {
 	paperViewInputSchema,
 	storiesLastViewedInputSchema,
@@ -7,10 +8,14 @@ import {
 	storyViewInputSchema,
 } from "./models";
 
-export const viewsContract = {
-	story: oc.input(storyViewInputSchema).output(z.void()),
-	storiesLastViewed: oc
-		.input(storiesLastViewedInputSchema)
-		.output(storiesLastViewedOutputSchema),
-	paper: oc.input(paperViewInputSchema).output(z.void()),
-};
+export const viewsRpcs = RpcGroup.make(
+	procedure("views.story", { payload: storyViewInputSchema }),
+	procedure("views.storiesLastViewed", {
+		payload: storiesLastViewedInputSchema,
+		success: storiesLastViewedOutputSchema,
+	}),
+	procedure("views.paper", {
+		payload: paperViewInputSchema,
+		error: PaperNotFound,
+	}),
+);

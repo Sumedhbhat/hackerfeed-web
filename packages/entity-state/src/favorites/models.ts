@@ -1,30 +1,41 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
-export const hackerNewsStorySchema = z.object({
-	by: z.string().nullable(),
-	descendants: z.number().int().nonnegative(),
-	id: z.number().int().positive(),
-	kids: z.array(z.number().int().positive()),
-	score: z.number().int(),
-	text: z.string().nullable(),
-	time: z.number().int().nullable(),
-	title: z.string().nullable(),
-	type: z.literal("story"),
-	url: z.string().nullable(),
+const hnIdSchema = Schema.Int.check(Schema.isGreaterThan(0));
+
+export const hackerNewsStorySchema = Schema.Struct({
+	by: Schema.NullOr(Schema.String),
+	descendants: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+	id: hnIdSchema,
+	kids: Schema.mutable(Schema.Array(hnIdSchema)),
+	score: Schema.Int,
+	text: Schema.NullOr(Schema.String),
+	time: Schema.NullOr(Schema.Int),
+	title: Schema.NullOr(Schema.String),
+	type: Schema.Literal("story"),
+	url: Schema.NullOr(Schema.String),
 });
 
-export const favoriteStoryIdInputSchema = z.object({
-	hnStoryId: z.number().int().positive(),
+export const isHackerNewsStory = Schema.is(hackerNewsStorySchema);
+
+export const favoriteStoryIdInputSchema = Schema.Struct({
+	hnStoryId: hnIdSchema,
 });
 
-export const importLocalFavoritesInputSchema = z.object({
-	stories: z.array(hackerNewsStorySchema),
+export const importLocalFavoritesInputSchema = Schema.Struct({
+	stories: Schema.mutable(Schema.Array(hackerNewsStorySchema)),
 });
 
-export const favoriteStoriesOutputSchema = z.array(
-	hackerNewsStorySchema.extend({ lastViewedAt: z.date().nullable() }),
+export const favoriteStoriesOutputSchema = Schema.mutable(
+	Schema.Array(
+		Schema.Struct({
+			...hackerNewsStorySchema.fields,
+			lastViewedAt: Schema.NullOr(Schema.Date),
+		}),
+	),
 );
 
-export const importedFavoritesOutputSchema = z.array(hackerNewsStorySchema);
+export const importedFavoritesOutputSchema = Schema.mutable(
+	Schema.Array(hackerNewsStorySchema),
+);
 
-export type FavoriteStoryInput = z.infer<typeof hackerNewsStorySchema>;
+export type FavoriteStoryInput = typeof hackerNewsStorySchema.Type;

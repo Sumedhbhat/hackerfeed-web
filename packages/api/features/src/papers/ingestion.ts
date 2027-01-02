@@ -1,23 +1,10 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
-import type { HuggingFaceDailyPaper } from "@hackerfeed/entity-state/papers/huggingface";
-import { logger } from "@hackerfeed/runtime/logger";
-import { fetchHuggingFaceDailyPapersEdition } from "./client";
+import { Cause, Context, DateTime, Effect, Layer } from "effect";
 import { getPreviousIndiaEditionDate } from "./edition-date";
+import { editionUrl, HuggingFace, type HuggingFaceError } from "./hugging-face";
 import {
-	createHuggingFaceIngestionRepository,
-	type HuggingFaceIngestionRepository,
 	type IngestionCounts,
+	IngestionRepository,
 } from "./ingestion-repository";
-
-const LIMIT = 100;
-const SORT = "publishedAt";
-const SOURCE_URL = "https://huggingface.co/api/daily_papers";
-
-type IngestionOptions = {
-	repository?: HuggingFaceIngestionRepository;
-	now?: () => Date;
-	fetchEdition?: (editionDate: string) => Promise<HuggingFaceDailyPaper[]>;
-};
 
 export type IngestionResult = IngestionCounts & {
 	runId: string;
@@ -25,70 +12,74 @@ export type IngestionResult = IngestionCounts & {
 	fetched: number;
 };
 
-function errorMessage(error: unknown): string {
+const timestamp = Effect.map(DateTime.nowAsDate, (date) => date.toISOString());
+
+function errorMessage(cause: Cause.Cause<unknown>): string {
+	const error = Cause.squash(cause);
 	return error instanceof Error ? error.message : String(error);
 }
 
-function sourceUrl(editionDate: string): string {
-	const url = new URL(SOURCE_URL);
-	url.searchParams.set("date", editionDate);
-	url.searchParams.set("limit", String(LIMIT));
-	url.searchParams.set("sort", SORT);
-	return url.toString();
-}
+/** The nightly job: stores Hugging Face's previous India-day edition and records the run. */
+export class PaperIngestion extends Context.Service<
+	PaperIngestion,
+	{ readonly run: Effect.Effect<IngestionResult, HuggingFaceError> }
+>()("@hackerfeed/api-features/PaperIngestion") {
+	static readonly layer = Layer.effect(
+		PaperIngestion,
+		Effect.gen(function* () {
+			const huggingFace = yield* HuggingFace;
+			const repository = yield* IngestionRepository;
 
-export async function runHuggingFaceDailyPapersIngestion(
-	database: DatabaseContext,
-	options: IngestionOptions = {},
-): Promise<IngestionResult> {
-	const repository =
-		options.repository ?? createHuggingFaceIngestionRepository(database);
-	const now = options.now ?? (() => new Date());
-	const fetchEdition =
-		options.fetchEdition ?? fetchHuggingFaceDailyPapersEdition;
-	const editionDate = getPreviousIndiaEditionDate(now());
-	const startedAt = now().toISOString();
-
-	const runId = await repository.createRun({
-		editionDate,
-		startedAt,
-		sourceUrl: sourceUrl(editionDate),
-	});
-
-	try {
-		const entries = await fetchEdition(editionDate);
-		const persistedAt = now().toISOString();
-		const counts = await repository.persistEdition(
-			editionDate,
-			entries,
-			persistedAt,
-		);
-		await repository.finishRunSuccess(
-			runId,
-			now().toISOString(),
-			entries.length,
-			counts,
-		);
-
-		return {
-			...counts,
-			runId,
-			editionDate,
-			fetched: entries.length,
-		};
-	} catch (error) {
-		try {
-			await repository.finishRunFailed(
-				runId,
-				now().toISOString(),
-				errorMessage(error),
-			);
-		} catch (auditError) {
-			logger.error("Failed to mark Hugging Face ingestion run as failed", {
-				runId,
-				error: auditError,
+			const ingest = Effect.fn("PaperIngestion.ingest")(function* (
+				runId: string,
+				editionDate: string,
+			) {
+				const entries = yield* huggingFace.fetchEdition(editionDate);
+				const counts = yield* repository.persistEdition(
+					editionDate,
+					entries,
+					yield* timestamp,
+				);
+				yield* repository.finishRunSuccess(
+					runId,
+					yield* timestamp,
+					entries.length,
+					counts,
+				);
+				return { ...counts, runId, editionDate, fetched: entries.length };
 			});
-		}
-		throw error;
-	}
+
+			const markFailed = Effect.fn("PaperIngestion.markFailed")(
+				function* (runId: string, cause: Cause.Cause<unknown>) {
+					yield* repository.finishRunFailed(
+						runId,
+						yield* timestamp,
+						errorMessage(cause),
+					);
+				},
+				Effect.catchCause((cause) =>
+					Effect.logError(
+						"Failed to mark Hugging Face ingestion run as failed",
+						cause,
+					),
+				),
+			);
+
+			const run = Effect.gen(function* () {
+				const editionDate = getPreviousIndiaEditionDate(
+					yield* DateTime.nowAsDate,
+				);
+				const runId = yield* repository.createRun({
+					editionDate,
+					startedAt: yield* timestamp,
+					sourceUrl: editionUrl(editionDate),
+				});
+				return yield* ingest(runId, editionDate).pipe(
+					Effect.tapCause((cause) => markFailed(runId, cause)),
+				);
+			}).pipe(Effect.withSpan("PaperIngestion.run"));
+
+			return { run };
+		}),
+	).pipe(Layer.provide([HuggingFace.layer, IngestionRepository.layer]));
 }

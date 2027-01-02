@@ -14,7 +14,7 @@ third-party flag service, so don't add one.
 | Piece | File | Role |
 | --- | --- | --- |
 | Names | `packages/entity-state/src/feature-flags/models.ts` | `featureFlagNames`, the one list both sides type-check against. |
-| Config | `packages/api/features/src/feature-flags/config.ts` | Every flag: `description`, `enabled`, optional `enabledForUserIds`. The API sends the browser only booleans, but the config isn't secret: the repo is public, and the demo build bundles whatever the oRPC router imports. |
+| Config | `packages/api/features/src/feature-flags/config.ts` | Every flag: `description`, `enabled`, optional `enabledForUserIds`. The API sends the browser only booleans, but the config isn't secret: the repo is public, and the demo build bundles whatever the API router imports. |
 | Evaluator | `packages/api/features/src/feature-flags/service.ts` | `evaluateFeatureFlags(workosUserId)` returns all flags for a reader. `isFeatureEnabled(name, workosUserId)` checks one flag inside API code. |
 | API | `featureFlags.get` in the contract, served by `packages/api/features/src/feature-flags/controller.ts` | Returns `{ [name]: boolean }` for the signed-in reader. Like every procedure, it answers `401` without a valid token. `GET /api/feature-flags` returns the same flags as `{ flags }` for tabs opened before this procedure existed; remove it after the next release. |
 | Client fetch | `apps/web/src/lib/feature-flags/client.ts` | `fetchFeatureFlags()` calls `featureFlags.get` through the app's API client, which sends the AuthKit bearer token. The flag names and types come from `@hackerfeed/entity-state/feature-flags`. |
@@ -44,8 +44,8 @@ flag off.
 2. **Enforce it on the server** for every endpoint the feature uses. Hiding UI
    only hides it; anyone can still call the API. In the domain's
    `controller.ts`, check
-   `isFeatureEnabled("newThing", context.principal.workosUserId)` and, when
-   it's off, throw `new ORPCError("NOT_FOUND")`. The browser sees `NOT_FOUND`.
+   `isFeatureEnabled("newThing", workosUserId)` and, when
+   it's off, fail with one of the procedure's contract errors, such as `PaperNotFound`.
 3. Hide the UI with `const on = useFeatureFlag("newThing")`. Call the hook at
    the top of the component, before any early return. For a whole route, render
    `<Navigate to="/" replace />` when the flag is off.

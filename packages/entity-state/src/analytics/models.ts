@@ -1,32 +1,32 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
-export const readingDaysInputSchema = z
-	.object({
-		timeZone: z
-			.string()
-			.min(1)
-			.max(100)
-			.refine((timeZone) => {
-				try {
-					createReadingDateFormatter(timeZone);
-					return true;
-				} catch {
-					return false;
-				}
-			}, "Invalid time zone"),
-	})
-	.strict();
-export type ReadingDaysInput = z.infer<typeof readingDaysInputSchema>;
-
-export const readingDaySchema = z.object({
-	date: z.iso.date(),
-	stories: z.number().int().nonnegative(),
-	papers: z.number().int().nonnegative(),
+const isTimeZone = Schema.makeFilter((timeZone: string) => {
+	try {
+		createReadingDateFormatter(timeZone);
+		return true;
+	} catch {
+		return "Invalid time zone";
+	}
 });
-export type ReadingDay = z.infer<typeof readingDaySchema>;
+
+export const readingDaysInputSchema = Schema.Struct({
+	timeZone: Schema.String.check(Schema.isBetweenLength(1, 100), isTimeZone),
+});
+export type ReadingDaysInput = typeof readingDaysInputSchema.Type;
+
+const countSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+
+export const readingDaySchema = Schema.Struct({
+	date: Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/)),
+	stories: countSchema,
+	papers: countSchema,
+});
+export type ReadingDay = typeof readingDaySchema.Type;
 
 /** Every day the reader opened a story or paper, oldest first. */
-export const readingDaysOutputSchema = z.array(readingDaySchema);
+export const readingDaysOutputSchema = Schema.mutable(
+	Schema.Array(readingDaySchema),
+);
 
 /** Formats a timestamp as YYYY-MM-DD on the reader's calendar. */
 export function createReadingDateFormatter(timeZone: string) {

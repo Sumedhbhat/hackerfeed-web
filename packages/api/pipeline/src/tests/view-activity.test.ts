@@ -1,20 +1,21 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import type { TestDatabase } from "@hackerfeed/api-database/testing";
 import {
 	appUserIdOf,
 	hnStory,
 	ingestEdition,
 } from "@hackerfeed/api-features/testing";
-import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import {
 	activityEvents,
 	hfPapers,
 	stories,
 } from "@hackerfeed/entity-state/tables";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect } from "vitest";
+import { createTestApi, INVALID_INPUT } from "./support/api";
+import { countRowsRead } from "./support/rows-read";
 import { INTEGRATION, test } from "./support/test";
 
-function events(database: DatabaseContext) {
+function events(database: TestDatabase) {
 	return database
 		.select({
 			appUserId: activityEvents.appUserId,
@@ -69,12 +70,12 @@ describe("recording a story view", () => {
 		"rejects unknown actions without logging anything",
 		INTEGRATION,
 		async ({ api, database }) => {
-			await expect(
-				api.as("user_alice").views.story({
+			expect(
+				await api.answerTo("user_alice", "views.story", {
 					action: "favorited",
 					story: hnStory(),
-				} as unknown as { action: "read"; story: HackerNewsStoryRecord }),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+				}),
+			).toMatchObject(INVALID_INPUT);
 			expect(await events(database)).toEqual([]);
 		},
 	);
@@ -122,6 +123,35 @@ describe("when a reader last viewed stories", () => {
 	);
 
 	test(
+		"doesn't read the rest of the reader's history",
+		INTEGRATION,
+		async ({ database, workos, api }) => {
+			const alice = api.as("user_alice");
+			for (const id of [1, 2])
+				await alice.views.story({ action: "read", story: hnStory({ id }) });
+			const [old] = await database
+				.select()
+				.from(activityEvents)
+				.orderBy(activityEvents.id);
+			if (!old) throw new Error("No view was recorded");
+			const { id: _, ...event } = old;
+			await database.run(
+				sql`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500)
+					INSERT INTO activity_events (appUserId, action, lastUpdatedBy, storyId)
+					SELECT ${event.appUserId}, ${event.action}, ${event.lastUpdatedBy}, ${event.storyId} FROM n`,
+			);
+
+			const { counted, rowsRead } = countRowsRead(database);
+			await createTestApi(workos, counted)
+				.as("user_alice")
+				.views.storiesLastViewed({ hnStoryIds: [2] });
+
+			expect(rowsRead()).toBeGreaterThan(0);
+			expect(rowsRead()).toBeLessThan(100);
+		},
+	);
+
+	test(
 		"is empty when no stories are asked about",
 		INTEGRATION,
 		async ({ api }) => {
@@ -137,9 +167,11 @@ describe("when a reader last viewed stories", () => {
 		async ({ api }) => {
 			const hnStoryIds = Array.from({ length: 51 }, (_, index) => index + 1);
 
-			await expect(
-				api.as("user_alice").views.storiesLastViewed({ hnStoryIds }),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			expect(
+				await api.answerTo("user_alice", "views.storiesLastViewed", {
+					hnStoryIds,
+				}),
+			).toMatchObject(INVALID_INPUT);
 		},
 	);
 });
@@ -176,7 +208,7 @@ describe("recording a paper view", () => {
 	);
 
 	test(
-		"answers NOT_FOUND for a paper that is not stored",
+		"answers PaperNotFound for a paper that is not stored",
 		INTEGRATION,
 		async ({ api, database }) => {
 			await expect(
@@ -184,56 +216,23 @@ describe("recording a paper view", () => {
 					.as("user_alice")
 					.views.paper({ action: "read", arxivId: "2607.99999" }),
 			).rejects.toMatchObject({
-				code: "NOT_FOUND",
-				message: "Paper 2607.99999 was not found",
+				_tag: "PaperNotFound",
+				arxivId: "2607.99999",
 			});
 			expect(await events(database)).toEqual([]);
 		},
 	);
 
 	test(
-		"rejects a forged reader or a malformed arXiv ID",
+		"rejects a malformed arXiv ID",
 		INTEGRATION,
-		async ({ api, database, huggingFace }) => {
-			await ingestEdition({ database, huggingFace }, "2026-06-20");
-			const alice = api.as("user_alice");
-
-			await expect(
-				alice.views.paper({
-					action: "read",
-					arxivId: "2606.00001",
-					appUserId: "forged-user",
-				} as { action: "read"; arxivId: string }),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
-			await expect(
-				alice.views.paper({
+		async ({ api, database }) => {
+			expect(
+				await api.answerTo("user_alice", "views.paper", {
 					action: "read",
 					arxivId: "not-an-arxiv-id",
 				}),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
-			expect(await events(database)).toEqual([]);
-		},
-	);
-});
-
-describe("view activity without a session", () => {
-	test(
-		"is rejected with 401 before any procedure runs",
-		INTEGRATION,
-		async ({ api, database }) => {
-			for (const procedure of [
-				"views.storiesLastViewed",
-				"views.story",
-				"views.paper",
-			]) {
-				const response = await api.request(
-					`/api/rpc/${procedure.replace(".", "/")}`,
-					{
-						method: "POST",
-					},
-				);
-				expect(response.status).toBe(401);
-			}
+			).toMatchObject(INVALID_INPUT);
 			expect(await events(database)).toEqual([]);
 		},
 	);

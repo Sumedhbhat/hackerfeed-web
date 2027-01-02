@@ -1,17 +1,29 @@
 import { describe, expect, test } from "vitest";
 import { projectPaperPresentation } from "./paper-presentation";
 
+const stored = {
+	aiSummary: null,
+	arxivId: "2607.00001",
+	authors: ["Ada Lovelace"],
+	githubRepo: null,
+	keywords: ["agents"],
+	paperPublishedAt: "2026-07-01T00:00:00.000Z",
+	projectPage: null,
+	summary: "Original abstract",
+	title: "Paper",
+	upvotes: 1,
+};
+
 describe("how a paper is presented", () => {
 	test("shows the AI summary first and keeps the abstract", () => {
 		expect(
 			projectPaperPresentation({
+				...stored,
 				aiSummary: "AI summary",
-				arxivId: "2607.00001",
 				githubRepo: "https://github.com/example/repo",
 				projectPage: "https://example.com/project",
-				summary: "Original abstract",
 			}),
-		).toEqual({
+		).toMatchObject({
 			abstract: "Original abstract",
 			githubRepo: "https://github.com/example/repo",
 			paperUrl: "https://arxiv.org/abs/2607.00001",
@@ -24,11 +36,8 @@ describe("how a paper is presented", () => {
 		for (const aiSummary of [null, "Original abstract"]) {
 			expect(
 				projectPaperPresentation({
+					...stored,
 					aiSummary,
-					arxivId: "2607.00001",
-					githubRepo: null,
-					projectPage: null,
-					summary: "Original abstract",
 				}),
 			).toMatchObject({ abstract: null, summary: "Original abstract" });
 		}
@@ -42,11 +51,9 @@ describe("how a paper is presented", () => {
 	])("drops %s optional links", (_, value) => {
 		expect(
 			projectPaperPresentation({
-				aiSummary: null,
-				arxivId: "2607.00001",
+				...stored,
 				githubRepo: value,
 				projectPage: value,
-				summary: "Original abstract",
 			}),
 		).toMatchObject({ githubRepo: null, projectPage: null });
 	});

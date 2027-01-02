@@ -28,17 +28,18 @@ export function createFakeWorkos(key: SigningKey) {
 				signedWith = key,
 				issuedBy = issuer,
 				issuedTo = clientId,
+				subject = workosUserId,
 			}: {
 				expiresAt?: string | number | null;
 				signedWith?: SigningKey;
 				issuedBy?: string;
 				issuedTo?: string;
+				subject?: unknown;
 			} = {},
 		) {
-			const jwt = new SignJWT({ client_id: issuedTo })
+			const jwt = new SignJWT({ client_id: issuedTo, sub: subject as string })
 				.setProtectedHeader({ alg: "RS256", kid: signedWith.jwk.kid })
 				.setIssuer(issuedBy)
-				.setSubject(workosUserId)
 				.setIssuedAt();
 			if (expiresAt !== null) jwt.setExpirationTime(expiresAt);
 			return jwt.sign(signedWith.privateKey);

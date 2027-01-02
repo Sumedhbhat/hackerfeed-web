@@ -1,84 +1,91 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
-import { hfPapers, stories } from "@hackerfeed/entity-state/tables";
 import type {
 	PaperViewAction,
+	StoryLastViewed,
 	StoryViewAction,
 } from "@hackerfeed/entity-state/view-activity";
-import { eq, inArray, sql } from "drizzle-orm";
-import { insertActivityEvent } from "../activity/events";
-import {
-	lastStoryViews,
-	parseActivityTimestamp,
-} from "../activity/last-viewed";
+import { Context, Effect, Layer, Schema } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
+import { recordActivity } from "../activity/events";
+import { lastStoryViews } from "../activity/last-viewed";
 import { upsertStory } from "../hacker-news/repository";
+import { DateFromTimestamp, rowDecoder } from "../sql";
 
-export function createViewActivityRepository(database: DatabaseContext) {
-	return {
-		async recordStoryView(
+const decodeLastViews = rowDecoder({
+	hnStoryId: Schema.Int,
+	lastViewedAt: DateFromTimestamp,
+});
+
+export class ViewActivityRepository extends Context.Service<
+	ViewActivityRepository,
+	{
+		recordStoryView(
 			appUserId: string,
 			story: HackerNewsStoryRecord,
 			action: StoryViewAction,
-		): Promise<void> {
-			const insertView = insertActivityEvent(database, appUserId, {
-				action: `story.${action}`,
-				storyId: sql`(select ${stories.id} from ${stories} where ${stories.hnStoryId} = ${story.id})`,
-			});
-
-			await database.batch([upsertStory(database, story), insertView]);
-		},
-
-		async listStoriesLastViewed(appUserId: string, hnStoryIds: number[]) {
-			if (hnStoryIds.length === 0) return [];
-
-			const lastViews = lastStoryViews(database, appUserId, (events) =>
-				inArray(
-					events.storyId,
-					database
-						.select({ id: stories.id })
-						.from(stories)
-						.where(inArray(stories.hnStoryId, hnStoryIds)),
-				),
-			);
-			const rows = await database
-				.select({
-					hnStoryId: stories.hnStoryId,
-					lastViewedAt: lastViews.lastViewedAt,
-				})
-				.from(stories)
-				.innerJoin(lastViews, eq(lastViews.storyId, stories.id))
-				.all();
-
-			return rows.flatMap(({ hnStoryId, lastViewedAt }) =>
-				lastViewedAt
-					? [{ hnStoryId, lastViewedAt: parseActivityTimestamp(lastViewedAt) }]
-					: [],
-			);
-		},
-
-		async findPaperByArxivId(arxivId: string) {
-			const [paper] = await database
-				.select({ id: hfPapers.id })
-				.from(hfPapers)
-				.where(eq(hfPapers.arxivId, arxivId))
-				.limit(1);
-
-			return paper ?? null;
-		},
-
-		async recordPaperView(
+		): Effect.Effect<void>;
+		listStoriesLastViewed(
+			appUserId: string,
+			hnStoryIds: readonly number[],
+		): Effect.Effect<StoryLastViewed[]>;
+		recordPaperView(
 			appUserId: string,
 			paperId: string,
 			action: PaperViewAction,
-		): Promise<void> {
-			await insertActivityEvent(database, appUserId, {
-				action: `paper.${action}`,
-				paperId,
-			}).run();
-		},
-	};
-}
+		): Effect.Effect<void>;
+	}
+>()("@hackerfeed/api-features/ViewActivityRepository") {
+	static readonly layer = Layer.effect(
+		ViewActivityRepository,
+		Effect.gen(function* () {
+			const sql = yield* SqlClient;
 
-export type ViewActivityRepository = ReturnType<
-	typeof createViewActivityRepository
->;
+			return {
+				recordStoryView: Effect.fn("ViewActivityRepository.recordStoryView")(
+					function* (appUserId, story, action) {
+						yield* sql.batch([
+							upsertStory(sql, story),
+							recordActivity(
+								sql,
+								appUserId,
+								`story.${action}`,
+								sql`id FROM stories WHERE hnStoryId = ${story.id}`,
+							),
+						]);
+					},
+					Effect.orDie,
+				),
+
+				listStoriesLastViewed: Effect.fn(
+					"ViewActivityRepository.listStoriesLastViewed",
+				)(function* (appUserId, hnStoryIds) {
+					if (hnStoryIds.length === 0) return [];
+
+					const views = lastStoryViews(
+						sql,
+						appUserId,
+						sql`storyId IN (SELECT id FROM stories WHERE ${sql.in("hnStoryId", hnStoryIds)})`,
+					);
+					return yield* decodeLastViews(
+						yield* sql`
+							SELECT stories.hnStoryId, views.lastViewedAt
+							FROM stories
+							INNER JOIN ${views} AS views ON views.storyId = stories.id`,
+					);
+				}, Effect.orDie),
+
+				recordPaperView: Effect.fn("ViewActivityRepository.recordPaperView")(
+					function* (appUserId, paperId, action) {
+						yield* recordActivity(
+							sql,
+							appUserId,
+							`paper.${action}`,
+							sql`id FROM hf_papers WHERE id = ${paperId}`,
+						);
+					},
+					Effect.orDie,
+				),
+			};
+		}),
+	);
+}

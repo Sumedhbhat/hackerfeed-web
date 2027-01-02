@@ -1,13 +1,10 @@
-import { z } from "zod";
-
 export const chatProviderIds = [
 	"chatgpt",
 	"claude",
 	"perplexity",
 	"grok",
 ] as const;
-export const chatProviderIdSchema = z.enum(chatProviderIds);
-export type ChatProviderId = z.infer<typeof chatProviderIdSchema>;
+export type ChatProviderId = (typeof chatProviderIds)[number];
 
 /** `promptUrl` opens a new chat with `?q=` already typed in. */
 export const CHAT_PROVIDERS: Record<

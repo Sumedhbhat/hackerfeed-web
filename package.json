@@ -32,6 +32,7 @@
     "lint": "bun run lint:ui && biome lint",
     "check": "bun run lint:ui && biome check",
     "check:push": "bash scripts/check-build.sh",
+    "bench:api": "node tools/api-benchmark/src/index.ts",
     "dev:api": "bun run --cwd apps/api dev"
   },
   "devDependencies": {

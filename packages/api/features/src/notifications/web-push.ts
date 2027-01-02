@@ -1,5 +1,6 @@
 import { isPushServiceEndpoint } from "@hackerfeed/entity-state/notifications";
-import { logger } from "@hackerfeed/runtime/logger";
+import { Context, Data, DateTime, Effect, Layer } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 export type VapidConfig = {
 	publicKey: string;
@@ -8,7 +9,6 @@ export type VapidConfig = {
 };
 
 export type PushResult = "sent" | "gone" | "failed";
-export type PushSender = (endpoint: string) => Promise<PushResult>;
 
 const TOKEN_LIFETIME_S = 12 * 60 * 60;
 const TTL_S = 24 * 60 * 60;
@@ -69,41 +69,88 @@ export async function signVapidToken(
 	return `${unsigned}.${bytesToBase64Url(new Uint8Array(signature))}`;
 }
 
-export function createWebPushSender(
-	config: VapidConfig,
-	{ now = () => new Date() }: { now?: () => Date } = {},
-): PushSender {
-	const key = importVapidKey(config);
-	const tokens = new Map<string, Promise<string>>();
+export class PushFailed extends Data.TaggedError("PushFailed")<{
+	cause: unknown;
+}> {}
 
-	return async (endpoint) => {
-		if (!isPushServiceEndpoint(endpoint)) return "gone";
-		const audience = new URL(endpoint).origin;
-		let token = tokens.get(audience);
-		if (!token) {
-			token = key.then((signingKey) =>
-				signVapidToken(signingKey, audience, config.subject, now()),
-			);
-			tokens.set(audience, token);
-		}
+/** Nudges a browser with an empty push. `WebPush.off` when no VAPID keys are configured. */
+export class WebPush extends Context.Service<
+	WebPush,
+	{
+		readonly enabled: boolean;
+		send(endpoint: string): Effect.Effect<PushResult, PushFailed>;
+	}
+>()("@hackerfeed/api-features/WebPush") {
+	static readonly off = Layer.succeed(WebPush, {
+		enabled: false,
+		send: () => Effect.succeed("failed"),
+	});
 
-		const response = await fetch(endpoint, {
-			method: "POST",
-			headers: {
-				Authorization: `vapid t=${await token}, k=${config.publicKey}`,
-				TTL: String(TTL_S),
-				Urgency: "normal",
-			},
-			body: new Uint8Array(0),
-			redirect: "manual",
-		});
-		if (response.ok) return "sent";
-		// Not 403: a bad VAPID deploy would otherwise forget every browser.
-		if (response.status === 404 || response.status === 410) return "gone";
-		logger.warn("Web push service refused a push", {
-			status: response.status,
-			pushService: audience,
-		});
-		return "failed";
-	};
+	static readonly layer = (config: VapidConfig) =>
+		Layer.effect(
+			WebPush,
+			Effect.gen(function* () {
+				const http = yield* HttpClient.HttpClient;
+				const signingKey = yield* Effect.cached(
+					Effect.tryPromise({
+						try: async () => importVapidKey(config),
+						catch: (cause) => new PushFailed({ cause }),
+					}),
+				);
+				const tokens = new Map<string, Promise<string>>();
+
+				const tokenFor = Effect.fnUntraced(function* (audience: string) {
+					const key = yield* signingKey;
+					const now = yield* DateTime.nowAsDate;
+					let token = tokens.get(audience);
+					if (!token) {
+						token = signVapidToken(key, audience, config.subject, now);
+						tokens.set(audience, token);
+					}
+					return yield* Effect.tryPromise({
+						try: () => token,
+						catch: (cause) => new PushFailed({ cause }),
+					});
+				});
+
+				const send = Effect.fn("WebPush.send")(
+					function* (
+						endpoint: string,
+					): Effect.fn.Return<PushResult, PushFailed> {
+						if (!isPushServiceEndpoint(endpoint)) return "gone";
+						const pushService = new URL(endpoint).origin;
+						const token = yield* tokenFor(pushService);
+
+						const { status } = yield* HttpClientRequest.post(endpoint).pipe(
+							HttpClientRequest.setHeaders({
+								Authorization: `vapid t=${token}, k=${config.publicKey}`,
+								TTL: String(TTL_S),
+								Urgency: "normal",
+							}),
+							HttpClientRequest.bodyUint8Array(new Uint8Array(0)),
+							http.execute,
+							// Only the cause: the error itself names the endpoint, which is a secret.
+							Effect.mapError(
+								({ reason }) => new PushFailed({ cause: reason.cause }),
+							),
+						);
+						if (status >= 200 && status < 300) return "sent";
+						// Not 403: a bad VAPID deploy would otherwise forget every browser.
+						if (status === 404 || status === 410) return "gone";
+						yield* Effect.logWarning("Web push service refused a push", {
+							status,
+							pushService,
+						});
+						return "failed";
+					},
+					Effect.provideService(FetchHttpClient.RequestInit, {
+						redirect: "manual",
+					}),
+					// A traced request would record the endpoint.
+					Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+				);
+
+				return { enabled: true, send };
+			}),
+		);
 }

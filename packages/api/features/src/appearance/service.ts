@@ -1,71 +1,86 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
 	BUILT_IN_PALETTES,
 	MAX_PALETTES_PER_USER,
 	type Palette,
 	type PaletteInput,
 } from "@hackerfeed/entity-state/appearance";
-import { InvalidInputError, NotFoundError } from "../errors";
-import { createAppearanceRepository, type PaletteRow } from "./repository";
+import {
+	PaletteLimitReached,
+	PaletteNotFound,
+} from "@hackerfeed/entity-state/contract";
+import { Context, Effect, Layer, Option } from "effect";
+import { AppearanceRepository } from "./repository";
 
-export class PaletteNotFoundError extends NotFoundError {
-	constructor() {
-		super("That palette was not found");
-		this.name = "PaletteNotFoundError";
+export class AppearanceService extends Context.Service<
+	AppearanceService,
+	{
+		/** A built-in palette or one of the reader's own. */
+		findPalette(
+			appUserId: string,
+			id: string,
+		): Effect.Effect<Option.Option<Palette>>;
+		listPalettes(appUserId: string): Effect.Effect<Palette[]>;
+		createPalette(
+			appUserId: string,
+			input: PaletteInput,
+		): Effect.Effect<Palette, PaletteLimitReached>;
+		updatePalette(
+			appUserId: string,
+			id: string,
+			input: PaletteInput,
+		): Effect.Effect<Palette, PaletteNotFound>;
+		deletePalette(appUserId: string, id: string): Effect.Effect<void>;
 	}
-}
+>()("@hackerfeed/api-features/AppearanceService") {
+	static readonly layer = Layer.effect(
+		AppearanceService,
+		Effect.gen(function* () {
+			const appearance = yield* AppearanceRepository;
 
-export class PaletteLimitError extends InvalidInputError {
-	constructor() {
-		super(`You can keep up to ${MAX_PALETTES_PER_USER} palettes`);
-		this.name = "PaletteLimitError";
-	}
-}
+			const findPalette = (appUserId: string, id: string) => {
+				const builtIn = BUILT_IN_PALETTES.find((palette) => palette.id === id);
+				return builtIn
+					? Effect.succeedSome(builtIn)
+					: appearance.getPalette(appUserId, id);
+			};
 
-const toPalette = (row: PaletteRow): Palette => ({
-	id: row.id,
-	name: row.name,
-	baseRole: row.baseRole,
-	baseColor: row.baseColor,
-	accentColor: row.accentColor,
-	builtIn: false,
-});
+			return {
+				findPalette,
 
-const findBuiltIn = (id: string) =>
-	BUILT_IN_PALETTES.find((palette) => palette.id === id);
+				listPalettes: (appUserId) =>
+					Effect.map(appearance.listPalettes(appUserId), (own) => [
+						...BUILT_IN_PALETTES,
+						...own,
+					]),
 
-export function createAppearanceService(database: DatabaseContext) {
-	const appearance = createAppearanceRepository(database);
+				createPalette: Effect.fn("AppearanceService.createPalette")(
+					function* (appUserId, input) {
+						const count = yield* appearance.countPalettes(appUserId);
+						if (count >= MAX_PALETTES_PER_USER)
+							return yield* new PaletteLimitReached({
+								limit: MAX_PALETTES_PER_USER,
+							});
 
-	return {
-		async findPalette(appUserId: string, id: string): Promise<Palette | null> {
-			const builtIn = findBuiltIn(id);
-			if (builtIn) return builtIn;
-			const row = await appearance.getPalette(appUserId, id);
-			return row ? toPalette(row) : null;
-		},
+						return yield* appearance.createPalette(appUserId, input);
+					},
+				),
 
-		async listPalettes(appUserId: string): Promise<Palette[]> {
-			const rows = await appearance.listPalettes(appUserId);
-			return [...BUILT_IN_PALETTES, ...rows.map(toPalette)];
-		},
+				updatePalette: Effect.fn("AppearanceService.updatePalette")(
+					function* (appUserId, id, input) {
+						const updated = yield* appearance.updatePalette(
+							appUserId,
+							id,
+							input,
+						);
+						if (Option.isNone(updated))
+							return yield* new PaletteNotFound({ paletteId: id });
 
-		async createPalette(appUserId: string, input: PaletteInput) {
-			if ((await appearance.countPalettes(appUserId)) >= MAX_PALETTES_PER_USER)
-				throw new PaletteLimitError();
+						return updated.value;
+					},
+				),
 
-			return toPalette(await appearance.createPalette(appUserId, input));
-		},
-
-		async updatePalette(appUserId: string, id: string, input: PaletteInput) {
-			const row = await appearance.updatePalette(appUserId, id, input);
-			if (!row) throw new PaletteNotFoundError();
-
-			return toPalette(row);
-		},
-
-		async deletePalette(appUserId: string, id: string) {
-			await appearance.deletePalette(appUserId, id);
-		},
-	};
+				deletePalette: appearance.deletePalette,
+			};
+		}),
+	).pipe(Layer.provide(AppearanceRepository.layer));
 }

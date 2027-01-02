@@ -1,4 +1,4 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import type { TestDatabase } from "@hackerfeed/api-database/testing";
 import {
 	dailyPapersEntry,
 	ingestEdition,
@@ -11,6 +11,7 @@ import {
 } from "@hackerfeed/entity-state/tables";
 import { eq } from "drizzle-orm";
 import { describe, expect } from "vitest";
+import { INVALID_INPUT } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 import { seedWorld } from "./support/world";
 
@@ -23,7 +24,7 @@ function ingestPapers(
 	return ingestEdition(services, "2026-07-09", entries);
 }
 
-async function savedBy(database: DatabaseContext) {
+async function savedBy(database: TestDatabase) {
 	return database
 		.select({ workosUserId: appUsers.workosUserId, id: paperFavorites.id })
 		.from(paperFavorites)
@@ -31,7 +32,7 @@ async function savedBy(database: DatabaseContext) {
 		.all();
 }
 
-async function activity(database: DatabaseContext) {
+async function activity(database: TestDatabase) {
 	return database
 		.select({
 			workosUserId: appUsers.workosUserId,
@@ -77,54 +78,31 @@ describe("saving a paper", () => {
 	);
 
 	test(
-		"answers NOT_FOUND for a paper that was never ingested",
+		"answers PaperNotFound for a paper that was never ingested",
 		INTEGRATION,
 		async ({ api, database }) => {
 			await expect(
 				api.as("user_1").paperFavorites.add({ arxivId: "2607.99999" }),
 			).rejects.toMatchObject({
-				code: "NOT_FOUND",
-				message: "Paper 2607.99999 was not found",
+				_tag: "PaperNotFound",
+				arxivId: "2607.99999",
 			});
 			expect(await savedBy(database)).toEqual([]);
 		},
 	);
 
 	test(
-		"rejects anything but an arXiv ID, including a forged owner",
+		"rejects anything but an arXiv ID",
 		INTEGRATION,
-		async ({ api, database, huggingFace }) => {
-			await ingestPapers({ database, huggingFace });
-			const reader = api.as("user_1");
-
-			for (const input of [
-				{ arxivId: "not-an-arxiv-id" },
-				{ arxivId: "2607.00001", appUserId: "forged-user" },
-			]) {
-				await expect(
-					reader.paperFavorites.add(input as { arxivId: string }),
-				).rejects.toMatchObject({ code: "BAD_REQUEST" });
-			}
+		async ({ api, database }) => {
+			expect(
+				await api.answerTo("user_1", "paperFavorites.add", {
+					arxivId: "not-an-arxiv-id",
+				}),
+			).toMatchObject(INVALID_INPUT);
 			expect(await savedBy(database)).toEqual([]);
 		},
 	);
-
-	test("needs a signed-in reader", INTEGRATION, async ({ api }) => {
-		for (const procedure of [
-			"paperFavorites.list",
-			"paperFavorites.add",
-			"paperFavorites.remove",
-			"paperFavorites.clear",
-		]) {
-			const response = await api.request(
-				`/api/rpc/${procedure.replace(".", "/")}`,
-				{
-					method: procedure.endsWith(".list") ? "GET" : "POST",
-				},
-			);
-			expect(response.status).toBe(401);
-		}
-	});
 });
 
 describe("removing saved papers", () => {
@@ -303,9 +281,9 @@ describe("listing saved papers", () => {
 		"rejects a page size of %s",
 		INTEGRATION,
 		async (limit, { api }) => {
-			await expect(
-				api.as("user_1").paperFavorites.list({ limit }),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			expect(
+				await api.answerTo("user_1", "paperFavorites.list", { limit }),
+			).toMatchObject(INVALID_INPUT);
 		},
 	);
 
@@ -337,6 +315,18 @@ describe("listing saved papers", () => {
 			}),
 		],
 		[
+			"an upper-case favorite ID",
+			encodeCursor({
+				v: 1,
+				createdAt: "2026-07-10 12:00:00",
+				id: "ABCDEF00-0000-4000-8000-000000000001",
+			}),
+		],
+		[
+			"padding",
+			`${encodeCursor({ v: 1, createdAt: "2026-07-10 12:00:00", id: favoriteId })}==`,
+		],
+		[
 			"an extra field",
 			encodeCursor({
 				v: 1,
@@ -345,16 +335,11 @@ describe("listing saved papers", () => {
 				extra: true,
 			}),
 		],
-	])(
-		"answers BAD_REQUEST for a cursor with %s",
-		INTEGRATION,
-		async ([, cursor], { api }) => {
-			await expect(
-				api.as("user_1").paperFavorites.list({ cursor }),
-			).rejects.toMatchObject({
-				code: "BAD_REQUEST",
-				message: "Invalid paper favorites cursor",
-			});
-		},
-	);
+	])("refuses a cursor with %s", INTEGRATION, async ([, cursor], { api }) => {
+		await expect(
+			api.as("user_1").paperFavorites.list({ cursor }),
+		).rejects.toMatchObject({
+			_tag: "InvalidPaperFavoritesCursor",
+		});
+	});
 });

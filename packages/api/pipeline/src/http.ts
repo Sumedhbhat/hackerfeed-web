@@ -1,64 +1,59 @@
-import {
-	createRequestAuthenticator,
-	resolvePrincipal,
-	type WorkosConfig,
-} from "@hackerfeed/api-auth";
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import { TokenVerifier, type WorkosConfig } from "@hackerfeed/api-auth";
 import { evaluateFeatureFlags } from "@hackerfeed/api-features/feature-flags";
-import { router } from "@hackerfeed/api-features/router";
-import { RPCHandler } from "@orpc/server/fetch";
-import { BatchHandlerPlugin } from "@orpc/server/plugins";
-import { procedureInterceptors, stampServerTraceId } from "./interceptors";
+import { Effect, Layer } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import type { SqlClient } from "effect/sql/SqlClient";
+import { buildOnce } from "./build-once";
+import { answerCalls, rpcServices } from "./rpc";
+
+export { observability, observed } from "./observability";
 
 export type HttpApiConfig = {
 	workos: WorkosConfig;
-	database: DatabaseContext;
+	database: Layer.Layer<SqlClient>;
 };
 
-const handler = new RPCHandler(router, {
-	plugins: [new BatchHandlerPlugin()],
-	rootInterceptors: [stampServerTraceId],
-	clientInterceptors: procedureInterceptors,
-});
+const unauthorized = HttpServerResponse.jsonUnsafe(
+	{ error: "Unauthorized", message: "Sign in to use HackerFeed." },
+	{
+		status: 401,
+		headers: { "WWW-Authenticate": 'Bearer realm="HackerFeed"' },
+	},
+);
 
-const unauthorized = () =>
-	Response.json(
-		{ error: "Unauthorized", message: "Sign in to use HackerFeed." },
-		{
-			status: 401,
-			headers: { "WWW-Authenticate": 'Bearer realm="HackerFeed"' },
-		},
-	);
-
-const notFound = () => Response.json({ error: "Not Found" }, { status: 404 });
+const notFound = HttpServerResponse.jsonUnsafe(
+	{ error: "Not Found" },
+	{ status: 404 },
+);
 
 /**
- * The API's request handler. Every request needs a valid WorkOS access token;
- * without one it gets 401 before any route runs.
+ * The API: answers the current `HttpServerRequest`. Every request needs a
+ * valid WorkOS access token; without one it gets 401 before any route runs.
  */
-export function createHttpApi({ workos, database }: HttpApiConfig) {
-	const authenticate = createRequestAuthenticator(workos);
+export const httpApi = ({ workos, database }: HttpApiConfig) =>
+	Effect.gen(function* () {
+		const request = yield* HttpServerRequest.HttpServerRequest;
+		const tokens = yield* TokenVerifier;
+		const workosUserId = yield* tokens.verify(request.headers.authorization);
 
-	return async function handleRequest(request: Request): Promise<Response> {
-		const workosUserId = await authenticate(request);
-		if (!workosUserId) return unauthorized();
-
-		const { pathname } = new URL(request.url);
-		if (pathname.startsWith("/api/rpc/")) {
-			const principal = await resolvePrincipal(database, workosUserId);
-			const { matched, response } = await handler.handle(request, {
-				prefix: "/api/rpc",
-				context: { database, principal },
-			});
-			return matched ? response : notFound();
-		}
+		const { pathname } = new URL(request.url, "http://api");
+		if (pathname === "/api/rpc/" && request.method === "POST")
+			return yield* answerCalls(workosUserId);
 		// Kept for tabs opened before featureFlags.get; remove after the next release.
-		if (pathname === "/api/feature-flags" && request.method === "GET") {
-			return Response.json(
+		if (pathname === "/api/feature-flags" && request.method === "GET")
+			return HttpServerResponse.jsonUnsafe(
 				{ flags: evaluateFeatureFlags(workosUserId) },
 				{ headers: { "Cache-Control": "no-store" } },
 			);
-		}
-		return notFound();
-	};
-}
+		return notFound;
+	}).pipe(
+		Effect.catchTag("Unauthenticated", () => Effect.succeed(unauthorized)),
+		Effect.provideContext(
+			buildOnce(
+				Layer.merge(
+					TokenVerifier.layer(workos),
+					Layer.provideMerge(rpcServices, database),
+				),
+			),
+		),
+	);

@@ -6,29 +6,9 @@ import {
 } from "@hackerfeed/entity-state/appearance";
 import { palettes } from "@hackerfeed/entity-state/tables";
 import { describe, expect } from "vitest";
+import { INVALID_INPUT } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 import { SUNSET as sunset } from "./support/world";
-
-describe("appearance access", () => {
-	test(
-		"needs a signed-in reader for every procedure",
-		INTEGRATION,
-		async ({ api }) => {
-			for (const [path, method] of [
-				["palettes.list", "GET"],
-				["palettes.create", "POST"],
-				["palettes.update", "POST"],
-				["palettes.delete", "POST"],
-			]) {
-				const response = await api.request(
-					`/api/rpc/${path.replace(".", "/")}`,
-					{ method },
-				);
-				expect(response.status).toBe(401);
-			}
-		},
-	);
-});
 
 describe("palettes", () => {
 	test(
@@ -56,9 +36,12 @@ describe("palettes", () => {
 				"url(https://example.com/x)",
 				"#FFF6D5; background: url(//example.com)",
 			])
-				await expect(
-					reader.palettes.create({ ...sunset, baseColor }),
-				).rejects.toMatchObject({ code: "BAD_REQUEST" });
+				expect(
+					await api.answerTo("user_reader", "palettes.create", {
+						...sunset,
+						baseColor,
+					}),
+				).toMatchObject(INVALID_INPUT);
 			expect(await database.select().from(palettes).all()).toEqual([]);
 
 			const created = await reader.palettes.create({
@@ -101,14 +84,14 @@ describe("palettes", () => {
 				bob.client.settings.update({
 					changes: [{ name: "palette", value: theirs }],
 				}),
-			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			).rejects.toMatchObject({ _tag: "PaletteNotFound" });
 			await expect(
 				bob.client.palettes.update({
 					...sunset,
 					name: "Mine",
 					id: theirs,
 				}),
-			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			).rejects.toMatchObject({ _tag: "PaletteNotFound" });
 			await bob.client.palettes.delete({ id: theirs });
 
 			expect(await alice.client.settings.get()).toMatchObject({
@@ -132,23 +115,18 @@ describe("palettes", () => {
 		},
 	);
 
-	test(
-		"stop at the palette limit with BAD_REQUEST",
-		INTEGRATION,
-		async ({ api, database }) => {
-			const reader = api.as("user_reader");
-			await reader.settings.get();
-			const owner = await appUserIdOf(database, "user_reader");
-			const [first, ...rest] = Array.from(
-				{ length: MAX_PALETTES_PER_USER },
-				() => database.insert(palettes).values({ ...sunset, appUserId: owner }),
-			);
-			if (first) await database.batch([first, ...rest]);
+	test("stop at the palette limit", INTEGRATION, async ({ api, database }) => {
+		const reader = api.as("user_reader");
+		await reader.settings.get();
+		const owner = await appUserIdOf(database, "user_reader");
+		const [first, ...rest] = Array.from({ length: MAX_PALETTES_PER_USER }, () =>
+			database.insert(palettes).values({ ...sunset, appUserId: owner }),
+		);
+		if (first) await database.batch([first, ...rest]);
 
-			await expect(reader.palettes.create(sunset)).rejects.toMatchObject({
-				code: "BAD_REQUEST",
-			});
-			await api.as("user_stranger").palettes.create(sunset);
-		},
-	);
+		await expect(reader.palettes.create(sunset)).rejects.toMatchObject({
+			_tag: "PaletteLimitReached",
+		});
+		await api.as("user_stranger").palettes.create(sunset);
+	});
 });

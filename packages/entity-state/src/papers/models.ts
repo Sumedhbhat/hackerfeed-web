@@ -1,62 +1,71 @@
-import { z } from "zod";
+import { Schema } from "effect";
+import { trimmed } from "../strings";
 
-const editionDateSchema = z
-	.string()
-	.regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a YYYY-MM-DD date");
+const editionDateSchema = Schema.String.check(
+	Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/, {
+		message: "Expected a YYYY-MM-DD date",
+	}),
+);
 
-export const arxivIdSchema = z
-	.string()
-	.trim()
-	.max(100)
-	.regex(
-		/^(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)*\/\d{7})(?:v\d+)?$/i,
-		"Expected a valid arXiv ID",
-	);
+export const arxivIdSchema = trimmed(
+	Schema.String.check(
+		Schema.isMaxLength(100),
+		Schema.isPattern(
+			/^(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)*\/\d{7})(?:v\d+)?$/i,
+			{ message: "Expected a valid arXiv ID" },
+		),
+	),
+);
 
-const httpsUrlSchema = z
-	.string()
-	.url()
-	.refine(
-		(value) => new URL(value).protocol === "https:",
-		"Expected an HTTPS URL",
-	);
+const httpsUrlSchema = Schema.String.check(
+	Schema.makeFilter(
+		(value) =>
+			(value.startsWith("https://") && URL.canParse(value)) ||
+			"Expected an HTTPS URL",
+	),
+);
 
-export const paperEditionInputSchema = z.object({
-	editionDate: editionDateSchema.optional(),
+const countSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+const positiveSchema = Schema.Int.check(Schema.isGreaterThan(0));
+const stringsSchema = Schema.mutable(Schema.Array(Schema.String));
+
+export const paperEditionInputSchema = Schema.Struct({
+	editionDate: Schema.optional(editionDateSchema),
 });
 
-export const paperPresentationSchema = z.object({
-	abstract: z.string().nullable(),
+export const paperPresentationSchema = Schema.Struct({
+	abstract: Schema.NullOr(Schema.String),
 	arxivId: arxivIdSchema,
-	authors: z.array(z.string()),
-	githubRepo: httpsUrlSchema.nullable(),
-	keywords: z.array(z.string()),
-	paperPublishedAt: z.string(),
+	authors: stringsSchema,
+	githubRepo: Schema.NullOr(httpsUrlSchema),
+	keywords: stringsSchema,
+	paperPublishedAt: Schema.String,
 	paperUrl: httpsUrlSchema,
-	projectPage: httpsUrlSchema.nullable(),
-	summary: z.string(),
-	title: z.string(),
-	upvotes: z.number().int().nonnegative(),
+	projectPage: Schema.NullOr(httpsUrlSchema),
+	summary: Schema.String,
+	title: Schema.String,
+	upvotes: countSchema,
 });
 
-export const editionPaperSchema = paperPresentationSchema.extend({
-	entryPublishedAt: z.string(),
-	rank: z.number().int().positive(),
+export const editionPaperSchema = Schema.Struct({
+	...paperPresentationSchema.fields,
+	entryPublishedAt: Schema.String,
+	rank: positiveSchema,
 });
 
-const popularKeywordSchema = z.object({
-	keyword: z.string(),
-	paperCount: z.number().int().positive(),
-	totalUpvotes: z.number().int().nonnegative(),
+const popularKeywordSchema = Schema.Struct({
+	keyword: Schema.String,
+	paperCount: positiveSchema,
+	totalUpvotes: countSchema,
 });
 
-export const paperEditionOutputSchema = z.object({
-	editionDate: editionDateSchema.nullable(),
-	papers: z.array(editionPaperSchema),
-	popularKeywords: z.array(popularKeywordSchema),
+export const paperEditionOutputSchema = Schema.Struct({
+	editionDate: Schema.NullOr(editionDateSchema),
+	papers: Schema.mutable(Schema.Array(editionPaperSchema)),
+	popularKeywords: Schema.mutable(Schema.Array(popularKeywordSchema)),
 });
 
-export type PaperEdition = z.infer<typeof paperEditionOutputSchema>;
-export type PaperEditionInput = z.infer<typeof paperEditionInputSchema>;
-export type PaperFeedPaper = z.infer<typeof editionPaperSchema>;
-export type PopularPaperKeyword = z.infer<typeof popularKeywordSchema>;
+export type PaperEdition = typeof paperEditionOutputSchema.Type;
+export type PaperEditionInput = typeof paperEditionInputSchema.Type;
+export type PaperFeedPaper = typeof editionPaperSchema.Type;
+export type PopularPaperKeyword = typeof popularKeywordSchema.Type;

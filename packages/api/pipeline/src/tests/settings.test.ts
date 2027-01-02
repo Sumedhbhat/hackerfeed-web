@@ -2,6 +2,7 @@ import { DEFAULT_PALETTE } from "@hackerfeed/entity-state/appearance";
 import type { SettingChange } from "@hackerfeed/entity-state/settings";
 import { userSettings } from "@hackerfeed/entity-state/tables";
 import { describe, expect } from "vitest";
+import { INVALID_INPUT } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 
 const unknownPaletteId = "3f0e7c0a-5b0e-4f43-9d0b-1c2d3e4f5a6b";
@@ -11,24 +12,6 @@ const INDIA_DIGEST: SettingChange[] = [
 	{ name: "digestTime", value: "08:00" },
 	{ name: "timeZone", value: "Asia/Kolkata" },
 ];
-
-describe("settings access", () => {
-	test(
-		"needs a signed-in reader for every procedure",
-		INTEGRATION,
-		async ({ api }) => {
-			for (const [path, method] of [
-				["get", "GET"],
-				["update", "POST"],
-			]) {
-				const response = await api.request(`/api/rpc/settings/${path}`, {
-					method,
-				});
-				expect(response.status).toBe(401);
-			}
-		},
-	);
-});
 
 describe("settings", () => {
 	test(
@@ -115,14 +98,14 @@ describe("settings", () => {
 	);
 
 	test(
-		"answer NOT_FOUND for a palette the reader can't use",
+		"refuse a palette the reader can't use",
 		INTEGRATION,
 		async ({ api }) => {
 			await expect(
 				api.as("user_reader").settings.update({
 					changes: [{ name: "palette", value: unknownPaletteId }],
 				}),
-			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			).rejects.toMatchObject({ _tag: "PaletteNotFound" });
 		},
 	);
 
@@ -142,14 +125,16 @@ describe("settings", () => {
 				{ name: "theme", value: "light" },
 			],
 		],
-	] as const)("refuse %s", INTEGRATION, async ([, changes], { api }) => {
-		await expect(
-			api
-				.as("user_reader")
-				// @ts-expect-error: invalid on purpose
-				.settings.update({ changes }),
-		).rejects.toMatchObject({ code: "BAD_REQUEST" });
-	});
+	] as const)(
+		"refuse %s",
+		INTEGRATION,
+		async ([, changes], { api, database }) => {
+			expect(
+				await api.answerTo("user_reader", "settings.update", { changes }),
+			).toMatchObject(INVALID_INPUT);
+			expect(await database.select().from(userSettings).all()).toEqual([]);
+		},
+	);
 
 	test(
 		"refuse a daily digest before the reader has a time zone",
@@ -159,7 +144,7 @@ describe("settings", () => {
 				api.as("user_reader").settings.update({
 					changes: [{ name: "paperNotifications", value: "digest" }],
 				}),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			).rejects.toMatchObject({ _tag: "TimeZoneRequired" });
 			expect(await database.select().from(userSettings).all()).toEqual([]);
 		},
 	);

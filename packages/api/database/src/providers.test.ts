@@ -1,13 +1,7 @@
-import {
-	appUsers,
-	favorites,
-	hfAuthors,
-	stories,
-	userPreferences,
-} from "@hackerfeed/entity-state/tables";
-import { eq, sql } from "drizzle-orm";
-import { afterAll, describe, expect, expectTypeOf, test } from "vitest";
-import { createDatabaseContext, type DatabaseContext } from "./client";
+import { Effect, Layer } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
+import { afterAll, describe, expect, test } from "vitest";
+import { layerD1 } from "./client";
 import { createInMemoryDatabase } from "./in-memory";
 import { startLocalD1 } from "./testing/local-d1";
 
@@ -19,212 +13,93 @@ declare module "vitest" {
 
 const INTEGRATION = { tags: ["integration" as const] };
 const SQLITE_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
-const NOW = "2026-06-15T00:00:00.000Z";
 
 let localD1: ReturnType<typeof startLocalD1> | undefined;
 afterAll(async () => (await localD1)?.close());
 
-const providers: [string, () => Promise<DatabaseContext>][] = [
+const providers: [string, () => Promise<Layer.Layer<SqlClient>>][] = [
 	[
 		"local D1",
 		async () => {
 			localD1 ??= startLocalD1();
 			const d1 = await localD1;
 			await d1.wipe();
-			return createDatabaseContext(d1.binding);
+			return layerD1(d1.database.$client);
 		},
 	],
-	["in-memory SQLite", createInMemoryDatabase],
+	[
+		"in-memory SQLite",
+		async () => Layer.succeed(SqlClient, await createInMemoryDatabase()),
+	],
 ];
 
-test("the shared type leaves out the calls the two drivers answer differently", () => {
-	expectTypeOf<DatabaseContext>().not.toHaveProperty("all");
-	expectTypeOf<DatabaseContext>().not.toHaveProperty("get");
-	expectTypeOf<DatabaseContext>().not.toHaveProperty("transaction");
-});
+const addReader = (sql: SqlClient, id: string) =>
+	sql`INSERT INTO app_users ${sql.insert({ id, workosUserId: `user_${id}` })}`;
+const addStory = (sql: SqlClient, id: string, hnStoryId: number) =>
+	sql`INSERT INTO stories ${sql.insert({ id, hnStoryId, title: null })}`;
+const count = (sql: SqlClient, table: string) =>
+	Effect.map(
+		sql<{ total: number }>`SELECT count(*) AS total FROM ${sql(table)}`,
+		([row]) => row?.total,
+	);
 
 describe.for(providers)("%s", ([, open]) => {
-	test(
-		"maps inserted and selected rows, column defaults and modes included",
-		INTEGRATION,
-		async () => {
-			const database = await open();
-			const [reader] = await database
-				.insert(appUsers)
-				.values({ workosUserId: "user_1" })
-				.returning()
-				.all();
-			const [story] = await database
-				.insert(stories)
-				.values({ hnStoryId: 1, title: "Show HN" })
-				.returning()
-				.all();
-			await database
-				.insert(hfAuthors)
-				.values([
-					{
-						hfAuthorId: "a1",
-						name: "Ada",
-						hidden: true,
-						createdAt: NOW,
-						updatedAt: NOW,
-					},
-					{ hfAuthorId: "a2", name: "Alan", createdAt: NOW, updatedAt: NOW },
-				])
-				.run();
-
-			expect(reader).toEqual({
-				id: expect.any(String),
-				workosUserId: "user_1",
-			});
-			expect(story).toEqual({
-				id: expect.any(String),
-				hnStoryId: 1,
-				title: "Show HN",
-				url: null,
-				text: null,
-				score: 0,
-				hnPostedAt: null,
-				authorUsername: null,
-				commentCount: 0,
-				commentIds: "[]",
-			});
-			expect(
-				await database
-					.select({ name: hfAuthors.name, hidden: hfAuthors.hidden })
-					.from(hfAuthors)
-					.orderBy(hfAuthors.name)
-					.all(),
-			).toEqual([
-				{ name: "Ada", hidden: true },
-				{ name: "Alan", hidden: false },
-			]);
-			const [favorite] = await database
-				.insert(favorites)
-				.values({ appUserId: reader.id, storyId: story.id })
-				.returning()
-				.all();
-			expect(favorite.createdAt).toMatch(SQLITE_TIMESTAMP);
-		},
-	);
+	const run = async <A, E>(use: (sql: SqlClient) => Effect.Effect<A, E>) =>
+		Effect.runPromise(SqlClient.use(use).pipe(Effect.provide(await open())));
 
 	test(
-		"get and findFirst return the first row, or undefined when none match",
+		"returns rows as objects, with nulls and column defaults",
 		INTEGRATION,
 		async () => {
-			const database = await open();
-			await database.insert(appUsers).values({ workosUserId: "user_1" }).run();
-
-			expect(
-				await database
-					.select({ workosUserId: appUsers.workosUserId })
-					.from(appUsers)
-					.get(),
-			).toEqual({ workosUserId: "user_1" });
-			expect(
-				await database
-					.select()
-					.from(appUsers)
-					.where(eq(appUsers.workosUserId, "nobody"))
-					.get(),
-			).toBeUndefined();
-			expect(
-				await database.query.appUsers.findFirst({
-					where: eq(appUsers.workosUserId, "user_1"),
-					columns: { workosUserId: true },
+			const rows = await run((sql) =>
+				Effect.gen(function* () {
+					yield* addReader(sql, "a");
+					yield* addStory(sql, "s", 1);
+					yield* sql`INSERT INTO favorites ${sql.insert({ id: "f", appUserId: "a", storyId: "s" })}`;
+					return yield* sql`
+						SELECT stories.id AS storyId, title, score, commentIds, createdAt
+						FROM favorites INNER JOIN stories ON stories.id = storyId`;
 				}),
-			).toEqual({ workosUserId: "user_1" });
-			expect(
-				await database.query.appUsers.findFirst({
-					where: eq(appUsers.workosUserId, "nobody"),
-				}),
-			).toBeUndefined();
-		},
-	);
+			);
 
-	test(
-		"values and $count read positional rows and counts",
-		INTEGRATION,
-		async () => {
-			const database = await open();
-			await database
-				.insert(stories)
-				.values([{ hnStoryId: 2 }, { hnStoryId: 1 }])
-				.run();
-
-			expect(
-				await database
-					.select({ hnStoryId: stories.hnStoryId, score: stories.score })
-					.from(stories)
-					.orderBy(stories.hnStoryId)
-					.values(),
-			).toEqual([
-				[1, 0],
-				[2, 0],
+			expect(rows).toEqual([
+				{
+					storyId: "s",
+					title: null,
+					score: 0,
+					commentIds: "[]",
+					createdAt: expect.stringMatching(SQLITE_TIMESTAMP),
+				},
 			]);
-			expect(await database.$count(stories)).toBe(2);
-			expect(await database.$count(stories, eq(stories.hnStoryId, 2))).toBe(1);
 		},
 	);
 
-	test("upserts with onConflictDoUpdate", INTEGRATION, async () => {
-		const database = await open();
-		const [reader] = await database
-			.insert(appUsers)
-			.values({ workosUserId: "user_1" })
-			.returning()
-			.all();
-		const save = (mode: "light" | "dark") =>
-			database
-				.insert(userPreferences)
-				.values({ appUserId: reader.id, mode })
-				.onConflictDoUpdate({
-					target: userPreferences.appUserId,
-					set: { mode, updatedAt: sql`CURRENT_TIMESTAMP` },
-				})
-				.run();
+	test("upserts, and returns the written row", INTEGRATION, async () => {
+		const save = (sql: SqlClient, title: string) => sql`
+			INSERT INTO stories ${sql.insert({ id: title, hnStoryId: 1, title })}
+			ON CONFLICT (hnStoryId) DO UPDATE SET ${sql.update({ title })}
+			RETURNING id, title`;
 
-		await save("light");
-		await save("dark");
+		const rows = await run((sql) =>
+			Effect.andThen(save(sql, "first"), save(sql, "second")),
+		);
 
-		expect(
-			await database
-				.select({ mode: userPreferences.mode })
-				.from(userPreferences)
-				.all(),
-		).toEqual([{ mode: "dark" }]);
+		expect(rows).toEqual([{ id: "first", title: "second" }]);
 	});
 
 	test(
-		"batch returns each statement's result, in order",
+		"batch returns each statement's rows, in order",
 		INTEGRATION,
 		async () => {
-			const database = await open();
+			const results = await run((sql) =>
+				sql.batch([
+					addReader(sql, "a"),
+					sql`SELECT id FROM app_users`,
+					sql`SELECT 1 AS one`,
+				]),
+			);
 
-			const [inserted, written, selected, found] = await database.batch([
-				database
-					.insert(appUsers)
-					.values({ workosUserId: "user_1" })
-					.returning(),
-				database.insert(stories).values({ hnStoryId: 1 }),
-				database
-					.select({
-						user: sql<string>`${appUsers.id}`.as("user_id"),
-						story: sql<string>`${stories.id}`.as("story_id"),
-					})
-					.from(appUsers)
-					.crossJoin(stories),
-				database.query.stories.findFirst({ columns: { hnStoryId: true } }),
-			]);
-
-			expect(inserted).toEqual([
-				{ id: expect.any(String), workosUserId: "user_1" },
-			]);
-			expectTypeOf(written).toBeUnknown();
-			expect(selected).toEqual([
-				{ user: inserted[0].id, story: expect.any(String) },
-			]);
-			expect(found).toEqual({ hnStoryId: 1 });
+			expect(results).toEqual([[], [{ id: "a" }], [{ one: 1 }]]);
 		},
 	);
 
@@ -232,55 +107,39 @@ describe.for(providers)("%s", ([, open]) => {
 		"a failing batch rolls back every statement before it",
 		INTEGRATION,
 		async () => {
-			const database = await open();
-			await database
-				.insert(stories)
-				.values({ hnStoryId: 1, title: "Kept" })
-				.run();
+			const result = await run((sql) =>
+				Effect.gen(function* () {
+					yield* addStory(sql, "kept", 1);
+					const failure = yield* Effect.flip(
+						sql.batch([addReader(sql, "a"), addStory(sql, "duplicate", 1)]),
+					);
+					const readers = yield* count(sql, "app_users");
+					yield* addReader(sql, "b");
+					return {
+						tag: failure._tag,
+						readers,
+						after: yield* count(sql, "app_users"),
+					};
+				}),
+			);
 
-			await expect(
-				database.batch([
-					database.insert(appUsers).values({ workosUserId: "user_1" }),
-					database.update(stories).set({ title: "Changed" }),
-					database.insert(stories).values({ hnStoryId: 1 }),
-				]),
-			).rejects.toThrow();
-
-			expect(await database.$count(appUsers)).toBe(0);
-			expect(
-				await database.select({ title: stories.title }).from(stories).all(),
-			).toEqual([{ title: "Kept" }]);
-			await database.insert(appUsers).values({ workosUserId: "user_2" }).run();
-			expect(await database.$count(appUsers)).toBe(1);
+			expect(result).toEqual({ tag: "SqlError", readers: 0, after: 1 });
 		},
 	);
 
 	test("enforces foreign keys and cascades deletes", INTEGRATION, async () => {
-		const database = await open();
-		const [story] = await database
-			.insert(stories)
-			.values({ hnStoryId: 1 })
-			.returning()
-			.all();
+		const result = await run((sql) =>
+			Effect.gen(function* () {
+				yield* addStory(sql, "s", 1);
+				const favorite = sql`INSERT INTO favorites ${sql.insert({ id: "f", appUserId: "a", storyId: "s" })}`;
+				const failure = yield* Effect.flip(favorite);
+				yield* addReader(sql, "a");
+				yield* favorite;
+				yield* sql`DELETE FROM app_users WHERE id = 'a'`;
+				return { tag: failure._tag, left: yield* count(sql, "favorites") };
+			}),
+		);
 
-		await expect(
-			database
-				.insert(favorites)
-				.values({ appUserId: crypto.randomUUID(), storyId: story.id })
-				.run(),
-		).rejects.toThrow();
-
-		const [reader] = await database
-			.insert(appUsers)
-			.values({ workosUserId: "user_1" })
-			.returning()
-			.all();
-		await database
-			.insert(favorites)
-			.values({ appUserId: reader.id, storyId: story.id })
-			.run();
-		await database.delete(appUsers).where(eq(appUsers.id, reader.id)).run();
-
-		expect(await database.$count(favorites)).toBe(0);
+		expect(result).toEqual({ tag: "SqlError", left: 0 });
 	});
 });

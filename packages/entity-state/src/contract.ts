@@ -1,24 +1,47 @@
-import { analyticsContract } from "./analytics/contract";
-import { palettesContract } from "./appearance/contract";
-import { favoritesContract } from "./favorites/contract";
-import { featureFlagsContract } from "./feature-flags/contract";
-import { notificationsContract } from "./notifications/contract";
-import { paperFavoritesContract } from "./paper-favorites/contract";
-import { papersContract } from "./papers/contract";
-import { settingsContract } from "./settings/contract";
-import { viewsContract } from "./view-activity/contract";
+import type { RpcGroup } from "effect/rpc";
+import { analyticsRpcs } from "./analytics/contract";
+import { palettesRpcs } from "./appearance/contract";
+import { favoritesRpcs } from "./favorites/contract";
+import { featureFlagsRpcs } from "./feature-flags/contract";
+import { notificationsRpcs } from "./notifications/contract";
+import { paperFavoritesRpcs } from "./paper-favorites/contract";
+import { papersRpcs } from "./papers/contract";
+import { settingsRpcs } from "./settings/contract";
+import { viewsRpcs } from "./view-activity/contract";
 
-/** The API: every procedure the web app can call, with its input and output. */
-export const contract = {
-	analytics: analyticsContract,
-	settings: settingsContract,
-	palettes: palettesContract,
-	favorites: favoritesContract,
-	papers: papersContract,
-	paperFavorites: paperFavoritesContract,
-	views: viewsContract,
-	featureFlags: featureFlagsContract,
-	notifications: notificationsContract,
+export {
+	PaletteLimitReached,
+	PaletteNotFound,
+} from "./appearance/contract";
+export { CurrentTraceId, HiddenDefect, InternalError } from "./errors";
+export { InvalidPaperFavoritesCursor } from "./paper-favorites/contract";
+export { PaperNotFound } from "./papers/contract";
+export { TimeZoneRequired } from "./settings/contract";
+export {
+	analyticsRpcs,
+	favoritesRpcs,
+	featureFlagsRpcs,
+	notificationsRpcs,
+	palettesRpcs,
+	paperFavoritesRpcs,
+	papersRpcs,
+	settingsRpcs,
+	viewsRpcs,
 };
 
-export type ApiContract = typeof contract;
+/** The API: every procedure the web app can call, with its input, output and errors. */
+export const contract = analyticsRpcs.merge(
+	palettesRpcs,
+	favoritesRpcs,
+	featureFlagsRpcs,
+	notificationsRpcs,
+	paperFavoritesRpcs,
+	papersRpcs,
+	settingsRpcs,
+	viewsRpcs,
+);
+
+export type Procedures = RpcGroup.Rpcs<typeof contract>;
+
+/** Calls one request may carry; the client splits more, and the API refuses them. */
+export const MAX_CALLS_PER_REQUEST = 10;

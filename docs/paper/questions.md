@@ -130,13 +130,12 @@ No. Prisma was removed from the current repo.
 
 ### Are we using Drizzle?
 
-Yes. Drizzle defines the database schema, generates SQL migrations, and provides
-the query API for backend repositories. The Worker converts its D1 binding into a
-typed Drizzle context before passing it through tRPC and service boundaries.
+Yes, for the schema: Drizzle defines the tables and generates the SQL migrations.
+Repositories query through Effect's `SqlClient` (ADR 0003).
 
 ### Should this feature introduce Drizzle?
 
-Yes. Use Drizzle for the Hugging Face schema and repository work. Wrangler still
+Yes. Use Drizzle for the Hugging Face schema. Wrangler still
 applies the generated migrations so local and production migration execution
 remain consistent with the existing deployment workflow.
 

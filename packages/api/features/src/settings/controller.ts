@@ -1,14 +1,14 @@
-import { authed } from "@hackerfeed/api-auth";
-import { createSettingsService } from "./service";
+import { CurrentReader } from "@hackerfeed/api-auth";
+import { settingsRpcs } from "@hackerfeed/entity-state/contract";
+import { Effect } from "effect";
+import { SettingsService } from "./service";
 
-export const settingsController = {
-	get: authed.settings.get.handler(({ context }) =>
-		createSettingsService(context.database).get(context.principal.appUserId),
-	),
-	update: authed.settings.update.handler(({ context, input }) =>
-		createSettingsService(context.database).update(
-			context.principal.appUserId,
-			input.changes,
-		),
-	),
-};
+export const settingsController = Effect.gen(function* () {
+	const { appUserId } = yield* CurrentReader;
+	const settings = yield* SettingsService;
+
+	return settingsRpcs.of({
+		"settings.get": () => settings.get(appUserId),
+		"settings.update": ({ changes }) => settings.update(appUserId, changes),
+	});
+});

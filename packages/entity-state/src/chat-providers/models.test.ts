@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildChatUrl, chatProviderIdSchema } from "./models";
+import { buildChatUrl, chatProviderIds } from "./models";
 
 describe("buildChatUrl", () => {
-	it.each(chatProviderIdSchema.options)(
+	it.each(chatProviderIds)(
 		"puts the prompt in %s's q parameter",
 		(provider) => {
 			const url = new URL(buildChatUrl(provider, "Explain\nthis"));

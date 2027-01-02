@@ -1,26 +1,22 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import { DEFAULT_PALETTE } from "@hackerfeed/entity-state/appearance";
 import { DEFAULT_CHAT_PROVIDER } from "@hackerfeed/entity-state/chat-providers";
+import {
+	PaletteNotFound,
+	TimeZoneRequired,
+} from "@hackerfeed/entity-state/contract";
 import { DEFAULT_DIGEST_TIME } from "@hackerfeed/entity-state/notifications";
 import type {
 	SettingChange,
 	SettingName,
 	Settings,
 } from "@hackerfeed/entity-state/settings";
+import { Context, Effect, Layer, Option } from "effect";
+import { AppearanceService } from "../appearance/service";
 import {
-	createAppearanceService,
-	PaletteNotFoundError,
-} from "../appearance/service";
-import { InvalidInputError } from "../errors";
-import {
-	createNotificationService,
 	type NotificationPreferences,
+	NotificationService,
 } from "../notifications/service";
-import {
-	createSettingsRepository,
-	type SettingsRow,
-	type SettingsValues,
-} from "./repository";
+import { SettingsRepository, type SettingsValues } from "./repository";
 
 const SAVE_ATTEMPTS = 3;
 
@@ -30,14 +26,7 @@ const NOTIFICATION_SETTINGS: ReadonlySet<SettingName> = new Set([
 	"timeZone",
 ]);
 
-export class TimeZoneRequiredError extends InvalidInputError {
-	constructor() {
-		super("Choose a time zone for the daily digest");
-		this.name = "TimeZoneRequiredError";
-	}
-}
-
-function toValues(changes: SettingChange[]): SettingsValues {
+function toValues(changes: readonly SettingChange[]): SettingsValues {
 	const values: SettingsValues = {};
 	for (const change of changes) {
 		switch (change.name) {
@@ -65,81 +54,106 @@ function toValues(changes: SettingChange[]): SettingsValues {
 }
 
 const notificationPreferences = (
-	values: SettingsValues | null,
+	values: SettingsValues | undefined,
 ): NotificationPreferences => ({
 	mode: values?.paperNotifications ?? "off",
 	digestTime: values?.digestTime ?? DEFAULT_DIGEST_TIME,
 	timeZone: values?.timeZone ?? null,
 });
 
-export function createSettingsService(
-	database: DatabaseContext,
-	{ now = () => new Date() }: { now?: () => Date } = {},
-) {
-	const repository = createSettingsRepository(database);
-	const appearance = createAppearanceService(database);
-	const notifications = createNotificationService(database, { now });
-
-	async function toSettings(
-		appUserId: string,
-		values: SettingsValues | null,
-	): Promise<Settings> {
-		const palette = values?.paletteId
-			? await appearance.findPalette(appUserId, values.paletteId)
-			: null;
-		const { mode, digestTime, timeZone } = notificationPreferences(values);
-		return {
-			theme: values?.theme ?? "auto",
-			palette: palette ?? DEFAULT_PALETTE,
-			chatProvider: values?.chatProvider ?? DEFAULT_CHAT_PROVIDER,
-			paperNotifications: mode,
-			digestTime,
-			timeZone,
-			saved: values !== null,
-		};
+export class SettingsService extends Context.Service<
+	SettingsService,
+	{
+		get(appUserId: string): Effect.Effect<Settings>;
+		update(
+			appUserId: string,
+			changes: readonly SettingChange[],
+		): Effect.Effect<Settings, PaletteNotFound | TimeZoneRequired>;
 	}
+>()("@hackerfeed/api-features/SettingsService") {
+	static readonly layer = Layer.effect(
+		SettingsService,
+		Effect.gen(function* () {
+			const repository = yield* SettingsRepository;
+			const appearance = yield* AppearanceService;
+			const notifications = yield* NotificationService;
 
-	async function saveWithSchedule(
-		appUserId: string,
-		before: SettingsRow | null,
-		values: SettingsValues,
-	) {
-		const previous = notificationPreferences(before);
-		const next = notificationPreferences({ ...before, ...values });
-		if (next.mode === "digest" && !next.timeZone)
-			throw new TimeZoneRequiredError();
+			const toSettings = Effect.fnUntraced(function* (
+				appUserId: string,
+				values: SettingsValues | undefined,
+			) {
+				const palette = values?.paletteId
+					? Option.getOrUndefined(
+							yield* appearance.findPalette(appUserId, values.paletteId),
+						)
+					: undefined;
+				const { mode, digestTime, timeZone } = notificationPreferences(values);
+				return {
+					theme: values?.theme ?? "auto",
+					palette: palette ?? DEFAULT_PALETTE,
+					chatProvider: values?.chatProvider ?? DEFAULT_CHAT_PROVIDER,
+					paperNotifications: mode,
+					digestTime,
+					timeZone,
+					saved: values !== undefined,
+				} satisfies Settings;
+			});
 
-		const save = repository.save(appUserId, values);
-		for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
-			const schedule = await notifications.scheduleWrite(
-				appUserId,
-				previous,
-				next,
-			);
-			const [, written] = await database.batch([save, schedule.write]);
-			if (written.length > 0) return;
-		}
-		throw new Error("Notification schedule kept changing while saving");
-	}
+			const saveWithSchedule = Effect.fnUntraced(function* (
+				appUserId: string,
+				before: SettingsValues | undefined,
+				values: SettingsValues,
+			) {
+				const previous = notificationPreferences(before);
+				const next = notificationPreferences({ ...before, ...values });
+				if (next.mode === "digest" && !next.timeZone)
+					return yield* new TimeZoneRequired();
 
-	return {
-		async get(appUserId: string) {
-			return toSettings(appUserId, await repository.get(appUserId));
-		},
+				for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
+					const schedule = yield* notifications.scheduleWrite(
+						appUserId,
+						previous,
+						next,
+					);
+					if (yield* repository.saveWith(appUserId, values, schedule)) return;
+				}
+				return yield* Effect.die(
+					new Error("Notification schedule kept changing while saving"),
+				);
+			});
 
-		async update(appUserId: string, changes: SettingChange[]) {
-			const values = toValues(changes);
-			if (
-				values.paletteId &&
-				!(await appearance.findPalette(appUserId, values.paletteId))
-			)
-				throw new PaletteNotFoundError();
+			return {
+				get: Effect.fn("SettingsService.get")(function* (appUserId) {
+					const saved = yield* repository.get(appUserId);
+					return yield* toSettings(appUserId, Option.getOrUndefined(saved));
+				}),
 
-			const before = await repository.get(appUserId);
-			if (changes.some((change) => NOTIFICATION_SETTINGS.has(change.name)))
-				await saveWithSchedule(appUserId, before, values);
-			else await repository.save(appUserId, values).run();
-			return toSettings(appUserId, { ...before, ...values });
-		},
-	};
+				update: Effect.fn("SettingsService.update")(
+					function* (appUserId, changes) {
+						const values = toValues(changes);
+						const { paletteId } = values;
+						if (
+							paletteId &&
+							Option.isNone(yield* appearance.findPalette(appUserId, paletteId))
+						)
+							return yield* new PaletteNotFound({ paletteId });
+
+						const before = Option.getOrUndefined(
+							yield* repository.get(appUserId),
+						);
+						if (changes.some(({ name }) => NOTIFICATION_SETTINGS.has(name)))
+							yield* saveWithSchedule(appUserId, before, values);
+						else yield* repository.save(appUserId, values);
+						return yield* toSettings(appUserId, { ...before, ...values });
+					},
+				),
+			};
+		}),
+	).pipe(
+		Layer.provide([
+			SettingsRepository.layer,
+			AppearanceService.layer,
+			NotificationService.layer,
+		]),
+	);
 }

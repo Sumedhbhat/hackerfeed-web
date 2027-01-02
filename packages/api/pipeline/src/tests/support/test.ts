@@ -2,7 +2,6 @@ import {
 	createFakeWorkos,
 	createSigningKey,
 } from "@hackerfeed/api-auth/testing";
-import { createDatabaseContext } from "@hackerfeed/api-database/client";
 import { startLocalD1 } from "@hackerfeed/api-database/testing";
 import {
 	createFakeHuggingFace,
@@ -34,7 +33,7 @@ function requireIntegrationTag(task: TestContext["task"]) {
  * An integration test (tagged with `INTEGRATION`) asks for what it uses:
  *
  * - `database`: the real schema on a local D1, emptied before each test.
- * - `api`: the API's request handler (`createHttpApi`) with real WorkOS
+ * - `api`: the API's request handler (`httpApi`) with real WorkOS
  *   token checks;
  *   `api.as("user_1")` is an API client signed in as that reader.
  * - `workos`, `huggingFace`, `pushService`: fakes for those services, with
@@ -72,7 +71,7 @@ export const test = base
 	.extend("pushService", ({ externalServices }) => externalServices.pushService)
 	.extend("database", async ({ localD1, externalServices: _ }) => {
 		await localD1.wipe();
-		return createDatabaseContext(localD1.binding);
+		return localD1.database;
 	})
 	.extend("api", ({ database, workos }) => createTestApi(workos, database))
 	.extend("world", ({ api, database, huggingFace }) =>

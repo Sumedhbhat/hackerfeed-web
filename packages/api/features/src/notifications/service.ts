@@ -1,16 +1,11 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import type {
-	Notification,
 	NotificationList,
 	NotificationMode,
 	NotificationSchedule,
 } from "@hackerfeed/entity-state/notifications";
-import {
-	createNotificationRepository,
-	type NotificationRow,
-	type NotificationScheduleRow,
-	type ScheduleState,
-} from "./repository";
+import { Context, DateTime, Effect, Layer, Option } from "effect";
+import type { Statement } from "effect/sql/Statement";
+import { NotificationRepository, type ScheduleState } from "./repository";
 import { localDateAt, nextDigestOccurrence } from "./schedule";
 
 const DAY_MS = 86_400_000;
@@ -23,20 +18,11 @@ export type NotificationPreferences = {
 	timeZone: string | null;
 };
 
-const toNotification = (row: NotificationRow): Notification => ({
-	id: row.id,
-	kind: row.kind,
-	editionDate: row.editionDate,
-	paperCount: row.paperCount,
-	createdAt: row.createdAt,
-	read: row.readAt !== null,
-});
-
 const later = (a: string | null | undefined, b: string) => (a && a > b ? a : b);
 
 function lastDigestDateIn(
 	previous: NotificationPreferences,
-	schedule: NotificationScheduleRow | null,
+	schedule: ScheduleState | undefined,
 	timeZone: string | null,
 ): string | null {
 	if (!schedule?.lastDigestDate) return null;
@@ -47,7 +33,7 @@ function lastDigestDateIn(
 
 function digestCursor(
 	previous: NotificationPreferences,
-	schedule: NotificationScheduleRow | null,
+	schedule: ScheduleState | undefined,
 	next: NotificationPreferences,
 	now: Date,
 ): string | null {
@@ -60,7 +46,7 @@ function digestCursor(
 
 function nextDigestAt(
 	previous: NotificationPreferences,
-	schedule: NotificationScheduleRow | null,
+	schedule: ScheduleState | undefined,
 	next: NotificationPreferences,
 	lastDigestDate: string | null,
 	now: Date,
@@ -80,7 +66,7 @@ function nextDigestAt(
 
 export function reschedule(
 	previous: NotificationPreferences,
-	schedule: NotificationScheduleRow | null,
+	schedule: ScheduleState | undefined,
 	next: NotificationPreferences,
 	now: Date,
 ): ScheduleState {
@@ -96,62 +82,80 @@ export function reschedule(
 	};
 }
 
-export function createNotificationService(
-	database: DatabaseContext,
-	{ now = () => new Date() }: { now?: () => Date } = {},
-) {
-	const repository = createNotificationRepository(database);
+const timestamp = Effect.map(DateTime.nowAsDate, (date) => date.toISOString());
 
-	return {
-		async schedule(appUserId: string): Promise<NotificationSchedule> {
-			const row = await repository.getSchedule(appUserId);
-			return { nextDigestAt: row?.nextDigestAt ?? null };
-		},
-
-		async scheduleWrite(
+export class NotificationService extends Context.Service<
+	NotificationService,
+	{
+		schedule(appUserId: string): Effect.Effect<NotificationSchedule>;
+		/** The write that brings the digest schedule in line with `next`; run it in the batch that saves the settings. */
+		scheduleWrite(
 			appUserId: string,
 			previous: NotificationPreferences,
 			next: NotificationPreferences,
-		) {
-			const schedule = await repository.getSchedule(appUserId);
-			const at = now();
+		): Effect.Effect<Statement<unknown>>;
+		list(appUserId: string): Effect.Effect<NotificationList>;
+		markRead(appUserId: string, through: string): Effect.Effect<void>;
+		subscribePush(appUserId: string, endpoint: string): Effect.Effect<void>;
+		unsubscribePush(appUserId: string, endpoint: string): Effect.Effect<void>;
+	}
+>()("@hackerfeed/api-features/NotificationService") {
+	static readonly layer = Layer.effect(
+		NotificationService,
+		Effect.gen(function* () {
+			const repository = yield* NotificationRepository;
+
 			return {
-				write: repository.saveSchedule(
-					appUserId,
-					reschedule(previous, schedule, next, at),
-					schedule,
-					at.toISOString(),
+				schedule: Effect.fn("NotificationService.schedule")(
+					function* (appUserId) {
+						const schedule = yield* repository.getSchedule(appUserId);
+						return {
+							nextDigestAt:
+								Option.getOrUndefined(schedule)?.nextDigestAt ?? null,
+						};
+					},
 				),
+
+				scheduleWrite: Effect.fn("NotificationService.scheduleWrite")(
+					function* (appUserId, previous, next) {
+						const schedule = Option.getOrUndefined(
+							yield* repository.getSchedule(appUserId),
+						);
+						const now = yield* DateTime.nowAsDate;
+						return repository.saveSchedule(
+							appUserId,
+							reschedule(previous, schedule, next, now),
+							schedule,
+							now.toISOString(),
+						);
+					},
+				),
+
+				list: (appUserId) => repository.list(appUserId, LIST_LIMIT),
+
+				markRead: Effect.fn("NotificationService.markRead")(
+					function* (appUserId, through) {
+						yield* repository.markRead(
+							appUserId,
+							new Date(through).toISOString(),
+							yield* timestamp,
+						);
+					},
+				),
+
+				subscribePush: Effect.fn("NotificationService.subscribePush")(
+					function* (appUserId, endpoint) {
+						yield* repository.addPushSubscription(
+							appUserId,
+							endpoint,
+							yield* timestamp,
+							MAX_PUSH_SUBSCRIPTIONS_PER_USER,
+						);
+					},
+				),
+
+				unsubscribePush: repository.removePushSubscription,
 			};
-		},
-
-		async list(appUserId: string): Promise<NotificationList> {
-			const [rows, unreadCount] = await Promise.all([
-				repository.listNotifications(appUserId, LIST_LIMIT),
-				repository.countUnread(appUserId),
-			]);
-			return { items: rows.map(toNotification), unreadCount };
-		},
-
-		markRead(appUserId: string, through: string) {
-			return repository.markRead(
-				appUserId,
-				new Date(through).toISOString(),
-				now().toISOString(),
-			);
-		},
-
-		subscribePush(appUserId: string, endpoint: string) {
-			return repository.addPushSubscription(
-				appUserId,
-				endpoint,
-				now().toISOString(),
-				MAX_PUSH_SUBSCRIPTIONS_PER_USER,
-			);
-		},
-
-		unsubscribePush(appUserId: string, endpoint: string) {
-			return repository.removePushSubscription(appUserId, endpoint);
-		},
-	};
+		}),
+	).pipe(Layer.provide(NotificationRepository.layer));
 }

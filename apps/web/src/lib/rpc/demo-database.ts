@@ -1,8 +1,6 @@
-import {
-	createInMemoryDatabase,
-	type DatabaseContext,
-} from "@hackerfeed/api-pipeline/in-memory";
-import { sql } from "drizzle-orm";
+import { createInMemoryDatabase } from "@hackerfeed/api-pipeline/in-memory";
+import { getTableName } from "drizzle-orm";
+import { Effect } from "effect";
 import { DEMO_DATE } from "#/demo-data/defaults";
 import { fixtureTables } from "#/demo-data/entities";
 
@@ -19,13 +17,22 @@ function seededHistoryShift(now = new Date()) {
 	return [`${days} days`, `${now.getTimezoneOffset()} minutes`];
 }
 
-export async function createDemoDatabase(): Promise<DatabaseContext> {
-	const database = await createInMemoryDatabase();
-	for (const [table, rows] of fixtureTables)
-		if (rows.length > 0) await database.insert(table).values([...rows]);
+export async function createDemoDatabase() {
+	const sql = await createInMemoryDatabase();
 	const [days, minutes] = seededHistoryShift();
-	await database.run(
-		sql`UPDATE activity_events SET "occurredAt" = min(datetime("occurredAt", ${days}, ${minutes}), datetime('now')), "lastUpdatedDate" = min(datetime("lastUpdatedDate", ${days}, ${minutes}), datetime('now'))`,
+	await Effect.runPromise(
+		sql.batch([
+			...fixtureTables.flatMap(([table, rows]) =>
+				rows.map(
+					(row) =>
+						sql`INSERT INTO ${sql(getTableName(table))} ${sql.insert(row)}`,
+				),
+			),
+			sql`
+				UPDATE activity_events SET
+					occurredAt = min(datetime(occurredAt, ${days}, ${minutes}), datetime('now')),
+					lastUpdatedDate = min(datetime(lastUpdatedDate, ${days}, ${minutes}), datetime('now'))`,
+		]),
 	);
-	return database;
+	return sql;
 }

@@ -1,67 +1,51 @@
-import { z } from "zod";
-import { paletteSchema, themeModeSchema } from "../appearance/models";
-import { chatProviderIdSchema } from "../chat-providers/models";
-import {
-	digestTimeSchema,
-	notificationModeSchema,
-	timeZoneSchema,
-} from "../notifications/models";
+import { Schema } from "effect";
+import { themeModes } from "../appearance/models";
+import { paletteSchema } from "../appearance/schemas";
+import { chatProviderIds } from "../chat-providers/models";
+import { notificationModes } from "../notifications/models";
+import { digestTimeSchema, timeZoneSchema } from "../notifications/schemas";
 
-export const settingNameSchema = z.enum([
-	"theme",
-	"palette",
-	"chatProvider",
-	"paperNotifications",
-	"digestTime",
-	"timeZone",
-]);
-export type SettingName = z.infer<typeof settingNameSchema>;
+const themeSchema = Schema.Literals(themeModes);
+const chatProviderSchema = Schema.Literals(chatProviderIds);
+const notificationModeSchema = Schema.Literals(notificationModes);
 
-const { enum: name } = settingNameSchema;
+const change = <const Name extends string, Value extends Schema.Top>(
+	name: Name,
+	value: Value,
+) => Schema.Struct({ name: Schema.Literal(name), value });
 
-export const settingChangeSchema = z.discriminatedUnion("name", [
-	z.object({ name: z.literal(name.theme), value: themeModeSchema }).strict(),
-	z
-		.object({ name: z.literal(name.palette), value: z.string().min(1).max(64) })
-		.strict(),
-	z
-		.object({ name: z.literal(name.chatProvider), value: chatProviderIdSchema })
-		.strict(),
-	z
-		.object({
-			name: z.literal(name.paperNotifications),
-			value: notificationModeSchema,
-		})
-		.strict(),
-	z
-		.object({ name: z.literal(name.digestTime), value: digestTimeSchema })
-		.strict(),
-	z.object({ name: z.literal(name.timeZone), value: timeZoneSchema }).strict(),
-]);
-export type SettingChange = z.infer<typeof settingChangeSchema>;
+const settingChanges = [
+	change("theme", themeSchema),
+	change("palette", Schema.String.check(Schema.isBetweenLength(1, 64))),
+	change("chatProvider", chatProviderSchema),
+	change("paperNotifications", notificationModeSchema),
+	change("digestTime", digestTimeSchema),
+	change("timeZone", timeZoneSchema),
+] as const;
 
-export const settingsUpdateInputSchema = z
-	.object({
-		changes: z
-			.array(settingChangeSchema)
-			.min(1)
-			.max(settingNameSchema.options.length)
-			.refine(
-				(changes) =>
-					new Set(changes.map((change) => change.name)).size === changes.length,
+export const settingChangeSchema = Schema.Union(settingChanges);
+export type SettingChange = typeof settingChangeSchema.Type;
+export type SettingName = SettingChange["name"];
+
+export const settingsUpdateInputSchema = Schema.Struct({
+	changes: Schema.Array(settingChangeSchema).check(
+		Schema.isBetweenLength(1, settingChanges.length),
+		Schema.makeFilter(
+			(changes) =>
+				new Set(changes.map(({ name }) => name)).size === changes.length ||
 				"Change each setting once",
-			),
-	})
-	.strict();
-export type SettingsUpdateInput = z.infer<typeof settingsUpdateInputSchema>;
+		),
+	),
+});
+export type SettingsUpdateInput = typeof settingsUpdateInputSchema.Type;
 
-export const settingsSchema = z.object({
-	theme: themeModeSchema,
+export const settingsSchema = Schema.Struct({
+	theme: themeSchema,
 	palette: paletteSchema,
-	chatProvider: chatProviderIdSchema,
+	chatProvider: chatProviderSchema,
 	paperNotifications: notificationModeSchema,
 	digestTime: digestTimeSchema,
-	timeZone: z.string().nullable(),
-	saved: z.boolean(),
+	timeZone: Schema.NullOr(Schema.String),
+	saved: Schema.Boolean,
 });
-export type Settings = z.infer<typeof settingsSchema>;
+export type Settings = typeof settingsSchema.Type;

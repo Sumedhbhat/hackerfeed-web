@@ -3,11 +3,12 @@ import {
 	notifications,
 	userSettings,
 } from "@hackerfeed/entity-state/tables";
+import { Effect, Option } from "effect";
 import { describe, expect } from "vitest";
 import { INTEGRATION, test } from "../test";
 import { dailyPapersEntry } from "../testing/data";
 import { appUserIdOf, ingestEdition } from "../testing/seed";
-import { createNotificationRepository } from "./repository";
+import { NotificationRepository } from "./repository";
 import { reschedule } from "./service";
 import {
 	deliverAt,
@@ -15,6 +16,7 @@ import {
 	INDIA_DIGEST,
 	inboxOf,
 	NEXT_EDITION,
+	runAt,
 	scheduleOf,
 	settingsAt,
 } from "./testing";
@@ -197,25 +199,38 @@ describe("daily digests", () => {
 				INDIA_DIGEST,
 			);
 			await ingestEdition({ database, huggingFace }, EDITION);
-			const repository = createNotificationRepository(database);
-			const stale = await repository.getSchedule(reader);
+			const at = "2026-06-21T02:31:00Z";
+			const withRepository = <A>(
+				use: (
+					repository: NotificationRepository["Service"],
+				) => Effect.Effect<A, unknown>,
+			) =>
+				runAt(
+					database,
+					at,
+					NotificationRepository.use(use).pipe(
+						Effect.provide(NotificationRepository.layer),
+					),
+				);
+			const stale = Option.getOrThrow(
+				await withRepository((repository) => repository.getSchedule(reader)),
+			);
 
 			await deliverAt(database, "2026-06-21T02:30:00Z");
 			const delivered = await scheduleOf(database, reader);
-			const at = new Date("2026-06-21T02:31:00Z");
-			const written = await repository
-				.saveSchedule(
+			const written = await withRepository((repository) =>
+				repository.saveSchedule(
 					reader,
 					reschedule(
 						INDIA_DIGEST,
 						stale,
 						{ ...INDIA_DIGEST, digestTime: "09:00" },
-						at,
+						new Date(at),
 					),
 					stale,
-					at.toISOString(),
-				)
-				.all();
+					at,
+				),
+			);
 
 			expect(written).toEqual([]);
 			expect(await scheduleOf(database, reader)).toEqual(delivered);

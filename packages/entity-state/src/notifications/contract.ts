@@ -1,16 +1,22 @@
-import { oc } from "@orpc/contract";
-import { z } from "zod";
+import { RpcGroup } from "effect/rpc";
+import { procedure } from "../errors";
 import {
 	markNotificationsReadInputSchema,
 	notificationListOutputSchema,
 	notificationScheduleSchema,
 	pushSubscriptionInputSchema,
-} from "./models";
+} from "./schemas";
 
-export const notificationsContract = {
-	list: oc.output(notificationListOutputSchema),
-	markRead: oc.input(markNotificationsReadInputSchema).output(z.void()),
-	schedule: oc.output(notificationScheduleSchema),
-	subscribePush: oc.input(pushSubscriptionInputSchema).output(z.void()),
-	unsubscribePush: oc.input(pushSubscriptionInputSchema).output(z.void()),
-};
+export const notificationsRpcs = RpcGroup.make(
+	procedure("notifications.list", { success: notificationListOutputSchema }),
+	procedure("notifications.markRead", {
+		payload: markNotificationsReadInputSchema,
+	}),
+	procedure("notifications.schedule", { success: notificationScheduleSchema }),
+	procedure("notifications.subscribePush", {
+		payload: pushSubscriptionInputSchema,
+	}),
+	procedure("notifications.unsubscribePush", {
+		payload: pushSubscriptionInputSchema,
+	}),
+);

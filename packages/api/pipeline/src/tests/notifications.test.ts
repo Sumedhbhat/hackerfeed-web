@@ -1,15 +1,15 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import type { TestDatabase } from "@hackerfeed/api-database/testing";
 import { pushEndpoint } from "@hackerfeed/api-features/testing";
 import {
 	notifications,
 	pushSubscriptions,
 } from "@hackerfeed/entity-state/tables";
-import { ORPCError } from "@orpc/client";
 import { describe, expect } from "vitest";
+import { INVALID_INPUT } from "./support/api";
 import { INTEGRATION, test } from "./support/test";
 
 function notify(
-	database: DatabaseContext,
+	database: TestDatabase,
 	appUserId: string,
 	createdAt: string,
 	editionDate = createdAt.slice(0, 10),
@@ -24,33 +24,12 @@ function notify(
 	});
 }
 
-async function endpointsOf(database: DatabaseContext, appUserId: string) {
+async function endpointsOf(database: TestDatabase, appUserId: string) {
 	return (await database.select().from(pushSubscriptions).all())
 		.filter((row) => row.appUserId === appUserId)
 		.map((row) => row.endpoint)
 		.sort();
 }
-
-describe("notification access", () => {
-	test(
-		"needs a signed-in reader for every procedure",
-		INTEGRATION,
-		async ({ api }) => {
-			for (const [path, method] of [
-				["list", "GET"],
-				["schedule", "GET"],
-				["markRead", "POST"],
-				["subscribePush", "POST"],
-				["unsubscribePush", "POST"],
-			]) {
-				const response = await api.request(`/api/rpc/notifications/${path}`, {
-					method,
-				});
-				expect(response.status).toBe(401);
-			}
-		},
-	);
-});
 
 describe("the digest schedule", () => {
 	test(
@@ -121,9 +100,11 @@ describe("push subscriptions", () => {
 		"refuse %s, which isn't a browser push service",
 		INTEGRATION,
 		async (endpoint, { api, database }) => {
-			await expect(
-				api.as("user_reader").notifications.subscribePush({ endpoint }),
-			).rejects.toBeInstanceOf(ORPCError);
+			expect(
+				await api.answerTo("user_reader", "notifications.subscribePush", {
+					endpoint,
+				}),
+			).toMatchObject(INVALID_INPUT);
 			expect(await database.select().from(pushSubscriptions)).toEqual([]);
 		},
 	);

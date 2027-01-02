@@ -1,4 +1,4 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import type { TestDatabase } from "@hackerfeed/api-database/testing";
 import {
 	appUserIdOf,
 	type createFakeHuggingFace,
@@ -129,7 +129,7 @@ export type World<Extra extends string = never> = {
 export async function seedWorld<Extra extends string = never>(
 	services: {
 		api: TestApi;
-		database: DatabaseContext;
+		database: TestDatabase;
 		huggingFace: ReturnType<typeof createFakeHuggingFace>;
 	},
 	{

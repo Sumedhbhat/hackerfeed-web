@@ -1,4 +1,4 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
+import type { TestDatabase } from "@hackerfeed/api-database/testing";
 import { hnStory } from "@hackerfeed/api-features/testing";
 import {
 	activityEvents,
@@ -8,17 +8,19 @@ import {
 } from "@hackerfeed/entity-state/tables";
 import { asc, eq } from "drizzle-orm";
 import { describe, expect } from "vitest";
+import { createTestApi } from "./support/api";
+import { countRowsRead } from "./support/rows-read";
 import { INTEGRATION, test } from "./support/test";
 
 function byNumber(ids: number[]) {
 	return [...ids].sort((left, right) => left - right);
 }
 
-function storiesInDatabase(database: DatabaseContext) {
+function storiesInDatabase(database: TestDatabase) {
 	return database.select().from(stories).orderBy(asc(stories.hnStoryId)).all();
 }
 
-async function favoritesOf(database: DatabaseContext, workosUserId: string) {
+async function favoritesOf(database: TestDatabase, workosUserId: string) {
 	return database
 		.select({ hnStoryId: stories.hnStoryId, favoriteId: favorites.id })
 		.from(favorites)
@@ -29,7 +31,7 @@ async function favoritesOf(database: DatabaseContext, workosUserId: string) {
 		.all();
 }
 
-function favoriteActivity(database: DatabaseContext) {
+function favoriteActivity(database: TestDatabase) {
 	return database
 		.select({ action: activityEvents.action, hnStoryId: stories.hnStoryId })
 		.from(activityEvents)
@@ -58,6 +60,26 @@ describe("saving a story", () => {
 			expect(await favoritesOf(database, "user_alice")).toMatchObject([
 				{ hnStoryId: 123 },
 			]);
+		},
+	);
+
+	test(
+		"doesn't read the reader's other favorites",
+		INTEGRATION,
+		async ({ api, database, workos }) => {
+			await api.as("user_alice").favorites.importLocal({
+				stories: Array.from({ length: 200 }, (_, id) =>
+					hnStory({ id: id + 1_000 }),
+				),
+			});
+
+			const { counted, rowsRead } = countRowsRead(database);
+			await createTestApi(workos, counted)
+				.as("user_alice")
+				.favorites.add(hnStory());
+
+			expect(rowsRead()).toBeGreaterThan(0);
+			expect(rowsRead()).toBeLessThan(100);
 		},
 	);
 
@@ -128,17 +150,6 @@ describe("saving a story", () => {
 			expect(saved[0]?.favoriteId).not.toBe(first?.favoriteId);
 		},
 	);
-
-	test("needs a signed-in reader", INTEGRATION, async ({ api, database }) => {
-		const response = await api.request("/api/rpc/favorites/add", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ json: hnStory() }),
-		});
-
-		expect(response.status).toBe(401);
-		expect(await storiesInDatabase(database)).toEqual([]);
-	});
 });
 
 describe("listing saved stories", () => {

@@ -1,76 +1,24 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
-import {
-	type ActivityAction,
-	activityEvents,
-} from "@hackerfeed/entity-state/tables";
-import { eq, sql } from "drizzle-orm";
-import type { SQLiteColumn, SQLiteInsertValue } from "drizzle-orm/sqlite-core";
-
-type Subject =
-	| { storyId: SQLiteColumn; paperId?: never }
-	| { paperId: SQLiteColumn; storyId?: never };
+import type { ActivityAction } from "@hackerfeed/entity-state/activity";
+import type { SqlClient } from "effect/sql/SqlClient";
+import type { Fragment } from "effect/sql/Statement";
 
 /**
- * One reader's activity events. Read activity only through this: it is
- * `activity_events` already filtered to `appUserId`, so a query built on it
- * cannot see another reader's events. Select from it with
- * `database.with(events).select(...).from(events)`.
+ * One reader's activity events, as a table to select from. Read activity only
+ * through this: it is `activity_events` already filtered to `appUserId`, so a
+ * query built on it cannot see another reader's events.
  */
-export function readerActivityEvents(
-	database: DatabaseContext,
-	appUserId: string,
-) {
-	return database
-		.$with("reader_activity_events")
-		.as(
-			database
-				.select()
-				.from(activityEvents)
-				.where(eq(activityEvents.appUserId, appUserId)),
-		);
-}
+export const readerActivityEvents = (sql: SqlClient, appUserId: string) =>
+	sql`(SELECT * FROM activity_events WHERE appUserId = ${appUserId})`;
 
-type ActivityEventValues = Omit<
-	SQLiteInsertValue<typeof activityEvents>,
-	"id" | "appUserId" | "lastUpdatedBy" | "occurredAt" | "lastUpdatedDate"
->;
-
-/** Records an event as `appUserId`'s own. */
-export function insertActivityEvent(
-	database: DatabaseContext,
-	appUserId: string,
-	values: ActivityEventValues,
-) {
-	return database
-		.insert(activityEvents)
-		.values({ ...values, appUserId, lastUpdatedBy: appUserId });
-}
-
-const insertInto = (database: DatabaseContext) =>
-	database.insert(activityEvents);
-
-/** `insert into activity_events select ...`; pick the columns with {@link activityEventSelection}. */
-export function insertActivityEventsFrom(
-	database: DatabaseContext,
-	query: Parameters<ReturnType<typeof insertInto>["select"]>[0],
-) {
-	return insertInto(database).select(query);
-}
-
-/** The columns for {@link insertActivityEventsFrom}, as `appUserId`'s own. */
-export function activityEventSelection(
+/**
+ * Records `action` as `appUserId`'s own for every story or paper in
+ * `subjects`, which completes `SELECT …`: `id FROM stories WHERE …`.
+ */
+export const recordActivity = (
+	sql: SqlClient,
 	appUserId: string,
 	action: ActivityAction,
-	subject: Subject,
-) {
-	return {
-		id: sql<null>`null`.as("id"),
-		appUserId: sql<string>`${appUserId}`.as("appUserId"),
-		action: sql<ActivityAction>`${action}`.as("action"),
-		storyId: subject.storyId ?? sql<null>`null`.as("storyId"),
-		paperId: subject.paperId ?? sql<null>`null`.as("paperId"),
-		occurredAt: sql<string>`CURRENT_TIMESTAMP`.as("occurredAt"),
-		lastUpdatedDate: sql<string>`CURRENT_TIMESTAMP`.as("lastUpdatedDate"),
-		lastUpdatedBy: sql<string>`${appUserId}`.as("lastUpdatedBy"),
-	};
-}
+	subjects: Fragment,
+) =>
+	sql`INSERT INTO activity_events (appUserId, action, lastUpdatedBy, ${sql(action.startsWith("story.") ? "storyId" : "paperId")})
+		SELECT ${appUserId}, ${action}, ${appUserId}, ${subjects}`;

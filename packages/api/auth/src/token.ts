@@ -1,4 +1,5 @@
-import { logger, setLogUser } from "@hackerfeed/runtime/logger";
+import { setLogUser } from "@hackerfeed/runtime/logger";
+import { Context, Data, Effect, Layer } from "effect";
 import type { JWTVerifyGetKey } from "jose";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
@@ -11,13 +12,11 @@ export type WorkosConfig = {
 	issuer?: string;
 };
 
-type TokenVerifier = { issuer: string; jwks: JWTVerifyGetKey };
+type SigningKeys = { issuer: string; jwks: JWTVerifyGetKey };
 
 const jwksByUrl = new Map<string, JWTVerifyGetKey>();
 
-export function getBearerToken(request: Request): string | null {
-	const authorization = request.headers.get("Authorization");
-
+export function getBearerToken(authorization?: string): string | null {
 	if (!authorization) {
 		return null;
 	}
@@ -32,11 +31,11 @@ export function getBearerToken(request: Request): string | null {
 }
 
 /** WorkOS's issuer and signing keys for this client, at the URLs WorkOS documents. */
-function getTokenVerifier({
+function getSigningKeys({
 	apiHostname,
 	clientId,
 	issuer,
-}: WorkosConfig): TokenVerifier {
+}: WorkosConfig): SigningKeys {
 	const hostname = apiHostname?.trim() || DEFAULT_WORKOS_API_HOSTNAME;
 	const origin = new URL(
 		/^https?:\/\//i.test(hostname) ? hostname : `https://${hostname}`,
@@ -57,64 +56,75 @@ function getTokenVerifier({
 	};
 }
 
+export class Unauthenticated extends Data.TaggedError("Unauthenticated") {}
+
+class RejectedToken extends Data.TaggedError("RejectedToken")<{
+	code: string;
+	cause?: unknown;
+}> {}
+
+const rejectedWith = (cause: unknown) =>
+	new RejectedToken({
+		code:
+			cause instanceof Error && "code" in cause
+				? String(cause.code)
+				: "unknown",
+		cause,
+	});
+
 /**
  * Verifies an AuthKit access token as WorkOS documents: signed by the
  * client's JWKS, carrying an unexpired `exp`, from the client's issuer, and
  * issued to this application (`client_id`, since AuthKit sets no `aud`).
+ *
+ * `jose` rather than `effect/jose`: it keeps the JWKS between requests, and
+ * on Workers a request waiting on another's `effect/jose` fetch hangs once
+ * that other request is cancelled.
  */
-async function verifyWorkosAccessToken(
-	token: string,
-	{ issuer, jwks }: TokenVerifier,
-	clientId: string,
-): Promise<string | null> {
-	try {
-		const { payload } = await jwtVerify(token, jwks, {
-			issuer,
-			requiredClaims: ["exp"],
-		});
-
-		if (payload.client_id !== clientId) {
-			logger.warn("Rejected WorkOS access token", { code: "client_id" });
-			return null;
-		}
-
-		if (typeof payload.sub !== "string" || payload.sub.trim() === "") {
-			return null;
-		}
-
-		return payload.sub;
-	} catch (error) {
-		// Expired tokens are routine (AuthKit refreshes them); anything else
-		// points at a key, issuer, client id or clock problem worth seeing in Sentry.
-		const code =
-			error instanceof Error && "code" in error
-				? String(error.code)
-				: "unknown";
-		if (code !== "ERR_JWT_EXPIRED") {
-			logger.warn("Rejected WorkOS access token", { code, error });
-		}
-		return null;
+export class TokenVerifier extends Context.Service<
+	TokenVerifier,
+	{
+		/** The WorkOS user id behind an `Authorization: Bearer` header. */
+		verify(authorization?: string): Effect.Effect<string, Unauthenticated>;
 	}
-}
+>()("@hackerfeed/api-auth/TokenVerifier") {
+	static readonly layer = (workos: WorkosConfig) =>
+		Layer.succeed(TokenVerifier, {
+			verify: Effect.fn("TokenVerifier.verify", { captureStackTrace: false })(
+				function* (authorization) {
+					const token = getBearerToken(authorization);
+					if (!token) return yield* new Unauthenticated();
 
-/** The WorkOS user id behind a request's `Authorization: Bearer` token, or null. */
-export function createRequestAuthenticator(workos: WorkosConfig) {
-	return async function authenticate(request: Request): Promise<string | null> {
-		const token = getBearerToken(request);
-		if (!token) return null;
-		let verifier: TokenVerifier;
-		try {
-			verifier = getTokenVerifier(workos);
-		} catch (error) {
-			logger.warn("Rejected WorkOS access token", { code: "config", error });
-			return null;
-		}
-		const workosUserId = await verifyWorkosAccessToken(
-			token,
-			verifier,
-			workos.clientId,
-		);
-		if (workosUserId) setLogUser(workosUserId);
-		return workosUserId;
-	};
+					const { issuer, jwks } = yield* Effect.try({
+						try: () => getSigningKeys(workos),
+						catch: (cause) => new RejectedToken({ code: "config", cause }),
+					});
+					const { payload } = yield* Effect.tryPromise({
+						try: () =>
+							jwtVerify(token, jwks, { issuer, requiredClaims: ["exp"] }),
+						catch: rejectedWith,
+					});
+					if (payload.client_id !== workos.clientId)
+						return yield* new RejectedToken({ code: "client_id" });
+
+					const workosUserId = payload.sub;
+					if (typeof workosUserId !== "string" || !workosUserId.trim())
+						return yield* new Unauthenticated();
+
+					yield* Effect.sync(() => setLogUser(workosUserId));
+					return workosUserId;
+				},
+				Effect.catchTag("RejectedToken", ({ code, cause }) =>
+					// Expired tokens are routine (AuthKit refreshes them); anything else
+					// points at a key, issuer, client id or clock problem worth seeing in Sentry.
+					(code === "ERR_JWT_EXPIRED"
+						? Effect.void
+						: Effect.logWarning("Rejected WorkOS access token", {
+								code,
+								error: cause,
+							})
+					).pipe(Effect.andThen(new Unauthenticated())),
+				),
+			),
+		});
 }

@@ -1,29 +1,18 @@
-import { authed } from "@hackerfeed/api-auth";
-import { createPaperFavoriteService } from "./service";
+import { CurrentReader } from "@hackerfeed/api-auth";
+import { paperFavoritesRpcs } from "@hackerfeed/entity-state/contract";
+import { Effect } from "effect";
+import { PaperFavoriteService } from "./service";
 
-export const paperFavoritesController = {
-	list: authed.paperFavorites.list.handler(({ context, input }) =>
-		createPaperFavoriteService(context.database).listFavorites(
-			context.principal.appUserId,
-			input,
-		),
-	),
-	add: authed.paperFavorites.add.handler(async ({ context, input }) => {
-		await createPaperFavoriteService(context.database).addFavorite(
-			context.principal.appUserId,
-			input.arxivId,
-		);
-		return input;
-	}),
-	remove: authed.paperFavorites.remove.handler(({ context, input }) =>
-		createPaperFavoriteService(context.database).removeFavorite(
-			context.principal.appUserId,
-			input.arxivId,
-		),
-	),
-	clear: authed.paperFavorites.clear.handler(({ context }) =>
-		createPaperFavoriteService(context.database).clearFavorites(
-			context.principal.appUserId,
-		),
-	),
-};
+export const paperFavoritesController = Effect.gen(function* () {
+	const { appUserId } = yield* CurrentReader;
+	const favorites = yield* PaperFavoriteService;
+
+	return paperFavoritesRpcs.of({
+		"paperFavorites.list": (page) => favorites.list(appUserId, page),
+		"paperFavorites.add": (paper) =>
+			Effect.as(favorites.add(appUserId, paper.arxivId), paper),
+		"paperFavorites.remove": ({ arxivId }) =>
+			favorites.remove(appUserId, arxivId),
+		"paperFavorites.clear": () => favorites.clear(appUserId),
+	});
+});

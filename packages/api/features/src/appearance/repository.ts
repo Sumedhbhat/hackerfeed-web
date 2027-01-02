@@ -1,80 +1,118 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
-import type { PaletteInput } from "@hackerfeed/entity-state/appearance";
-import { palettes } from "@hackerfeed/entity-state/tables";
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import type {
+	Palette,
+	PaletteInput,
+} from "@hackerfeed/entity-state/appearance";
+import { paletteColorsSchema } from "@hackerfeed/entity-state/appearance/schemas";
+import { Context, Effect, Layer, Option, Schema } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
+import { rowDecoder } from "../sql";
 
-export type PaletteRow = typeof palettes.$inferSelect;
+const decodePalettes = rowDecoder({
+	...paletteColorsSchema.fields,
+	id: Schema.String,
+	name: Schema.String,
+});
 
-export function createAppearanceRepository(database: DatabaseContext) {
-	const ownPalette = (appUserId: string, id: string) =>
-		and(eq(palettes.appUserId, appUserId), eq(palettes.id, id));
+const decodeTotals = rowDecoder({ total: Schema.Int });
 
-	return {
-		listPalettes(appUserId: string) {
-			return database
-				.select()
-				.from(palettes)
-				.where(eq(palettes.appUserId, appUserId))
-				.orderBy(asc(palettes.createdAt), asc(palettes.id))
-				.all();
-		},
-
-		async getPalette(
+export class AppearanceRepository extends Context.Service<
+	AppearanceRepository,
+	{
+		listPalettes(appUserId: string): Effect.Effect<Palette[]>;
+		getPalette(
 			appUserId: string,
 			id: string,
-		): Promise<PaletteRow | null> {
-			const [row] = await database
-				.select()
-				.from(palettes)
-				.where(ownPalette(appUserId, id))
-				.limit(1)
-				.all();
-
-			return row ?? null;
-		},
-
-		async countPalettes(appUserId: string) {
-			const [row] = await database
-				.select({ total: count() })
-				.from(palettes)
-				.where(eq(palettes.appUserId, appUserId))
-				.all();
-
-			return row?.total ?? 0;
-		},
-
-		async createPalette(appUserId: string, input: PaletteInput) {
-			const [row] = await database
-				.insert(palettes)
-				.values({ appUserId, ...input })
-				.returning()
-				.all();
-			if (!row) throw new Error("D1 palette insert failed");
-
-			return row;
-		},
-
-		async updatePalette(
+		): Effect.Effect<Option.Option<Palette>>;
+		countPalettes(appUserId: string): Effect.Effect<number>;
+		createPalette(
+			appUserId: string,
+			input: PaletteInput,
+		): Effect.Effect<Palette>;
+		updatePalette(
 			appUserId: string,
 			id: string,
 			input: PaletteInput,
-		): Promise<PaletteRow | null> {
-			const [row] = await database
-				.update(palettes)
-				.set({ ...input, updatedAt: sql`CURRENT_TIMESTAMP` })
-				.where(ownPalette(appUserId, id))
-				.returning()
-				.all();
+		): Effect.Effect<Option.Option<Palette>>;
+		deletePalette(appUserId: string, id: string): Effect.Effect<void>;
+	}
+>()("@hackerfeed/api-features/AppearanceRepository") {
+	static readonly layer = Layer.effect(
+		AppearanceRepository,
+		Effect.gen(function* () {
+			const sql = yield* SqlClient;
 
-			return row ?? null;
-		},
+			const paletteColumns = sql`id, name, baseRole, baseColor, accentColor`;
+			const toPalettes = (rows: readonly unknown[]) =>
+				Effect.map(decodePalettes(rows), (palettes) =>
+					palettes.map((palette): Palette => ({ ...palette, builtIn: false })),
+				);
+			const toPalette = (rows: readonly unknown[]) =>
+				Effect.map(toPalettes(rows), ([palette]) =>
+					Option.fromUndefinedOr(palette),
+				);
 
-		async deletePalette(appUserId: string, id: string) {
-			await database.delete(palettes).where(ownPalette(appUserId, id)).run();
-		},
-	};
+			return {
+				listPalettes: Effect.fn("AppearanceRepository.listPalettes")(function* (
+					appUserId,
+				) {
+					return yield* toPalettes(
+						yield* sql`
+								SELECT ${paletteColumns} FROM palettes
+								WHERE appUserId = ${appUserId}
+								ORDER BY createdAt, id`,
+					);
+				}, Effect.orDie),
+
+				getPalette: Effect.fn("AppearanceRepository.getPalette")(function* (
+					appUserId,
+					id,
+				) {
+					return yield* toPalette(
+						yield* sql`
+								SELECT ${paletteColumns} FROM palettes
+								WHERE appUserId = ${appUserId} AND id = ${id}`,
+					);
+				}, Effect.orDie),
+
+				countPalettes: Effect.fn("AppearanceRepository.countPalettes")(
+					function* (appUserId) {
+						const [row] = yield* decodeTotals(
+							yield* sql`SELECT count(*) AS total FROM palettes WHERE appUserId = ${appUserId}`,
+						);
+						return row?.total ?? 0;
+					},
+					Effect.orDie,
+				),
+
+				createPalette: Effect.fn("AppearanceRepository.createPalette")(
+					function* (appUserId, input) {
+						const id = crypto.randomUUID();
+						yield* sql`INSERT INTO palettes ${sql.insert({ ...input, id, appUserId })}`;
+						return { ...input, id, builtIn: false };
+					},
+					Effect.orDie,
+				),
+
+				updatePalette: Effect.fn("AppearanceRepository.updatePalette")(
+					function* (appUserId, id, input) {
+						return yield* toPalette(
+							yield* sql`
+								UPDATE palettes
+								SET ${sql.update(input)}, updatedAt = CURRENT_TIMESTAMP
+								WHERE appUserId = ${appUserId} AND id = ${id}
+								RETURNING ${paletteColumns}`,
+						);
+					},
+					Effect.orDie,
+				),
+
+				deletePalette: Effect.fn("AppearanceRepository.deletePalette")(
+					function* (appUserId, id) {
+						yield* sql`DELETE FROM palettes WHERE appUserId = ${appUserId} AND id = ${id}`;
+					},
+					Effect.orDie,
+				),
+			};
+		}),
+	);
 }
-
-export type AppearanceRepository = ReturnType<
-	typeof createAppearanceRepository
->;

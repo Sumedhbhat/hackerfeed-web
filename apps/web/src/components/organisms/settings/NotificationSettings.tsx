@@ -1,8 +1,8 @@
 import {
 	DEFAULT_DIGEST_TIME,
-	digestTimeSchema,
+	isDigestTime,
 	type NotificationMode,
-	notificationModeSchema,
+	notificationModes,
 } from "@hackerfeed/entity-state/notifications";
 import { Button } from "@hackerfeed/ui/atoms/Button";
 import { Field, FieldError, FieldLabel } from "@hackerfeed/ui/atoms/Field";
@@ -83,7 +83,7 @@ export function NotificationSettings() {
 	const [draftTime, setDraftTime] = useState<string | null>(null);
 	const savedTime = settings?.digestTime ?? DEFAULT_DIGEST_TIME;
 	const time = draftTime ?? savedTime;
-	const timeValid = digestTimeSchema.safeParse(time).success;
+	const timeValid = isDigestTime(time);
 
 	function change(changes: NotificationChange[]) {
 		if (settings) save(changes);
@@ -94,7 +94,7 @@ export function NotificationSettings() {
 	useEffect(() => {
 		const { settings: saved } = latest.current;
 		if (!saved || draftTime === null || draftTime === saved.digestTime) return;
-		if (!digestTimeSchema.safeParse(draftTime).success) return;
+		if (!isDigestTime(draftTime)) return;
 		const timer = setTimeout(() => {
 			const { settings: current, save: commit } = latest.current;
 			if (!current) return;
@@ -146,7 +146,7 @@ export function NotificationSettings() {
 							layout="segmented"
 							aria-labelledby="notifications-heading"
 						>
-							{notificationModeSchema.options.map((option) => (
+							{notificationModes.map((option) => (
 								<ToggleGroupItem key={option} variant="segment" value={option}>
 									{MODE_NAMES[option]}
 								</ToggleGroupItem>

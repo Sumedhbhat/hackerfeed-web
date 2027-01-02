@@ -4,6 +4,8 @@ status: accepted
 
 # The API as four libraries, one per request layer, ranked by Nx tags
 
+> Amended by [ADR 0003](0003-effect-backend.md): the libraries and their ranks stay, but the oRPC, `authed` and Drizzle client details below describe the API before Effect.
+
 The API was one package, `backend`, next to `apps/api` (its Worker) and `api-client` (the browser's transport), and the three names didn't say who did what. It is now four libraries under `packages/api/`, one per stage a request passes through, and `apps/api` stays the only host:
 
 | Library | Layer | Holds |

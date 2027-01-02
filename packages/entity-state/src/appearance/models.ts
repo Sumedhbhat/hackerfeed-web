@@ -1,42 +1,18 @@
-import { z } from "zod";
+import type {
+	paletteColorsSchema,
+	paletteInputSchema,
+	paletteSchema,
+} from "./schemas";
 
 export const themeModes = ["light", "dark", "auto"] as const;
-export const themeModeSchema = z.enum(themeModes);
-export type ThemeMode = z.infer<typeof themeModeSchema>;
+export type ThemeMode = (typeof themeModes)[number];
 
-/** Only `#RRGGBB`: palette colours end up in CSS, so no other CSS text is accepted. */
-export const hexColorSchema = z
-	.string()
-	.regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #1E6B52")
-	.transform((value) => value.toUpperCase());
+export const paletteBaseRoles = ["background", "text"] as const;
+export type PaletteBaseRole = (typeof paletteBaseRoles)[number];
 
-export const paletteBaseRoleSchema = z.enum(["background", "text"]);
-export type PaletteBaseRole = z.infer<typeof paletteBaseRoleSchema>;
-
-export const paletteColorsSchema = z.object({
-	baseRole: paletteBaseRoleSchema,
-	baseColor: hexColorSchema,
-	accentColor: hexColorSchema,
-});
-export type PaletteColors = z.infer<typeof paletteColorsSchema>;
-
-export const paletteInputSchema = paletteColorsSchema
-	.extend({ name: z.string().trim().min(1).max(40) })
-	.strict();
-export type PaletteInput = z.infer<typeof paletteInputSchema>;
-
-export const paletteIdInputSchema = z.object({ id: z.uuid() }).strict();
-export const paletteUpdateInputSchema = paletteInputSchema
-	.extend({ id: z.uuid() })
-	.strict();
-
-export const paletteSchema = paletteColorsSchema.extend({
-	id: z.string(),
-	name: z.string(),
-	builtIn: z.boolean(),
-});
-export type Palette = z.infer<typeof paletteSchema>;
-export const paletteListOutputSchema = z.array(paletteSchema);
+export type PaletteColors = typeof paletteColorsSchema.Type;
+export type PaletteInput = typeof paletteInputSchema.Type;
+export type Palette = typeof paletteSchema.Type;
 
 export const DEFAULT_PALETTE = {
 	id: "reading-room",

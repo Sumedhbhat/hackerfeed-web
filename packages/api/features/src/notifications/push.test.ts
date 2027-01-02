@@ -1,10 +1,11 @@
 import { pushSubscriptions } from "@hackerfeed/entity-state/tables";
-import { describe, expect } from "vitest";
+import { Effect } from "effect";
+import { describe, expect, onTestFinished, vi } from "vitest";
 import { INTEGRATION, test } from "../test";
 import { createVapidKeys, pushEndpoint } from "../testing/external-services";
 import { appUserIdOf, ingestEdition } from "../testing/seed";
-import { deliverAt, EDITION, INDIA_DIGEST, settingsAt } from "./testing";
-import { createWebPushSender } from "./web-push";
+import { deliverAt, EDITION, INDIA_DIGEST, runAt, settingsAt } from "./testing";
+import { WebPush } from "./web-push";
 
 describe("push notifications", () => {
 	test(
@@ -25,10 +26,7 @@ describe("push notifications", () => {
 			await ingestEdition({ database, huggingFace }, EDITION);
 
 			const result = await deliverAt(database, "2026-06-21T00:05:00Z", {
-				push: createWebPushSender({
-					...keys,
-					subject: "https://hackerfeed.test",
-				}),
+				vapid: { ...keys, subject: "https://hackerfeed.test" },
 			});
 
 			expect(result.pushes).toBe(2);
@@ -44,14 +42,19 @@ describe("push notifications", () => {
 	test(
 		"carry a VAPID token the push service can verify",
 		INTEGRATION,
-		async ({ pushService }) => {
+		async ({ database, pushService }) => {
 			const keys = await createVapidKeys();
-			const send = createWebPushSender(
-				{ ...keys, subject: "https://hackerfeed.test" },
-				{ now: () => new Date("2026-06-21T00:00:00Z") },
+			const sent = await runAt(
+				database,
+				"2026-06-21T00:00:00Z",
+				WebPush.use((push) => push.send(pushEndpoint("laptop"))).pipe(
+					Effect.provide(
+						WebPush.layer({ ...keys, subject: "https://hackerfeed.test" }),
+					),
+				),
 			);
 
-			expect(await send(pushEndpoint("laptop"))).toBe("sent");
+			expect(sent).toBe("sent");
 
 			const authorization =
 				pushService.requests[0]?.headers.get("authorization");
@@ -78,6 +81,36 @@ describe("push notifications", () => {
 	);
 
 	test(
+		"still reach the other push services when signing for one fails",
+		INTEGRATION,
+		async ({ database, huggingFace, pushService }) => {
+			const keys = await createVapidKeys();
+			const reader = await appUserIdOf(database, "user_reader");
+			const settings = settingsAt(database, "2026-06-20T09:00:00Z");
+			await settings.updateSettings(reader, {
+				...INDIA_DIGEST,
+				mode: "instant",
+			});
+			const apple = "https://web.push.apple.com/phone";
+			await settings.subscribePush(reader, pushEndpoint("laptop"));
+			await settings.subscribePush(reader, apple);
+			await ingestEdition({ database, huggingFace }, EDITION);
+			const sign = vi
+				.spyOn(crypto.subtle, "sign")
+				.mockRejectedValueOnce(new Error("signing failed"));
+			onTestFinished(() => sign.mockRestore());
+
+			const result = await deliverAt(database, "2026-06-21T00:05:00Z", {
+				vapid: { ...keys, subject: "https://hackerfeed.test" },
+			});
+
+			expect(sign).toHaveBeenCalledTimes(2);
+			expect(result.pushes).toBe(1);
+			expect(pushService.requests).toHaveLength(1);
+		},
+	);
+
+	test(
 		"forget a browser the push service says is gone",
 		INTEGRATION,
 		async ({ database, huggingFace, pushService }) => {
@@ -94,7 +127,7 @@ describe("push notifications", () => {
 			await ingestEdition({ database, huggingFace }, EDITION);
 
 			await deliverAt(database, "2026-06-21T00:05:00Z", {
-				push: createWebPushSender({ ...keys, subject: "https://x.test" }),
+				vapid: { ...keys, subject: "https://x.test" },
 			});
 
 			expect(
@@ -121,7 +154,7 @@ describe("push notifications", () => {
 			await ingestEdition({ database, huggingFace }, EDITION);
 
 			const result = await deliverAt(database, "2026-06-21T00:05:00Z", {
-				push: createWebPushSender({ ...keys, subject: "https://x.test" }),
+				vapid: { ...keys, subject: "https://x.test" },
 			});
 
 			expect(result.pushes).toBe(0);

@@ -1,30 +1,18 @@
-import { authed } from "@hackerfeed/api-auth";
-import { createAppearanceService } from "./service";
+import { CurrentReader } from "@hackerfeed/api-auth";
+import { palettesRpcs } from "@hackerfeed/entity-state/contract";
+import { Effect } from "effect";
+import { AppearanceService } from "./service";
 
-export const palettesController = {
-	list: authed.palettes.list.handler(({ context }) =>
-		createAppearanceService(context.database).listPalettes(
-			context.principal.appUserId,
-		),
-	),
-	create: authed.palettes.create.handler(({ context, input }) =>
-		createAppearanceService(context.database).createPalette(
-			context.principal.appUserId,
-			input,
-		),
-	),
-	update: authed.palettes.update.handler(
-		({ context, input: { id, ...palette } }) =>
-			createAppearanceService(context.database).updatePalette(
-				context.principal.appUserId,
-				id,
-				palette,
-			),
-	),
-	delete: authed.palettes.delete.handler(({ context, input }) =>
-		createAppearanceService(context.database).deletePalette(
-			context.principal.appUserId,
-			input.id,
-		),
-	),
-};
+export const palettesController = Effect.gen(function* () {
+	const { appUserId } = yield* CurrentReader;
+	const appearance = yield* AppearanceService;
+
+	return palettesRpcs.of({
+		"palettes.list": () => appearance.listPalettes(appUserId),
+		"palettes.create": (palette) =>
+			appearance.createPalette(appUserId, palette),
+		"palettes.update": ({ id, ...palette }) =>
+			appearance.updatePalette(appUserId, id, palette),
+		"palettes.delete": ({ id }) => appearance.deletePalette(appUserId, id),
+	});
+});

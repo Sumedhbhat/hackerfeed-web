@@ -1,365 +1,344 @@
-import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import {
-	hfDailyPaperEntries,
-	notificationSchedules,
-	notifications,
-	pushSubscriptions,
-	userSettings,
-} from "@hackerfeed/entity-state/tables";
-import {
-	and,
-	count,
-	desc,
-	eq,
-	gt,
-	inArray,
-	isNotNull,
-	isNull,
-	lt,
-	lte,
-	max,
-	notInArray,
-	type SQL,
-	sql,
-} from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+	type NotificationList,
+	notificationKinds,
+} from "@hackerfeed/entity-state/notifications";
+import { Context, Effect, Layer, Option, Schema } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
+import type { Fragment, Statement } from "effect/sql/Statement";
+import { listOf, rowDecoder } from "../sql";
 
-export type NotificationScheduleRow = typeof notificationSchedules.$inferSelect;
-export type ScheduleState = Omit<
-	NotificationScheduleRow,
-	"appUserId" | "updatedAt"
->;
-export type NotificationRow = typeof notifications.$inferSelect;
+const nullableString = Schema.NullOr(Schema.String);
 
-const UUID_V4 = sql.raw(
-	`lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`,
-);
+const scheduleFields = {
+	nextDigestAt: nullableString,
+	lastDigestDate: nullableString,
+	digestCursor: nullableString,
+	instantSince: nullableString,
+};
+const decodeSchedules = rowDecoder(scheduleFields);
+export type ScheduleState = Schema.Struct.Type<typeof scheduleFields>;
 
-const IDS_PER_QUERY = 90;
+const dueDigestFields = {
+	appUserId: Schema.String,
+	nextDigestAt: Schema.String,
+	lastDigestDate: nullableString,
+	digestTime: nullableString,
+	timeZone: Schema.String,
+};
+const decodeDueDigests = rowDecoder(dueDigestFields);
+type DueDigest = Schema.Struct.Type<typeof dueDigestFields>;
 
-function chunks<T>(items: T[], size: number): T[][] {
-	const result: T[][] = [];
-	for (let start = 0; start < items.length; start += size)
-		result.push(items.slice(start, start + size));
-	return result;
-}
+const digestContentsFields = {
+	total: Schema.Int,
+	latestEdition: nullableString,
+};
+const decodeDigestContents = rowDecoder({
+	...digestContentsFields,
+	appUserId: Schema.String,
+});
+export type DigestContents = Schema.Struct.Type<typeof digestContentsFields>;
 
-export function createNotificationRepository(database: DatabaseContext) {
-	const insertNotifications = (selection: SQL) =>
-		database
-			.insert(notifications)
-			.select(selection)
-			.onConflictDoNothing({
-				target: [notifications.appUserId, notifications.dedupeKey],
-			});
+const decodeNotifications = rowDecoder({
+	id: Schema.String,
+	kind: Schema.Literals(notificationKinds),
+	editionDate: Schema.String,
+	paperCount: Schema.Int,
+	createdAt: Schema.String,
+	readAt: nullableString,
+});
+const decodeTotals = rowDecoder({ total: Schema.Int });
+const decodeReaders = rowDecoder({ appUserId: Schema.String });
+const decodeIds = rowDecoder({ id: Schema.String });
+const decodeEndpoints = rowDecoder({ endpoint: Schema.String });
 
-	return {
-		async getSchedule(
-			appUserId: string,
-		): Promise<NotificationScheduleRow | null> {
-			const [row] = await database
-				.select()
-				.from(notificationSchedules)
-				.where(eq(notificationSchedules.appUserId, appUserId))
-				.limit(1)
-				.all();
-			return row ?? null;
-		},
+type DigestCompletion = {
+	appUserId: string;
+	dueAt: string;
+	nextDigestAt: string;
+	digest: {
+		id: string;
+		dedupeKey: string;
+		localDate: string;
+		editionDate: string;
+		paperCount: number;
+		windowEnd: string;
+		createdAt: string;
+	} | null;
+};
 
+const UUID_V4 = `lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`;
+
+export class NotificationRepository extends Context.Service<
+	NotificationRepository,
+	{
+		getSchedule(appUserId: string): Effect.Effect<Option.Option<ScheduleState>>;
+		/** Returns a row only if the stored schedule is still `expected`. */
 		saveSchedule(
 			appUserId: string,
 			state: ScheduleState,
-			expected: NotificationScheduleRow | null,
+			expected: ScheduleState | undefined,
 			updatedAt: string,
-		) {
-			if (!expected)
-				return database
-					.insert(notificationSchedules)
-					.values({ appUserId, ...state, updatedAt })
-					.onConflictDoNothing()
-					.returning({ appUserId: notificationSchedules.appUserId });
-			return database
-				.update(notificationSchedules)
-				.set({ ...state, updatedAt })
-				.where(
-					and(
-						eq(notificationSchedules.appUserId, appUserId),
-						sql`${notificationSchedules.nextDigestAt} IS ${expected.nextDigestAt}`,
-						sql`${notificationSchedules.lastDigestDate} IS ${expected.lastDigestDate}`,
-						sql`${notificationSchedules.digestCursor} IS ${expected.digestCursor}`,
-					),
-				)
-				.returning({ appUserId: notificationSchedules.appUserId });
-		},
-
-		listNotifications(appUserId: string, limit: number) {
-			return database
-				.select()
-				.from(notifications)
-				.where(eq(notifications.appUserId, appUserId))
-				.orderBy(desc(notifications.createdAt), desc(notifications.id))
-				.limit(limit)
-				.all();
-		},
-
-		async countUnread(appUserId: string): Promise<number> {
-			const [row] = await database
-				.select({ total: count() })
-				.from(notifications)
-				.where(
-					and(
-						eq(notifications.appUserId, appUserId),
-						isNull(notifications.readAt),
-					),
-				)
-				.all();
-			return row?.total ?? 0;
-		},
-
-		async markRead(appUserId: string, through: string, readAt: string) {
-			await database
-				.update(notifications)
-				.set({ readAt })
-				.where(
-					and(
-						eq(notifications.appUserId, appUserId),
-						isNull(notifications.readAt),
-						lte(notifications.createdAt, through),
-					),
-				)
-				.run();
-		},
-
-		async addPushSubscription(
+		): Statement<unknown>;
+		list(appUserId: string, limit: number): Effect.Effect<NotificationList>;
+		markRead(
+			appUserId: string,
+			through: string,
+			readAt: string,
+		): Effect.Effect<void>;
+		addPushSubscription(
 			appUserId: string,
 			endpoint: string,
 			createdAt: string,
 			keep: number,
-		) {
-			const newest = database
-				.select({ id: pushSubscriptions.id })
-				.from(pushSubscriptions)
-				.where(eq(pushSubscriptions.appUserId, appUserId))
-				.orderBy(desc(pushSubscriptions.createdAt), desc(pushSubscriptions.id))
-				.limit(keep);
-			await database.batch([
-				database
-					.insert(pushSubscriptions)
-					.values({ appUserId, endpoint, createdAt })
-					.onConflictDoUpdate({
-						target: pushSubscriptions.endpoint,
-						set: { appUserId, createdAt },
-					}),
-				database
-					.delete(pushSubscriptions)
-					.where(
-						and(
-							eq(pushSubscriptions.appUserId, appUserId),
-							notInArray(pushSubscriptions.id, newest),
-						),
-					),
-			]);
-		},
+		): Effect.Effect<void>;
+		removePushSubscription(
+			appUserId: string,
+			endpoint: string,
+		): Effect.Effect<void>;
+		/** Notifies readers of editions ingested after `since`; returns who, once per notification. */
+		fanOutNewPapers(now: string, since: string): Effect.Effect<string[]>;
+		dueDigests(now: string, limit: number): Effect.Effect<readonly DueDigest[]>;
+		digestContents(
+			appUserIds: readonly string[],
+			through: string,
+		): Effect.Effect<Map<string, DigestContents>>;
+		completeDigests(
+			completions: readonly DigestCompletion[],
+		): Effect.Effect<void>;
+		existingNotificationIds(ids: readonly string[]): Effect.Effect<Set<string>>;
+		pushEndpointsFor(
+			appUserIds: readonly string[],
+			limit: number,
+		): Effect.Effect<string[]>;
+		forgetPushEndpoints(endpoints: readonly string[]): Effect.Effect<void>;
+		deleteNotificationsBefore(cutoff: string): Effect.Effect<void>;
+	}
+>()("@hackerfeed/api-features/NotificationRepository") {
+	static readonly layer = Layer.effect(
+		NotificationRepository,
+		Effect.gen(function* () {
+			const sql = yield* SqlClient;
 
-		async removePushSubscription(appUserId: string, endpoint: string) {
-			await database
-				.delete(pushSubscriptions)
-				.where(
-					and(
-						eq(pushSubscriptions.appUserId, appUserId),
-						eq(pushSubscriptions.endpoint, endpoint),
-					),
-				)
-				.run();
-		},
+			const insertNotifications = (selection: Fragment) => sql`
+				INSERT INTO notifications
+					(id, appUserId, kind, dedupeKey, editionDate, paperCount, createdAt, readAt)
+				${selection}
+				ON CONFLICT (appUserId, dedupeKey) DO NOTHING
+				RETURNING appUserId`;
 
-		async fanOutNewPapers(now: string, since: string): Promise<string[]> {
-			const rows = await insertNotifications(sql`
-				SELECT ${UUID_V4}, s."appUserId", 'new_papers', 'new_papers:' || r."editionDate", r."editionDate", r."upsertedDailyEntryCount", ${now}, NULL
-				FROM "notification_schedules" s
-				JOIN "user_settings" u
-					ON u."appUserId" = s."appUserId"
-					AND u."paperNotifications" = 'instant'
-				JOIN "hf_ingestion_runs" r
-					ON r."status" = 'success'
-					AND r."upsertedDailyEntryCount" > 0
-					AND r."finishedAt" > s."instantSince"
-					AND r."finishedAt" > ${since}
-					AND r."finishedAt" <= ${now}
-				ORDER BY r."finishedAt"
-			`)
-				.returning({ appUserId: notifications.appUserId })
-				.all();
-			return rows.map((row) => row.appUserId);
-		},
+			const completeDigest = ({
+				appUserId,
+				dueAt,
+				nextDigestAt,
+				digest,
+			}: DigestCompletion) => {
+				const stillDue = sql`appUserId = ${appUserId} AND nextDigestAt = ${dueAt}`;
+				if (!digest)
+					return [
+						sql`UPDATE notification_schedules SET nextDigestAt = ${nextDigestAt} WHERE ${stillDue}`,
+					];
 
-		dueDigests(now: string, limit: number) {
-			return database
-				.select({
-					appUserId: notificationSchedules.appUserId,
-					nextDigestAt: notificationSchedules.nextDigestAt,
-					lastDigestDate: notificationSchedules.lastDigestDate,
-					digestTime: userSettings.digestTime,
-					timeZone: userSettings.timeZone,
-				})
-				.from(notificationSchedules)
-				.innerJoin(
-					userSettings,
-					eq(userSettings.appUserId, notificationSchedules.appUserId),
-				)
-				.where(
-					and(
-						eq(userSettings.paperNotifications, "digest"),
-						isNotNull(userSettings.timeZone),
-						lte(notificationSchedules.nextDigestAt, now),
-					),
-				)
-				.orderBy(notificationSchedules.nextDigestAt)
-				.limit(limit)
-				.all();
-		},
-
-		async digestContents(appUserIds: string[], through: string) {
-			const contents = new Map<
-				string,
-				{ total: number; latestEdition: string | null }
-			>();
-			for (const ids of chunks(appUserIds, IDS_PER_QUERY)) {
-				const rows = await database
-					.select({
-						appUserId: notificationSchedules.appUserId,
-						total: count(hfDailyPaperEntries.id),
-						latestEdition: max(hfDailyPaperEntries.editionDate),
-					})
-					.from(notificationSchedules)
-					.leftJoin(
-						hfDailyPaperEntries,
-						and(
-							gt(
-								hfDailyPaperEntries.createdAt,
-								notificationSchedules.digestCursor,
-							),
-							lte(hfDailyPaperEntries.createdAt, through),
-						),
-					)
-					.where(inArray(notificationSchedules.appUserId, ids))
-					.groupBy(notificationSchedules.appUserId)
-					.all();
-				for (const { appUserId, total, latestEdition } of rows)
-					contents.set(appUserId, { total, latestEdition });
-			}
-			return contents;
-		},
-
-		digestStatements({
-			appUserId,
-			dueAt,
-			nextDigestAt,
-			digest,
-		}: {
-			appUserId: string;
-			dueAt: string;
-			nextDigestAt: string;
-			digest: {
-				id: string;
-				dedupeKey: string;
-				localDate: string;
-				editionDate: string;
-				paperCount: number;
-				windowEnd: string;
-				createdAt: string;
-			} | null;
-		}) {
-			const stillDue = and(
-				eq(notificationSchedules.appUserId, appUserId),
-				eq(notificationSchedules.nextDigestAt, dueAt),
-			);
-			if (!digest)
+				const inserted = sql`EXISTS (SELECT 1 FROM notifications WHERE id = ${digest.id})`;
 				return [
-					database
-						.update(notificationSchedules)
-						.set({ nextDigestAt })
-						.where(stillDue),
+					insertNotifications(sql`
+						SELECT ${digest.id}, appUserId, 'daily_digest', ${digest.dedupeKey}, ${digest.editionDate}, ${digest.paperCount}, ${digest.createdAt}, NULL
+						FROM notification_schedules
+						WHERE ${stillDue}`),
+					sql`
+						UPDATE notification_schedules SET
+							nextDigestAt = ${nextDigestAt},
+							lastDigestDate = CASE WHEN ${inserted} THEN ${digest.localDate} ELSE lastDigestDate END,
+							digestCursor = CASE WHEN ${inserted} THEN ${digest.windowEnd} ELSE digestCursor END
+						WHERE ${stillDue}`,
 				];
+			};
 
-			const inserted = sql`EXISTS (SELECT 1 FROM "notifications" WHERE "id" = ${digest.id})`;
-			return [
-				insertNotifications(sql`
-					SELECT ${digest.id}, "appUserId", 'daily_digest', ${digest.dedupeKey}, ${digest.editionDate}, ${digest.paperCount}, ${digest.createdAt}, NULL
-					FROM "notification_schedules"
-					WHERE "appUserId" = ${appUserId} AND "nextDigestAt" = ${dueAt}
-				`),
-				database
-					.update(notificationSchedules)
-					.set({
-						nextDigestAt,
-						lastDigestDate: sql`CASE WHEN ${inserted} THEN ${digest.localDate} ELSE "lastDigestDate" END`,
-						digestCursor: sql`CASE WHEN ${inserted} THEN ${digest.windowEnd} ELSE "digestCursor" END`,
-					})
-					.where(stillDue),
-			];
-		},
+			return {
+				getSchedule: Effect.fn("NotificationRepository.getSchedule")(function* (
+					appUserId,
+				) {
+					const [row] = yield* decodeSchedules(
+						yield* sql`
+							SELECT nextDigestAt, lastDigestDate, digestCursor, instantSince
+							FROM notification_schedules WHERE appUserId = ${appUserId}`,
+					);
+					return Option.fromUndefinedOr(row);
+				}, Effect.orDie),
 
-		postponeDigest(appUserId: string, dueAt: string, until: string) {
-			return database
-				.update(notificationSchedules)
-				.set({ nextDigestAt: until })
-				.where(
-					and(
-						eq(notificationSchedules.appUserId, appUserId),
-						eq(notificationSchedules.nextDigestAt, dueAt),
-					),
-				);
-		},
+				saveSchedule: (appUserId, state, expected, updatedAt) =>
+					expected
+						? sql`
+							UPDATE notification_schedules
+							SET ${sql.update({ ...state, updatedAt })}
+							WHERE appUserId = ${appUserId}
+								AND nextDigestAt IS ${expected.nextDigestAt}
+								AND lastDigestDate IS ${expected.lastDigestDate}
+								AND digestCursor IS ${expected.digestCursor}
+							RETURNING appUserId`
+						: sql`
+							INSERT INTO notification_schedules ${sql.insert({ appUserId, ...state, updatedAt })}
+							ON CONFLICT DO NOTHING
+							RETURNING appUserId`,
 
-		async completeDigests(statements: BatchItem<"sqlite">[]) {
-			const [first, ...rest] = statements;
-			if (first) await database.batch([first, ...rest]);
-		},
+				list: Effect.fn("NotificationRepository.list")(function* (
+					appUserId,
+					limit,
+				) {
+					const [rows, totals] = yield* sql.batch([
+						sql`
+								SELECT id, kind, editionDate, paperCount, createdAt, readAt
+								FROM notifications
+								WHERE appUserId = ${appUserId}
+								ORDER BY createdAt DESC, id DESC
+								LIMIT ${limit}`,
+						sql`
+								SELECT count(*) AS total FROM notifications
+								WHERE appUserId = ${appUserId} AND readAt IS NULL`,
+					]);
+					const notifications = yield* decodeNotifications(rows);
+					const [unread] = yield* decodeTotals(totals);
+					return {
+						items: notifications.map(({ readAt, ...notification }) => ({
+							...notification,
+							read: readAt !== null,
+						})),
+						unreadCount: unread?.total ?? 0,
+					};
+				}, Effect.orDie),
 
-		async existingNotificationIds(ids: string[]): Promise<Set<string>> {
-			const found = new Set<string>();
-			for (const batch of chunks(ids, IDS_PER_QUERY)) {
-				const rows = await database
-					.select({ id: notifications.id })
-					.from(notifications)
-					.where(inArray(notifications.id, batch))
-					.all();
-				for (const row of rows) found.add(row.id);
-			}
-			return found;
-		},
+				markRead: Effect.fn("NotificationRepository.markRead")(function* (
+					appUserId,
+					through,
+					readAt,
+				) {
+					yield* sql`
+							UPDATE notifications SET readAt = ${readAt}
+							WHERE appUserId = ${appUserId} AND readAt IS NULL AND createdAt <= ${through}`;
+				}, Effect.orDie),
 
-		async pushEndpointsFor(appUserIds: string[]): Promise<string[]> {
-			const endpoints: string[] = [];
-			for (const ids of chunks(appUserIds, IDS_PER_QUERY)) {
-				const rows = await database
-					.select({ endpoint: pushSubscriptions.endpoint })
-					.from(pushSubscriptions)
-					.where(inArray(pushSubscriptions.appUserId, ids))
-					.all();
-				endpoints.push(...rows.map((row) => row.endpoint));
-			}
-			return endpoints;
-		},
+				addPushSubscription: Effect.fn(
+					"NotificationRepository.addPushSubscription",
+				)(function* (appUserId, endpoint, createdAt, keep) {
+					yield* sql.batch([
+						sql`
+							INSERT INTO push_subscriptions ${sql.insert({ id: crypto.randomUUID(), appUserId, endpoint, createdAt })}
+							ON CONFLICT (endpoint) DO UPDATE SET ${sql.update({ appUserId, createdAt })}`,
+						sql`
+							DELETE FROM push_subscriptions
+							WHERE appUserId = ${appUserId} AND id NOT IN (
+								SELECT id FROM push_subscriptions
+								WHERE appUserId = ${appUserId}
+								ORDER BY createdAt DESC, id DESC
+								LIMIT ${keep}
+							)`,
+					]);
+				}, Effect.orDie),
 
-		async forgetPushEndpoints(endpoints: string[]) {
-			for (const batch of chunks(endpoints, IDS_PER_QUERY))
-				await database
-					.delete(pushSubscriptions)
-					.where(inArray(pushSubscriptions.endpoint, batch))
-					.run();
-		},
+				removePushSubscription: Effect.fn(
+					"NotificationRepository.removePushSubscription",
+				)(function* (appUserId, endpoint) {
+					yield* sql`DELETE FROM push_subscriptions WHERE appUserId = ${appUserId} AND endpoint = ${endpoint}`;
+				}, Effect.orDie),
 
-		async deleteNotificationsBefore(cutoff: string) {
-			await database
-				.delete(notifications)
-				.where(lt(notifications.createdAt, cutoff))
-				.run();
-		},
-	};
+				fanOutNewPapers: Effect.fn("NotificationRepository.fanOutNewPapers")(
+					function* (now, since) {
+						const rows = yield* insertNotifications(sql`
+							SELECT ${sql.literal(UUID_V4)}, s.appUserId, 'new_papers', 'new_papers:' || r.editionDate, r.editionDate, r.upsertedDailyEntryCount, ${now}, NULL
+							FROM notification_schedules s
+							JOIN user_settings u
+								ON u.appUserId = s.appUserId
+								AND u.paperNotifications = 'instant'
+							JOIN hf_ingestion_runs r
+								ON r.status = 'success'
+								AND r.upsertedDailyEntryCount > 0
+								AND r.finishedAt > s.instantSince
+								AND r.finishedAt > ${since}
+								AND r.finishedAt <= ${now}
+							WHERE true
+							ORDER BY r.finishedAt`);
+						return (yield* decodeReaders(rows)).map(
+							({ appUserId }) => appUserId,
+						);
+					},
+					Effect.orDie,
+				),
+
+				dueDigests: Effect.fn("NotificationRepository.dueDigests")(function* (
+					now,
+					limit,
+				) {
+					return yield* decodeDueDigests(
+						yield* sql`
+							SELECT s.appUserId, s.nextDigestAt, s.lastDigestDate, u.digestTime, u.timeZone
+							FROM notification_schedules s
+							INNER JOIN user_settings u ON u.appUserId = s.appUserId
+							WHERE u.paperNotifications = 'digest'
+								AND u.timeZone IS NOT NULL
+								AND s.nextDigestAt <= ${now}
+							ORDER BY s.nextDigestAt
+							LIMIT ${limit}`,
+					);
+				}, Effect.orDie),
+
+				digestContents: Effect.fn("NotificationRepository.digestContents")(
+					function* (appUserIds, through) {
+						const rows = yield* decodeDigestContents(
+							yield* sql`
+							SELECT s.appUserId, count(e.id) AS total, max(e.editionDate) AS latestEdition
+							FROM notification_schedules s
+							LEFT JOIN hf_daily_paper_entries e
+								ON e.createdAt > s.digestCursor AND e.createdAt <= ${through}
+							WHERE s.appUserId IN ${listOf(sql, appUserIds)}
+							GROUP BY s.appUserId`,
+						);
+						return new Map(rows.map((row) => [row.appUserId, row]));
+					},
+					Effect.orDie,
+				),
+
+				completeDigests: Effect.fn("NotificationRepository.completeDigests")(
+					function* (completions) {
+						yield* sql.batch(completions.flatMap(completeDigest));
+					},
+					Effect.orDie,
+				),
+
+				existingNotificationIds: Effect.fn(
+					"NotificationRepository.existingNotificationIds",
+				)(function* (ids) {
+					if (ids.length === 0) return new Set<string>();
+					const rows = yield* decodeIds(
+						yield* sql`SELECT id FROM notifications WHERE id IN ${listOf(sql, ids)}`,
+					);
+					return new Set(rows.map(({ id }) => id));
+				}, Effect.orDie),
+
+				pushEndpointsFor: Effect.fn("NotificationRepository.pushEndpointsFor")(
+					function* (appUserIds, limit) {
+						const rows = yield* decodeEndpoints(
+							yield* sql`
+							SELECT endpoint FROM push_subscriptions
+							WHERE appUserId IN ${listOf(sql, appUserIds)}
+							LIMIT ${limit}`,
+						);
+						return rows.map(({ endpoint }) => endpoint);
+					},
+					Effect.orDie,
+				),
+
+				forgetPushEndpoints: Effect.fn(
+					"NotificationRepository.forgetPushEndpoints",
+				)(function* (endpoints) {
+					if (endpoints.length === 0) return;
+					yield* sql`DELETE FROM push_subscriptions WHERE endpoint IN ${listOf(sql, endpoints)}`;
+				}, Effect.orDie),
+
+				deleteNotificationsBefore: Effect.fn(
+					"NotificationRepository.deleteNotificationsBefore",
+				)(function* (cutoff) {
+					yield* sql`DELETE FROM notifications WHERE createdAt < ${cutoff}`;
+				}, Effect.orDie),
+			};
+		}),
+	);
 }
-
-export type NotificationRepository = ReturnType<
-	typeof createNotificationRepository
->;
