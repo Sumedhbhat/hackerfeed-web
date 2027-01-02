@@ -452,6 +452,25 @@ describe("PapersFeed result count announcement", () => {
 		expect(announced()).toEqual(["1 paper"]);
 	});
 
+	it("still announces a search that loading interrupts", () => {
+		const { rerender } = render(feed(""));
+		rerender(feed("robotics"));
+		act(() => vi.advanceTimersByTime(300));
+		rerender(
+			<PapersFeed
+				edition={undefined}
+				filters={{ date: "2026-06-21", query: "robotics" }}
+				onFiltersChange={vi.fn()}
+			/>,
+		);
+		act(() => vi.advanceTimersByTime(1000));
+		expect(announced().filter((text) => text !== "Loading papers")).toEqual([]);
+
+		rerender(feed("robotics"));
+		act(() => vi.advanceTimersByTime(700));
+		expect(announced()).toEqual(["1 paper"]);
+	});
+
 	it("stays quiet on load and announces the count once a search settles", () => {
 		const { rerender } = render(feed(""));
 		act(() => vi.advanceTimersByTime(1000));

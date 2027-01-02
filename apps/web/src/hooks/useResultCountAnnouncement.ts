@@ -22,10 +22,10 @@ export function useResultCountAnnouncement(
 			return;
 		}
 		if (filterKey === previousKeyRef.current) return;
-		previousKeyRef.current = filterKey;
 		const timer = setTimeout(() => {
 			const latest = latestRef.current;
 			if (latest.count === undefined) return;
+			previousKeyRef.current = filterKey;
 			setMessage(
 				latest.count === 0
 					? latest.emptyMessage
