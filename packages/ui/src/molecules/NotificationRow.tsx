@@ -7,11 +7,13 @@ export function NotificationRow({
 	icon,
 	title,
 	meta,
+	actions,
 	unread = false,
 }: {
 	icon: LucideIcon;
 	title: ReactNode;
 	meta: ReactNode;
+	actions?: ReactNode;
 	unread?: boolean;
 }) {
 	return (
@@ -22,6 +24,11 @@ export function NotificationRow({
 			<div className="flex min-w-0 flex-1 flex-col gap-1">
 				{title}
 				{meta}
+				{actions ? (
+					<div className="relative z-10 -ml-1.5 flex flex-wrap items-center gap-1 pt-1">
+						{actions}
+					</div>
+				) : null}
 			</div>
 			{unread ? (
 				<span className="mt-1.5 flex shrink-0 items-center">
