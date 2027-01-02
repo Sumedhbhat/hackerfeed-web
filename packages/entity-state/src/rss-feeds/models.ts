@@ -81,7 +81,8 @@ export const rssItemSchema = z.object({
 	url: z.string().nullable(),
 	summary: z.string().nullable(),
 	author: z.string().nullable(),
-	publishedAt: z.date().nullable(),
+	/** When the post was published, or first fetched if the feed gives no date. */
+	postedAt: z.date(),
 });
 
 export type RssFeedProblem = z.infer<typeof rssFeedProblemSchema>;

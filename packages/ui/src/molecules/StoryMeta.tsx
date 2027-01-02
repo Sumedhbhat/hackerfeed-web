@@ -1,9 +1,10 @@
-import { Eye } from "lucide-react";
+import { Eye, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { FactLine } from "../atoms/FactLine";
 import { Icon } from "../atoms/Icon";
 
 export function StoryMeta({
+	source,
 	domain,
 	by,
 	age,
@@ -11,6 +12,8 @@ export function StoryMeta({
 	viewed,
 	trailing,
 }: {
+	/** Where the story came from, in a list that mixes sources. */
+	source?: { icon: LucideIcon; name: string };
 	domain?: string | null;
 	by?: string | null;
 	age?: string | null;
@@ -21,6 +24,12 @@ export function StoryMeta({
 }) {
 	return (
 		<FactLine>
+			{source ? (
+				<span className="inline-flex min-w-0 items-center gap-1 font-medium text-ink [overflow-wrap:anywhere]">
+					<Icon icon={source.icon} size={14} />
+					{source.name}
+				</span>
+			) : null}
 			{domain ? (
 				<span className="min-w-0 text-ink-soft [overflow-wrap:anywhere]">
 					{domain}

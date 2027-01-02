@@ -9,17 +9,20 @@ export function ReadingList({
 	ordered = false,
 	id,
 	"aria-label": ariaLabel,
+	"aria-busy": ariaBusy,
 }: {
 	children: ReactNode;
 	ordered?: boolean;
 	id?: string;
 	"aria-label"?: string;
+	"aria-busy"?: boolean;
 }) {
 	const Element = ordered ? "ol" : "ul";
 	return (
 		<Element
 			id={id}
 			aria-label={ariaLabel}
+			aria-busy={ariaBusy || undefined}
 			className="m-0 flex list-none flex-col gap-3 p-0"
 		>
 			{children}

@@ -8,7 +8,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { themeModes } from "../appearance/models";
 import { chatProviderIds } from "../chat-providers/models";
-import { feedWindowSchema, hackerNewsViewSchema } from "../feed/models";
+import { feedWindows, hackerNewsViews } from "../feed/models";
 import { notificationModes } from "../notifications/models";
 import { appUsers } from "../users/tables";
 
@@ -28,10 +28,10 @@ export const userSettings = sqliteTable(
 		paperNotifications: text({ enum: notificationModes }),
 		digestTime: text(),
 		timeZone: text(),
-		feedWindow: text({ enum: feedWindowSchema.options }),
+		feedWindow: text({ enum: feedWindows }),
 		feedSummaries: integer({ mode: "boolean" }),
 		hackerNews: integer({ mode: "boolean" }),
-		hackerNewsView: text({ enum: hackerNewsViewSchema.options }),
+		hackerNewsView: text({ enum: hackerNewsViews }),
 		updatedAt: text().notNull().default(sql`CURRENT_TIMESTAMP`),
 	},
 	(table) => [

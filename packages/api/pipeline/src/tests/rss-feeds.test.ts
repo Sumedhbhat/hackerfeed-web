@@ -126,6 +126,45 @@ describe("following a feed", () => {
 		},
 	);
 
+	test(
+		"dates a post by its first fetch when the feed gives no date, or one still to come",
+		INTEGRATION,
+		async ({ api, feeds }) => {
+			feeds.publish(
+				"/systems.xml",
+				rssDocument({
+					items: [
+						{ guid: "undated", title: "Undated" },
+						{
+							guid: "future",
+							title: "Scheduled",
+							pubDate: "Wed, 16 Dec 2099 10:00:00 GMT",
+						},
+						{
+							guid: "dated",
+							title: "Dated",
+							pubDate: "Tue, 15 Dec 2026 10:00:00 GMT",
+						},
+					],
+				}),
+			);
+			const alice = api.as("user_alice");
+			const before = Date.now();
+
+			await alice.rssFeeds.add({ url: FEED_URL });
+
+			const items = await alice.rssFeeds.items();
+			const posted = Object.fromEntries(
+				items.map((item) => [item.title, item.postedAt.getTime()]),
+			);
+			expect(posted.Dated).toBe(Date.parse("2026-12-15T10:00:00Z"));
+			expect(posted.Undated).toBeGreaterThanOrEqual(before);
+			expect(posted.Undated).toBeLessThanOrEqual(Date.now());
+			expect(posted.Scheduled).toBe(posted.Undated);
+			expect(items.at(-1)?.title).toBe("Dated");
+		},
+	);
+
 	test("once per reader", INTEGRATION, async ({ api, feeds }) => {
 		feeds.publish("/systems.xml", SYSTEMS);
 		const alice = api.as("user_alice");

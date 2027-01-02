@@ -14,7 +14,7 @@ const STORED_ITEMS_PER_FEED = 100;
 // D1 binds at most 100 parameters per statement; an item row takes 9.
 const ITEMS_PER_INSERT = 10;
 
-const itemSortKey = sql<string>`coalesce(${rssItems.publishedAt}, ${rssItems.fetchedAt})`;
+const itemSortKey = sql<string>`min(coalesce(${rssItems.publishedAt}, ${rssItems.fetchedAt}), ${rssItems.fetchedAt})`;
 
 function excluded(column: string) {
 	return sql.raw(`excluded."${column}"`);
@@ -200,8 +200,7 @@ export function createRssFeedRepository(database: DatabaseContext) {
 					url: rssItems.url,
 					summary: rssItems.summary,
 					author: rssItems.author,
-					publishedAt: rssItems.publishedAt,
-					sortKey: sql<string>`${itemSortKey}`.as("sortKey"),
+					postedAt: sql<string>`${itemSortKey}`.as("postedAt"),
 					rank: sql<number>`row_number() over (partition by ${rssItems.feedId} order by ${itemSortKey} desc, ${rssItems.id} desc)`.as(
 						"rank",
 					),
@@ -217,12 +216,12 @@ export function createRssFeedRepository(database: DatabaseContext) {
 				.select()
 				.from(ranked)
 				.where(lte(ranked.rank, RSS_ITEMS_PER_FEED))
-				.orderBy(desc(ranked.sortKey), desc(ranked.id))
+				.orderBy(desc(ranked.postedAt), desc(ranked.id))
 				.all();
 
-			return rows.map(({ sortKey: _, rank: __, publishedAt, ...item }) => ({
+			return rows.map(({ rank: _, postedAt, ...item }) => ({
 				...item,
-				publishedAt: publishedAt ? new Date(publishedAt) : null,
+				postedAt: new Date(postedAt),
 			}));
 		},
 	};
