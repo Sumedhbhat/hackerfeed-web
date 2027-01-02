@@ -205,7 +205,7 @@ describe("FavoritesPage paper collection", () => {
 		);
 		render(<FavoritesPage />);
 
-		expect(await screen.findByText("Loading saved papers...")).toBeTruthy();
+		expect(await screen.findByText("Loading saved papers")).toBeTruthy();
 		expect(screen.queryByText("No saved stories yet")).toBeNull();
 
 		resolve({ items: [savedPaper()], nextCursor: null });

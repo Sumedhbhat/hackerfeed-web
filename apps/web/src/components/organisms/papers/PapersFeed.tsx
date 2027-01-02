@@ -19,6 +19,7 @@ import { usePaperFavorites } from "#/hooks/usePaperFavorites";
 import { useResultCountAnnouncement } from "#/hooks/useResultCountAnnouncement";
 import { useViewActivity } from "#/hooks/useViewActivity";
 import { formatEditionDate } from "#/lib/dates/edition";
+import { PAPER_PLACEHOLDERS } from "#/lib/papers/placeholders";
 import { matchesFilters } from "#/lib/papers/presentation";
 import { PaperRow } from "./PaperRow";
 
@@ -38,18 +39,8 @@ const INITIAL_PAPER_COUNT = 10;
 
 const EDITION_PLACEHOLDER: PaperEdition = {
 	editionDate: null,
-	papers: fake.list(3, (i) => ({
-		abstract: null,
-		arxivId: fake.id(i),
-		authors: [fake.name(i), fake.name(i + 1)],
-		githubRepo: null,
-		keywords: [],
-		paperPublishedAt: fake.date(),
-		paperUrl: "https://arxiv.org/",
-		projectPage: null,
-		summary: fake.sentence(36 + i * 4, i),
-		title: fake.sentence(9, i),
-		upvotes: 88,
+	papers: PAPER_PLACEHOLDERS.map((paper, i) => ({
+		...paper,
 		entryPublishedAt: fake.date(),
 		rank: i + 1,
 	})),

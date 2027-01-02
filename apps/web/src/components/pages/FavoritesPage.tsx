@@ -1,3 +1,4 @@
+import { fake, Skeleton } from "@autoskeleton/react";
 import type { HackerNewsStoryRecord } from "@hackerfeed/entity-state/hacker-news";
 import type { SavedPaper } from "@hackerfeed/entity-state/paper-favorites";
 import { Button } from "@hackerfeed/ui/atoms/Button";
@@ -28,12 +29,17 @@ import { useRestoreReturnFocus } from "#/hooks/useRestoreReturnFocus";
 import { useResultCountAnnouncement } from "#/hooks/useResultCountAnnouncement";
 import { useViewActivity } from "#/hooks/useViewActivity";
 import { focusFirstIn, focusIsLost } from "#/lib/a11y/focus";
+import { PAPER_PLACEHOLDERS } from "#/lib/papers/placeholders";
 import { matchesFilters } from "#/lib/papers/presentation";
 import type { FavoritesType } from "#/routes/favorites";
 
 type SortOrder = "newest" | "oldest" | "score";
 
 const TYPES = ["stories", "papers"] as const;
+
+const SAVED_PAPER_PLACEHOLDERS: SavedPaper[] = PAPER_PLACEHOLDERS.map(
+	(paper) => ({ ...paper, savedAt: fake.date() }),
+);
 
 type FavoritesPageProps = {
 	activeType?: FavoritesType;
@@ -68,6 +74,7 @@ export function FavoritesPage({
 		requestedType ?? settledTypeRef.current ?? autoType;
 	const { recordPaperView } = useViewActivity();
 	const isStories = activeType === "stories";
+	const loadingPapers = !isStories && papers.isLoading;
 	const activeCount = isStories ? stories.count : papers.count;
 	const sortedStories = useMemo(() => {
 		const all = stories.getFavorites();
@@ -119,7 +126,7 @@ export function FavoritesPage({
 	});
 	useRestoreReturnFocus(activeCount > 0);
 	const searchResult = useResultCountAnnouncement(
-		visibleCount,
+		loadingPapers ? undefined : visibleCount,
 		isStories
 			? ["saved story", "saved stories"]
 			: ["saved paper", "saved papers"],
@@ -144,11 +151,10 @@ export function FavoritesPage({
 
 					{TYPES.map((type) => (
 						<TabPanel key={type} value={type}>
-							{!isStories && papers.isLoading ? (
-								<Text as="output" tone="soft">
-									Loading saved papers...
-								</Text>
-							) : !isStories && papers.error && activeCount === 0 ? (
+							{!isStories &&
+							!loadingPapers &&
+							papers.error &&
+							activeCount === 0 ? (
 								<InlineNotice
 									role="alert"
 									message="Could not load saved favorites."
@@ -158,7 +164,7 @@ export function FavoritesPage({
 										</Button>
 									}
 								/>
-							) : activeCount === 0 ? (
+							) : !loadingPapers && activeCount === 0 ? (
 								<EmptyState
 									title={`No saved ${isStories ? "stories" : "papers"} yet`}
 									headingSize="section"
@@ -170,92 +176,104 @@ export function FavoritesPage({
 									}
 								/>
 							) : (
-								<Stack gap="md">
-									<SearchField
-										value={query}
-										onChange={setQuery}
-										label={`Search saved ${isStories ? "stories" : "papers"}`}
-										placeholder={
-											isStories ? "Search saved stories" : "Search saved papers"
-										}
-									/>
-									<SortToolbar
-										options={[
-											{ value: "newest", label: "Newest" },
-											{ value: "oldest", label: "Oldest" },
-											{
-												value: "score",
-												label: isStories ? "Top score" : "Upvotes",
-											},
-										]}
-										value={sortOrder}
-										onChange={setSortOrder}
-										action={
-											<ConfirmButton
-												title={`Clear all ${isStories ? "saved stories" : "saved papers"}?`}
-												description="This cannot be undone."
-												confirmLabel="Clear"
-												onConfirm={clearAll}
-												disabled={!isStories && !papers.canClear}
-											>
-												{!isStories && papers.isClearPending
-													? "Clearing..."
-													: `Clear ${isStories ? "stories" : "papers"}`}
-											</ConfirmButton>
-										}
-									/>
-									{papers.error && !isStories ? (
-										<InlineNotice
-											message={papers.error}
-											action={
-												<Button
-													variant="icon"
-													onClick={papers.refresh}
-													aria-label="Refresh saved favorites"
-													title="Refresh saved favorites"
-												>
-													<Icon icon={RefreshCw} />
-												</Button>
-											}
-										/>
-									) : null}
-									{visibleCount === 0 ? (
-										<Text tone="soft">
-											No saved {isStories ? "stories" : "papers"} match “
-											{query.trim()}”.
-										</Text>
-									) : isStories ? (
-										<ReadingList id="saved-list" aria-label="Saved stories">
-											{visibleStories.map((story) => (
-												<StoryCard
-													key={story.id}
-													story={story}
-													markSaved={false}
-												/>
-											))}
-										</ReadingList>
-									) : (
-										<PaperList id="saved-list" aria-label="Saved papers">
-											{visiblePapers.map((paper) => (
-												<PaperRow
-													key={paper.arxivId}
-													paper={paper}
-													markSaved={false}
-													canFavorite={papers.canFavorite}
-													isFavorited={papers.isFavorited(paper.arxivId)}
-													isPending={
-														papers.isPending(paper.arxivId) ||
-														papers.isClearPending
-													}
-													onToggleFavorite={() => papers.toggleFavorite(paper)}
-													onView={(action) =>
-														recordPaperView(paper.arxivId, action)
+								<Skeleton
+									data={loadingPapers ? undefined : visiblePapers}
+									placeholder={SAVED_PAPER_PLACEHOLDERS}
+									label="Loading saved papers"
+								>
+									{(shownPapers, loading) => (
+										<Stack gap="md">
+											<SearchField
+												value={query}
+												onChange={setQuery}
+												label={`Search saved ${isStories ? "stories" : "papers"}`}
+												placeholder={
+													isStories
+														? "Search saved stories"
+														: "Search saved papers"
+												}
+											/>
+											<SortToolbar
+												options={[
+													{ value: "newest", label: "Newest" },
+													{ value: "oldest", label: "Oldest" },
+													{
+														value: "score",
+														label: isStories ? "Top score" : "Upvotes",
+													},
+												]}
+												value={sortOrder}
+												onChange={setSortOrder}
+												action={
+													<ConfirmButton
+														title={`Clear all ${isStories ? "saved stories" : "saved papers"}?`}
+														description="This cannot be undone."
+														confirmLabel="Clear"
+														onConfirm={clearAll}
+														disabled={!isStories && !papers.canClear}
+													>
+														{!isStories && papers.isClearPending
+															? "Clearing..."
+															: `Clear ${isStories ? "stories" : "papers"}`}
+													</ConfirmButton>
+												}
+											/>
+											{papers.error && !isStories ? (
+												<InlineNotice
+													message={papers.error}
+													action={
+														<Button
+															variant="icon"
+															onClick={papers.refresh}
+															aria-label="Refresh saved favorites"
+															title="Refresh saved favorites"
+														>
+															<Icon icon={RefreshCw} />
+														</Button>
 													}
 												/>
-											))}
-										</PaperList>
+											) : null}
+											{!loading && visibleCount === 0 ? (
+												<Text tone="soft">
+													No saved {isStories ? "stories" : "papers"} match “
+													{query.trim()}”.
+												</Text>
+											) : isStories ? (
+												<ReadingList id="saved-list" aria-label="Saved stories">
+													{visibleStories.map((story) => (
+														<StoryCard
+															key={story.id}
+															story={story}
+															markSaved={false}
+														/>
+													))}
+												</ReadingList>
+											) : (
+												<PaperList id="saved-list" aria-label="Saved papers">
+													{shownPapers.map((paper) => (
+														<PaperRow
+															key={paper.arxivId}
+															paper={paper}
+															markSaved={false}
+															canFavorite={papers.canFavorite}
+															isFavorited={papers.isFavorited(paper.arxivId)}
+															isPending={
+																papers.isPending(paper.arxivId) ||
+																papers.isClearPending
+															}
+															onToggleFavorite={() =>
+																papers.toggleFavorite(paper)
+															}
+															onView={(action) =>
+																recordPaperView(paper.arxivId, action)
+															}
+														/>
+													))}
+												</PaperList>
+											)}
+										</Stack>
 									)}
-								</Stack>
+								</Skeleton>
 							)}
 						</TabPanel>
 					))}
