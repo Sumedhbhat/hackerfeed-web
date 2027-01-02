@@ -95,6 +95,7 @@ test("Back while a story is still loading keeps the feed's stories, scroll and f
 	const firstBatch = await stories.count();
 	await ui.button({ name: /^Load \d+ more/ }).click();
 	await expect(stories).not.toHaveCount(firstBatch);
+	await expect(ui.main().locator("[aria-busy=true]")).toHaveCount(0);
 	const loaded = await stories.count();
 	// A story with comments still to fetch, so it opens with the skeleton.
 	const comments = ui.link({ name: /^[1-9]\d* comments?: / }).last();
