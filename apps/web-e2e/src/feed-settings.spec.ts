@@ -79,8 +79,12 @@ test("an RSS feed is checked, previewed and added to the feed", async ({
 	await ui.button({ name: "Check connection" }).click();
 	await expect(page.getByText("Connection works")).toBeVisible();
 
+	await ui.button({ name: "Cancel" }).click();
+	await expect(address).toBeFocused();
+	await ui.button({ name: "Check connection" }).click();
 	await ui.button({ name: "Add feed" }).click();
 	await expect(page.getByText("Added Frontend Field Notes.")).toBeVisible();
+	await expect(address).toBeFocused();
 	await expect(
 		ui.button({ name: "Show in feed: Frontend Field Notes" }),
 	).toHaveAttribute("aria-pressed", "true");

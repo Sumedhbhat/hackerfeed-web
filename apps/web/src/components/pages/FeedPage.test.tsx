@@ -38,7 +38,10 @@ vi.mock("#/lib/rpc/client", () => ({
 }));
 
 import { FeedPage } from "#/components/pages/FeedPage";
-import { feedStoryIdsQueryOptions } from "#/lib/hacker-news/queries";
+import {
+	feedStoryIdsQueryOptions,
+	storyQueryOptions,
+} from "#/lib/hacker-news/queries";
 
 const HOUR_MS = 3_600_000;
 const hoursAgo = (hours: number) => Date.now() - hours * HOUR_MS;
@@ -197,7 +200,7 @@ it("keeps RSS posts when Hacker News fails, and can retry", async () => {
 	open();
 
 	expect(
-		await screen.findByText("Couldn't load everything from Hacker News."),
+		await screen.findByText("Hacker News didn't load completely."),
 	).toBeDefined();
 	expect(titles()).toEqual(["Fresh post"]);
 
@@ -205,6 +208,50 @@ it("keeps RSS posts when Hacker News fails, and can retry", async () => {
 	fireEvent.click(ui.button({ name: "Retry" }));
 	await screen.findByText("Story 99");
 	expect(titles()).toEqual(["Story 99", "Fresh post"]);
+});
+
+it("keeps RSS posts when every story in the batch fails", async () => {
+	serveHackerNews([]);
+	getJson.mockImplementation(async (url: string) => {
+		if (url.includes("/item/")) throw new Error("down");
+		return Array.from({ length: 30 }, (_, index) => 99 - index);
+	});
+	listItems.mockResolvedValue([post("Fresh post", 3)]);
+	open();
+
+	await vi.waitFor(() => expect(titles()).toEqual(["Fresh post"]));
+	expect(ui.button({ name: "Retry" })).toBeDefined();
+});
+
+it("skips past a whole batch of deleted stories", async () => {
+	const ids = Array.from({ length: 20 }, (_, index) => 99 - index);
+	serveHackerNews(ids);
+	const serve = getJson.getMockImplementation();
+	getJson.mockImplementation(async (url: string) =>
+		Number(/item\/(\d+)/.exec(url)?.[1]) > 87 ? null : serve?.(url),
+	);
+	open();
+
+	expect(await screen.findByText("Story 87")).toBeDefined();
+});
+
+it("moves focus to the first story when the new ones are shown, even if already loaded", async () => {
+	serveHackerNews([98, 97]);
+	const client = open();
+	await screen.findByText("Story 97");
+	serveHackerNews([99, 98]);
+	await client.prefetchQuery(storyQueryOptions(99));
+	await act(() =>
+		client.refetchQueries({
+			queryKey: feedStoryIdsQueryOptions("top").queryKey,
+		}),
+	);
+
+	fireEvent.click(await ui.find.button({ name: "Show 1 new story" }));
+
+	await vi.waitFor(() =>
+		expect(document.activeElement?.textContent).toBe("Story 99"),
+	);
 });
 
 it("says so when no source answers", async () => {

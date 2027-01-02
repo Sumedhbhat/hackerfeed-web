@@ -1,5 +1,5 @@
 import type { stories } from "@hackerfeed/entity-state/tables";
-import { threads } from "../hacker-news";
+import { postedTime, threads } from "../hacker-news";
 import type { HnThread } from "./hn-stories";
 
 export type Story = typeof stories.$inferSelect;
@@ -15,7 +15,7 @@ export const createFrom = (
 	url: story.url,
 	text: story.text,
 	score: story.score,
-	hnPostedAt: story.time ? new Date(story.time * 1000).toISOString() : null,
+	hnPostedAt: new Date(postedTime(story.id) * 1000).toISOString(),
 	authorUsername: story.by,
 	commentCount: story.descendants,
 	commentIds: JSON.stringify(story.kids),

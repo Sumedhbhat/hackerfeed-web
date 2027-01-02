@@ -19,6 +19,7 @@ import { InlineNotice } from "@hackerfeed/ui/molecules/InlineNotice";
 import { AlignLeft, Layers, RefreshCw } from "lucide-react";
 import { useFeedSettings } from "#/hooks/useFeedSettings";
 import { useRefreshRssFeeds, useRssFeeds } from "#/hooks/useRssFeeds";
+import { useSettings } from "#/hooks/useSettings";
 import { AddRssFeedForm } from "./AddRssFeedForm";
 import { HackerNewsSource } from "./HackerNewsSource";
 import { RssSource } from "./RssSource";
@@ -111,6 +112,7 @@ function FeedSources() {
 
 /** Settings section for what the feed on Stories is made of. */
 export function FeedSettings() {
+	const settings = useSettings();
 	return (
 		<PanelSection aria-labelledby="feed-heading">
 			<Stack gap="lg">
@@ -123,9 +125,22 @@ export function FeedSettings() {
 						here.
 					</Text>
 				</Stack>
-				<GeneralFeedSettings />
-				<FeedSources />
-				<AddRssFeedForm />
+				{settings.isLoadingError ? (
+					<InlineNotice
+						message="Couldn't load your feed settings."
+						action={
+							<Button variant="secondary" onClick={() => settings.refetch()}>
+								Try again
+							</Button>
+						}
+					/>
+				) : (
+					<>
+						<GeneralFeedSettings />
+						<FeedSources />
+						<AddRssFeedForm />
+					</>
+				)}
 			</Stack>
 		</PanelSection>
 	);

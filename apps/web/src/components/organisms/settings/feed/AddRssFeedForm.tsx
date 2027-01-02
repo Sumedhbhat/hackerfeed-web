@@ -11,8 +11,9 @@ import { IconHeading } from "@hackerfeed/ui/molecules/IconHeading";
 import { InlineNotice } from "@hackerfeed/ui/molecules/InlineNotice";
 import { StoryMeta } from "@hackerfeed/ui/molecules/StoryMeta";
 import { Plus } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useAddRssFeed, useCheckRssFeed } from "#/hooks/useRssFeeds";
+import { focusIsLost } from "#/lib/a11y/focus";
 import {
 	formatDateAge,
 	getHostname,
@@ -106,6 +107,17 @@ export function AddRssFeedForm() {
 	const add = useAddRssFeed();
 	const preview = check.data?.ok ? check.data.preview : null;
 
+	const addressRef = useRef<HTMLInputElement>(null);
+	const previewOpen = preview !== null;
+	useEffect(() => {
+		if (!previewOpen) return;
+		return () => {
+			requestAnimationFrame(() => {
+				if (focusIsLost()) addressRef.current?.focus();
+			});
+		};
+	}, [previewOpen]);
+
 	function reset() {
 		check.reset();
 		add.reset();
@@ -167,6 +179,7 @@ export function AddRssFeedForm() {
 							<FieldLabel>Feed address</FieldLabel>
 							<Row gap="sm" align="stretch" stackOnMobile>
 								<TextInput
+									ref={addressRef}
 									grow
 									type="url"
 									inputMode="url"

@@ -53,13 +53,15 @@ export function useFeed() {
 	const lastViewed = useStoriesLastViewed(loadedIds);
 
 	const moreIds = ids.length - loadedIds.length;
+	const allFailed =
+		stories.length > 0 && stories.every((story) => story.isLoadingError);
 	const { rows, remaining } = newestFirst(
 		loadedIds.map((id, index) => ({
 			id,
 			story: stories[index].isLoadingError ? null : stories[index].data,
 		})),
 		postsWithin(rss.data ?? [], settings.feedWindow),
-		{ limit: loadedCount, moreStories: moreIds > 0 },
+		{ limit: loadedCount, moreStories: moreIds > 0 && !allFailed },
 	);
 
 	const rankingPending = settings.hackerNews && !isOpened && ranking.isPending;
@@ -67,6 +69,12 @@ export function useFeed() {
 		rankingPending ||
 		rows.some((row) => row.source === "pending") ||
 		(rows.length === 0 && rss.isPending);
+
+	const allDeleted =
+		rows.length === 0 && moreIds > 0 && !isPending && !allFailed;
+	useEffect(() => {
+		if (allDeleted) setLoadedCount((count) => count + PAGE_SIZE);
+	}, [allDeleted, setLoadedCount]);
 
 	const nextIds = ids.slice(loadedCount, loadedCount + PAGE_SIZE).join();
 	useEffect(() => {
@@ -78,7 +86,7 @@ export function useFeed() {
 	return {
 		rows: rankingPending ? [] : rows,
 		lastViewed,
-		isPending,
+		isPending: isPending || allDeleted,
 		settings,
 		newCount,
 		hackerNewsFailed:

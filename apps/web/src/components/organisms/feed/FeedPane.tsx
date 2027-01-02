@@ -54,10 +54,16 @@ export function FeedPane() {
 	const withFocus = useLoadMoreFocus(LIST_ID, readyCount);
 	useRestoreReturnFocus(!isPending && rows.length > 0);
 
+	const failed = [
+		feed.hackerNewsFailed && "Hacker News",
+		feed.rssFailed && "Your RSS feeds",
+	]
+		.filter(Boolean)
+		.join(" and ");
+
 	if (rows.every((row) => row.source === "pending")) {
 		if (isPending) return <StoryListSkeleton count={PAGE_SIZE} />;
-		if (feed.hackerNewsFailed || feed.rssFailed)
-			return <FeedError onRetry={feed.retry} />;
+		if (failed) return <FeedError failed={failed} onRetry={feed.retry} />;
 		return (
 			<EmptyFeed
 				hackerNewsOn={feed.settings.hackerNews}
@@ -66,17 +72,12 @@ export function FeedPane() {
 		);
 	}
 
-	const failed = [
-		feed.hackerNewsFailed && "Hacker News",
-		feed.rssFailed && "your RSS feeds",
-	].filter(Boolean);
-
 	return (
 		<Stack gap="md">
-			{failed.length > 0 ? (
+			{failed ? (
 				<InlineNotice
 					boxed
-					message={`Couldn't load everything from ${failed.join(" and ")}.`}
+					message={`${failed} didn't load completely.`}
 					action={
 						<Button variant="secondary" onClick={feed.retry}>
 							Retry

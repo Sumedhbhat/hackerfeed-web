@@ -68,12 +68,16 @@ export function useRefreshRssFeeds() {
 	});
 }
 
+const SWITCH_FEED_KEY = ["rss-feeds", "update"];
+
 export function useSetRssFeedEnabled() {
 	const { user } = useAuthSession();
 	const queryClient = useQueryClient();
 	const queryKey = [...rssKey(user?.id), "list"];
 	const invalidate = useInvalidateRss();
 	return useMutation({
+		mutationKey: SWITCH_FEED_KEY,
+		scope: { id: "rss-feeds" },
 		mutationFn: ({ id, enabled }: Pick<RssFeed, "id" | "enabled">) =>
 			getApiClient().rssFeeds.update({ feedId: id, enabled }),
 		onMutate: async ({ id, enabled }) => {
@@ -82,7 +86,10 @@ export function useSetRssFeedEnabled() {
 				feeds?.map((feed) => (feed.id === id ? { ...feed, enabled } : feed)),
 			);
 		},
-		onSettled: invalidate,
+		onSettled: () =>
+			queryClient.isMutating({ mutationKey: SWITCH_FEED_KEY }) === 1
+				? invalidate()
+				: undefined,
 	});
 }
 
