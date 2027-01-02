@@ -5,6 +5,7 @@ import {
 import { createDatabaseContext } from "@hackerfeed/api-database/client";
 import { startLocalD1 } from "@hackerfeed/api-database/testing";
 import {
+	createFakeFeeds,
 	createFakeHuggingFace,
 	createFakePushService,
 	interceptExternalServices,
@@ -40,6 +41,7 @@ function requireIntegrationTag(task: TestContext["task"]) {
  * - `workos`, `huggingFace`, `pushService`: fakes for those services, with
  *   defaults a test can change (`huggingFace.failNext(503)`,
  *   `huggingFace.publish(...)`, `pushService.respondTo(endpoint, 410)`).
+ * - `feeds`: RSS sites under feeds.example.com (`feeds.publish(path, xml)`).
  * - `world`: the database already holding readers (`world.alice`, `world.bob`),
  *   shared stories and papers, and their saves, reads and appearance
  *   (`support/world.ts`). For a different one, call `seedWorld(ctx, changes)`.
@@ -62,6 +64,7 @@ export const test = base
 		const services = {
 			workos: createFakeWorkos(signingKey),
 			huggingFace: createFakeHuggingFace(),
+			feeds: createFakeFeeds(),
 			pushService: createFakePushService(),
 		};
 		onCleanup(interceptExternalServices(Object.values(services)));
@@ -69,6 +72,7 @@ export const test = base
 	})
 	.extend("workos", ({ externalServices }) => externalServices.workos)
 	.extend("huggingFace", ({ externalServices }) => externalServices.huggingFace)
+	.extend("feeds", ({ externalServices }) => externalServices.feeds)
 	.extend("pushService", ({ externalServices }) => externalServices.pushService)
 	.extend("database", async ({ localD1, externalServices: _ }) => {
 		await localD1.wipe();

@@ -8,7 +8,7 @@ import { Skeleton, SkeletonGroup } from "@hackerfeed/ui/atoms/Skeleton";
 import { Stack } from "@hackerfeed/ui/atoms/Stack";
 import { Text } from "@hackerfeed/ui/atoms/Text";
 import { ProfileSummary } from "@hackerfeed/ui/molecules/ProfileSummary";
-import { ChartColumn, Settings, User } from "lucide-react";
+import { ChartColumn, Rss, Settings, User } from "lucide-react";
 import { signIn, useAuthSession } from "#/hooks/useAuthSession";
 
 function getDisplayName(
@@ -83,6 +83,10 @@ export function ProfilePage() {
 						<ButtonLink to="/analytics" variant="secondary">
 							<ChartColumn size={15} aria-hidden="true" />
 							Analytics
+						</ButtonLink>
+						<ButtonLink to="/rss" variant="secondary">
+							<Rss size={15} aria-hidden="true" />
+							RSS feeds
 						</ButtonLink>
 						<ButtonLink to="/settings" variant="secondary">
 							<Settings size={15} aria-hidden="true" />

@@ -19,6 +19,7 @@ const SCREENS = [
 	["saved papers", "/favorites?type=papers"],
 	["profile", "/profile"],
 	["settings", "/settings"],
+	["rss feeds", "/rss"],
 	["notifications", "/notifications"],
 	["analytics", "/analytics"],
 	["signed out", "/auth/signed-out"],

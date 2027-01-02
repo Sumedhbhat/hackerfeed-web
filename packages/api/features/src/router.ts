@@ -6,6 +6,7 @@ import { featureFlagsController } from "./feature-flags/controller";
 import { notificationsController } from "./notifications/controller";
 import { paperFavoritesController } from "./paper-favorites/controller";
 import { papersController } from "./papers/controller";
+import { rssFeedsController } from "./rss-feeds/controller";
 import { settingsController } from "./settings/controller";
 import { viewsController } from "./view-activity/controller";
 
@@ -16,6 +17,7 @@ export const router = authed.router({
 	favorites: favoritesController,
 	papers: papersController,
 	paperFavorites: paperFavoritesController,
+	rssFeeds: rssFeedsController,
 	views: viewsController,
 	featureFlags: featureFlagsController,
 	notifications: notificationsController,

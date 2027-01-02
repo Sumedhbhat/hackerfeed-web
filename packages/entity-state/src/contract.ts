@@ -5,6 +5,7 @@ import { featureFlagsContract } from "./feature-flags/contract";
 import { notificationsContract } from "./notifications/contract";
 import { paperFavoritesContract } from "./paper-favorites/contract";
 import { papersContract } from "./papers/contract";
+import { rssFeedsContract } from "./rss-feeds/contract";
 import { settingsContract } from "./settings/contract";
 import { viewsContract } from "./view-activity/contract";
 
@@ -16,6 +17,7 @@ export const contract = {
 	favorites: favoritesContract,
 	papers: papersContract,
 	paperFavorites: paperFavoritesContract,
+	rssFeeds: rssFeedsContract,
 	views: viewsContract,
 	featureFlags: featureFlagsContract,
 	notifications: notificationsContract,

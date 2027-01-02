@@ -10,10 +10,11 @@ export { createInMemoryDatabase } from "@hackerfeed/api-database/in-memory";
 export async function createInMemoryApi(
 	database: DatabaseContext,
 	workosUserId: string,
+	{ fetch }: { fetch?: typeof globalThis.fetch } = {},
 ) {
 	const principal = await resolvePrincipal(database, workosUserId);
 	return createRouterClient(router, {
-		context: { database, principal },
+		context: { database, principal, fetch },
 		interceptors: procedureInterceptors,
 	});
 }
