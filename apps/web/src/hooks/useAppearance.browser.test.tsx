@@ -41,6 +41,7 @@ const account = (settings: Partial<Settings>): Settings => ({
 	paperNotifications: "off",
 	digestTime: "08:00",
 	timeZone: null,
+	cardView: false,
 	saved: true,
 	...settings,
 });

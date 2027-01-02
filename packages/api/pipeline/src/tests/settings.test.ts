@@ -42,6 +42,7 @@ describe("settings", () => {
 				paperNotifications: "off",
 				digestTime: "08:00",
 				timeZone: null,
+				cardView: false,
 				saved: false,
 			});
 			expect(await database.select().from(userSettings).all()).toEqual([]);
@@ -94,7 +95,11 @@ describe("settings", () => {
 		INTEGRATION,
 		async ({ world: { alice, bob } }) => {
 			await bob.client.settings.update({
-				changes: [{ name: "theme", value: "auto" }, ...INDIA_DIGEST],
+				changes: [
+					{ name: "theme", value: "auto" },
+					{ name: "cardView", value: true },
+					...INDIA_DIGEST,
+				],
 			});
 
 			expect(await alice.client.settings.get()).toEqual({
@@ -104,15 +109,28 @@ describe("settings", () => {
 				paperNotifications: "off",
 				digestTime: "08:00",
 				timeZone: null,
+				cardView: false,
 				saved: true,
 			});
 			expect(await bob.client.settings.get()).toMatchObject({
 				theme: "auto",
 				palette: { id: bob.settings.palette, builtIn: true },
 				paperNotifications: "digest",
+				cardView: true,
 			});
 		},
 	);
+
+	test("turn card view on, and off again", INTEGRATION, async ({ api }) => {
+		const reader = api.as("user_reader");
+
+		for (const cardView of [true, false]) {
+			await reader.settings.update({
+				changes: [{ name: "cardView", value: cardView }],
+			});
+			expect(await reader.settings.get()).toMatchObject({ cardView });
+		}
+	});
 
 	test(
 		"answer NOT_FOUND for a palette the reader can't use",
@@ -134,6 +152,7 @@ describe("settings", () => {
 		["a time past midnight", [{ name: "digestTime", value: "24:00" }]],
 		["a time without a leading zero", [{ name: "digestTime", value: "8:00" }]],
 		["an unknown mode", [{ name: "paperNotifications", value: "hourly" }]],
+		["a card view that isn't on or off", [{ name: "cardView", value: "on" }]],
 		["no change", []],
 		[
 			"the same setting twice",

@@ -59,6 +59,9 @@ function toValues(changes: SettingChange[]): SettingsValues {
 			case "timeZone":
 				values.timeZone = change.value;
 				break;
+			case "cardView":
+				values.cardView = change.value;
+				break;
 		}
 	}
 	return values;
@@ -95,6 +98,7 @@ export function createSettingsService(
 			paperNotifications: mode,
 			digestTime,
 			timeZone,
+			cardView: values?.cardView ?? false,
 			saved: values !== null,
 		};
 	}
