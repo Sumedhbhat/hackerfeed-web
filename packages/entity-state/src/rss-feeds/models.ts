@@ -14,6 +14,10 @@ export const rssFeedIdInputSchema = z.object({
 	feedId: z.string().min(1).max(64),
 });
 
+export const rssFeedUpdateInputSchema = rssFeedIdInputSchema.extend({
+	enabled: z.boolean(),
+});
+
 /** Why a feed couldn't be checked, added or refreshed. */
 export const rssFeedProblemSchema = z.enum([
 	"blocked_address",
@@ -49,6 +53,8 @@ export const rssFeedSchema = z.object({
 	itemCount: z.number().int().nonnegative(),
 	lastFetchedAt: z.date(),
 	lastProblem: rssFeedProblemSchema.nullable(),
+	/** Off keeps the feed but leaves its posts out of Stories. */
+	enabled: z.boolean(),
 	createdAt: z.date(),
 });
 

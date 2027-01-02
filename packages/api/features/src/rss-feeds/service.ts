@@ -91,6 +91,13 @@ export function createRssFeedService(
 			return refreshed;
 		},
 
+		async setEnabled(appUserId: string, feedId: string, enabled: boolean) {
+			await feeds.setEnabled(appUserId, feedId, enabled);
+			const feed = await feeds.findFeed(appUserId, feedId);
+			if (!feed) throw new RssFeedNotFoundError();
+			return feed;
+		},
+
 		removeFeed(appUserId: string, feedId: string) {
 			return feeds.removeFeed(appUserId, feedId);
 		},

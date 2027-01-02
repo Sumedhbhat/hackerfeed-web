@@ -9,6 +9,7 @@
 		"./contract": "./src/contract.ts",
 		"./favorites": "./src/favorites/models.ts",
 		"./feature-flags": "./src/feature-flags/models.ts",
+		"./feed": "./src/feed/models.ts",
 		"./hacker-news": "./src/hacker-news/models.ts",
 		"./interest-alerts": "./src/interest-alerts/models.ts",
 		"./notifications": "./src/notifications/models.ts",

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { paletteSchema, themeModeSchema } from "../appearance/models";
 import { chatProviderIdSchema } from "../chat-providers/models";
+import { feedWindowSchema, hackerNewsViewSchema } from "../feed/models";
 import {
 	digestTimeSchema,
 	notificationModeSchema,
@@ -14,6 +15,10 @@ export const settingNameSchema = z.enum([
 	"paperNotifications",
 	"digestTime",
 	"timeZone",
+	"feedWindow",
+	"feedSummaries",
+	"hackerNews",
+	"hackerNewsView",
 ]);
 export type SettingName = z.infer<typeof settingNameSchema>;
 
@@ -37,6 +42,19 @@ export const settingChangeSchema = z.discriminatedUnion("name", [
 		.object({ name: z.literal(name.digestTime), value: digestTimeSchema })
 		.strict(),
 	z.object({ name: z.literal(name.timeZone), value: timeZoneSchema }).strict(),
+	z
+		.object({ name: z.literal(name.feedWindow), value: feedWindowSchema })
+		.strict(),
+	z
+		.object({ name: z.literal(name.feedSummaries), value: z.boolean() })
+		.strict(),
+	z.object({ name: z.literal(name.hackerNews), value: z.boolean() }).strict(),
+	z
+		.object({
+			name: z.literal(name.hackerNewsView),
+			value: hackerNewsViewSchema,
+		})
+		.strict(),
 ]);
 export type SettingChange = z.infer<typeof settingChangeSchema>;
 
@@ -62,6 +80,10 @@ export const settingsSchema = z.object({
 	paperNotifications: notificationModeSchema,
 	digestTime: digestTimeSchema,
 	timeZone: z.string().nullable(),
+	feedWindow: feedWindowSchema,
+	feedSummaries: z.boolean(),
+	hackerNews: z.boolean(),
+	hackerNewsView: hackerNewsViewSchema,
 	saved: z.boolean(),
 });
 export type Settings = z.infer<typeof settingsSchema>;

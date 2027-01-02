@@ -56,6 +56,7 @@ export function createRssFeedRepository(database: DatabaseContext) {
 				itemCount,
 				lastFetchedAt: new Date(feed.lastFetchedAt),
 				lastProblem: toProblem(feed.lastProblem),
+				enabled: feed.enabled,
 				createdAt: new Date(feed.createdAt),
 			}),
 		);
@@ -173,6 +174,14 @@ export function createRssFeedRepository(database: DatabaseContext) {
 				.run();
 		},
 
+		async setEnabled(appUserId: string, feedId: string, enabled: boolean) {
+			await database
+				.update(rssFeeds)
+				.set({ enabled })
+				.where(and(eq(rssFeeds.appUserId, appUserId), eq(rssFeeds.id, feedId)))
+				.run();
+		},
+
 		async removeFeed(appUserId: string, feedId: string) {
 			await database
 				.delete(rssFeeds)
@@ -180,7 +189,7 @@ export function createRssFeedRepository(database: DatabaseContext) {
 				.run();
 		},
 
-		/** Each followed feed's newest items, newest first. */
+		/** The newest items of each feed that is switched on, newest first. */
 		async listItems(appUserId: string): Promise<RssItem[]> {
 			const ranked = database
 				.select({
@@ -199,7 +208,9 @@ export function createRssFeedRepository(database: DatabaseContext) {
 				})
 				.from(rssItems)
 				.innerJoin(rssFeeds, eq(rssFeeds.id, rssItems.feedId))
-				.where(eq(rssFeeds.appUserId, appUserId))
+				.where(
+					and(eq(rssFeeds.appUserId, appUserId), eq(rssFeeds.enabled, true)),
+				)
 				.as("ranked");
 
 			const rows = await database

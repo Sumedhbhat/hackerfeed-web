@@ -1,5 +1,11 @@
 import { sql } from "drizzle-orm";
-import { index, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import {
+	index,
+	integer,
+	sqliteTable,
+	text,
+	unique,
+} from "drizzle-orm/sqlite-core";
 import { uuidPrimaryKey } from "../columns";
 import { appUsers } from "../users/tables";
 
@@ -17,6 +23,7 @@ export const rssFeeds = sqliteTable(
 		description: text(),
 		lastFetchedAt: text().notNull(),
 		lastProblem: text(),
+		enabled: integer({ mode: "boolean" }).notNull().default(true),
 		createdAt: text().notNull().default(sql`CURRENT_TIMESTAMP`),
 	},
 	(table) => [unique().on(table.appUserId, table.url)],

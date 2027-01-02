@@ -242,12 +242,37 @@ describe("another reader's feeds", () => {
 			await expect(
 				bob.rssFeeds.refresh({ feedId: added.feed.id }),
 			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			await expect(
+				bob.rssFeeds.update({ feedId: added.feed.id, enabled: false }),
+			).rejects.toMatchObject({ code: "NOT_FOUND" });
 			await bob.rssFeeds.remove({ feedId: added.feed.id });
 
-			expect(await api.as("user_alice").rssFeeds.list()).toHaveLength(1);
+			expect(await api.as("user_alice").rssFeeds.list()).toMatchObject([
+				{ enabled: true },
+			]);
 		},
 	);
 });
+
+test(
+	"switching a feed off hides its items until it is back on",
+	INTEGRATION,
+	async ({ api, feeds }) => {
+		feeds.publish("/systems.xml", SYSTEMS);
+		const alice = api.as("user_alice");
+		const added = await alice.rssFeeds.add({ url: FEED_URL });
+		if (!added.ok) throw new Error("feed not added");
+		const { id: feedId } = added.feed;
+
+		await expect(
+			alice.rssFeeds.update({ feedId, enabled: false }),
+		).resolves.toMatchObject({ enabled: false, itemCount: 2 });
+		expect(await alice.rssFeeds.items()).toEqual([]);
+
+		await alice.rssFeeds.update({ feedId, enabled: true });
+		expect(await alice.rssFeeds.items()).toHaveLength(2);
+	},
+);
 
 test(
 	"removing a feed removes its items",

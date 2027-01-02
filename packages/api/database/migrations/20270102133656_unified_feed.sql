@@ -7,6 +7,7 @@ CREATE TABLE `rss_feeds` (
 	`description` text,
 	`lastFetchedAt` text NOT NULL,
 	`lastProblem` text,
+	`enabled` integer DEFAULT true NOT NULL,
 	`createdAt` text DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	FOREIGN KEY (`appUserId`) REFERENCES `app_users`(`id`) ON UPDATE no action ON DELETE cascade
 );
@@ -26,4 +27,8 @@ CREATE TABLE `rss_items` (
 );
 --> statement-breakpoint
 CREATE INDEX `rss_items_feed_id_published_at_idx` ON `rss_items` (`feedId`,`publishedAt`);--> statement-breakpoint
-CREATE UNIQUE INDEX `rss_items_feedId_guid_unique` ON `rss_items` (`feedId`,`guid`);
+CREATE UNIQUE INDEX `rss_items_feedId_guid_unique` ON `rss_items` (`feedId`,`guid`);--> statement-breakpoint
+ALTER TABLE `user_settings` ADD `feedWindow` text;--> statement-breakpoint
+ALTER TABLE `user_settings` ADD `feedSummaries` integer;--> statement-breakpoint
+ALTER TABLE `user_settings` ADD `hackerNews` integer;--> statement-breakpoint
+ALTER TABLE `user_settings` ADD `hackerNewsView` text;

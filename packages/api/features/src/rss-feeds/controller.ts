@@ -16,6 +16,13 @@ export const rssFeedsController = {
 			input.url,
 		),
 	),
+	update: authed.rssFeeds.update.handler(({ context, input }) =>
+		createRssFeedService(context.database).setEnabled(
+			context.principal.appUserId,
+			input.feedId,
+			input.enabled,
+		),
+	),
 	refresh: authed.rssFeeds.refresh.handler(({ context, input }) =>
 		createRssFeedService(context.database, context.fetch).refresh(
 			context.principal.appUserId,

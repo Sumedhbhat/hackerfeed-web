@@ -20,6 +20,7 @@ export const createFrom = (
 	description: feed.description,
 	lastFetchedAt: RSS_FETCHED_AT,
 	lastProblem: null,
+	enabled: true,
 	createdAt: RSS_FETCHED_AT,
 	...fields,
 });

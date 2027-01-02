@@ -42,6 +42,10 @@ describe("settings", () => {
 				paperNotifications: "off",
 				digestTime: "08:00",
 				timeZone: null,
+				feedWindow: "month",
+				feedSummaries: true,
+				hackerNews: true,
+				hackerNewsView: "top",
 				saved: false,
 			});
 			expect(await database.select().from(userSettings).all()).toEqual([]);
@@ -90,6 +94,29 @@ describe("settings", () => {
 	});
 
 	test(
+		"keep the feed's choices, including the ones switched off",
+		INTEGRATION,
+		async ({ api }) => {
+			const reader = api.as("user_reader");
+			const changes: SettingChange[] = [
+				{ name: "feedWindow", value: "week" },
+				{ name: "feedSummaries", value: false },
+				{ name: "hackerNews", value: false },
+				{ name: "hackerNewsView", value: "best" },
+			];
+
+			await reader.settings.update({ changes });
+
+			expect(await reader.settings.get()).toMatchObject({
+				feedWindow: "week",
+				feedSummaries: false,
+				hackerNews: false,
+				hackerNewsView: "best",
+			});
+		},
+	);
+
+	test(
 		"are each reader's own",
 		INTEGRATION,
 		async ({ world: { alice, bob } }) => {
@@ -104,6 +131,10 @@ describe("settings", () => {
 				paperNotifications: "off",
 				digestTime: "08:00",
 				timeZone: null,
+				feedWindow: "month",
+				feedSummaries: true,
+				hackerNews: true,
+				hackerNewsView: "top",
 				saved: true,
 			});
 			expect(await bob.client.settings.get()).toMatchObject({
@@ -134,6 +165,7 @@ describe("settings", () => {
 		["a time past midnight", [{ name: "digestTime", value: "24:00" }]],
 		["a time without a leading zero", [{ name: "digestTime", value: "8:00" }]],
 		["an unknown mode", [{ name: "paperNotifications", value: "hourly" }]],
+		["an unknown Hacker News view", [{ name: "hackerNewsView", value: "ask" }]],
 		["no change", []],
 		[
 			"the same setting twice",

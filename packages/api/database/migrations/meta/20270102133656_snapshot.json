@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e8e2c25f-90f6-48c9-8df4-a29b493c0d0f",
+  "id": "7cf1e176-eda0-405b-852f-482f09bf8fcc",
   "prevId": "b2e7157a-87eb-439f-b56c-fbee082770ef",
   "tables": {
     "activity_events": {
@@ -2097,6 +2097,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
         "createdAt": {
           "name": "createdAt",
           "type": "text",
@@ -2286,6 +2294,34 @@
         },
         "timeZone": {
           "name": "timeZone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feedWindow": {
+          "name": "feedWindow",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feedSummaries": {
+          "name": "feedSummaries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "hackerNews": {
+          "name": "hackerNews",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "hackerNewsView": {
+          "name": "hackerNewsView",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

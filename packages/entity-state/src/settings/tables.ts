@@ -1,7 +1,14 @@
 import { sql } from "drizzle-orm";
-import { check, index, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+	check,
+	index,
+	integer,
+	sqliteTable,
+	text,
+} from "drizzle-orm/sqlite-core";
 import { themeModes } from "../appearance/models";
 import { chatProviderIds } from "../chat-providers/models";
+import { feedWindowSchema, hackerNewsViewSchema } from "../feed/models";
 import { notificationModes } from "../notifications/models";
 import { appUsers } from "../users/tables";
 
@@ -21,6 +28,10 @@ export const userSettings = sqliteTable(
 		paperNotifications: text({ enum: notificationModes }),
 		digestTime: text(),
 		timeZone: text(),
+		feedWindow: text({ enum: feedWindowSchema.options }),
+		feedSummaries: integer({ mode: "boolean" }),
+		hackerNews: integer({ mode: "boolean" }),
+		hackerNewsView: text({ enum: hackerNewsViewSchema.options }),
 		updatedAt: text().notNull().default(sql`CURRENT_TIMESTAMP`),
 	},
 	(table) => [
