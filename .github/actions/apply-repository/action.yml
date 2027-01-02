@@ -1,5 +1,5 @@
 name: Apply repository settings
-description: Apply infra/repo.run.ts (environments, ruleset, collaborators, preview token) with a one-hour GitHub App token.
+description: Apply infra/repo.run.ts (environments, ruleset, collaborators, preview token key) with a one-hour GitHub App token.
 inputs:
   app-client-id:
     required: true

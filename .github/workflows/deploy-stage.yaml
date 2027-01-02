@@ -16,7 +16,7 @@ on:
         type: string
         required: true
       repository:
-        description: Also apply the repository stack (GitHub settings, access, preview token)
+        description: Also apply the repository stack (GitHub settings, access, preview token key)
         type: boolean
         default: false
       force:
@@ -41,7 +41,7 @@ jobs:
     permissions:
       contents: read
     env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       DO_NOT_TRACK: "1"
     steps:
       - uses: actions/checkout@v7

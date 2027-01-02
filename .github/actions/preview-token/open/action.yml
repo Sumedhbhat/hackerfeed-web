@@ -1,0 +1,26 @@
+name: Open preview token
+description: Unseal a token from the mint action, hidden in logs.
+inputs:
+  sealed:
+    description: The mint action's sealed output
+    required: true
+  key:
+    description: Key the token was sealed with
+    required: true
+outputs:
+  token:
+    description: The Cloudflare token
+    value: ${{ steps.open.outputs.token }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+
+    - id: open
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/../src/open.ts"
+      env:
+        SEALED_TOKEN: ${{ inputs.sealed }}
+        PREVIEW_TOKEN_KEY: ${{ inputs.key }}
