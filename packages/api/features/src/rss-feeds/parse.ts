@@ -130,8 +130,23 @@ function textOf(value: unknown): string | null {
 	return null;
 }
 
+/** Text of a field whose markup is nested elements (Atom's `type="xhtml"`) rather than escaped. */
+function nestedText(value: unknown): string {
+	if (typeof value === "string") return value;
+	if (Array.isArray(value)) return value.map(nestedText).join(" ");
+	if (!isNode(value)) return "";
+	return Object.entries(value)
+		.filter(([name]) => !/^(@_|script$|style$)/i.test(name))
+		.map(([, child]) => nestedText(child))
+		.join(" ");
+}
+
 function cleanText(value: unknown, maxLength: number): string | null {
-	const text = textOf(value);
+	const first = asArray(value)[0];
+	const text =
+		isNode(first) && first["@_type"] === "xhtml"
+			? nestedText(first)
+			: textOf(first);
 	if (!text) return null;
 	return plainText(text, maxLength) || null;
 }
@@ -202,15 +217,14 @@ function permalinkGuid(value: unknown): string | null {
 	}
 }
 
+/** An undated post counts as new: it is dated by its first fetch. */
 function newestFirst(items: ParsedItem[]): ParsedItem[] {
 	return items
-		.map((item, index) => ({ item, index }))
-		.sort(
-			(a, b) =>
-				(b.item.publishedAt?.getTime() ?? Number.NEGATIVE_INFINITY) -
-					(a.item.publishedAt?.getTime() ?? Number.NEGATIVE_INFINITY) ||
-				a.index - b.index,
-		)
+		.map((item) => ({
+			item,
+			time: item.publishedAt?.getTime() ?? Number.MAX_SAFE_INTEGER,
+		}))
+		.sort((a, b) => b.time - a.time)
 		.map(({ item }) => item);
 }
 
@@ -304,7 +318,7 @@ function finish(
  * stands in for `title`.
  */
 export function parseFeed(xml: string, feedUrl: string): ParsedFeed | null {
-	if (/<!ENTITY/i.test(xml)) return null;
+	if (/<!DOCTYPE/i.test(xml) && /<!ENTITY/i.test(xml)) return null;
 	if (XMLValidator.validate(xml) !== true) return null;
 	let document: Node;
 	try {

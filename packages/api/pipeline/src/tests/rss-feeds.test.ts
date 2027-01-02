@@ -185,9 +185,11 @@ describe("following a feed", () => {
 		for (let index = 0; index <= RSS_FEED_LIMIT; index += 1)
 			feeds.publish(`/feed-${index}.xml`, SYSTEMS);
 		for (let index = 0; index < RSS_FEED_LIMIT; index += 1)
-			await alice.rssFeeds.add({
-				url: `https://feeds.example.com/feed-${index}.xml`,
-			});
+			await expect(
+				alice.rssFeeds.add({
+					url: `https://feeds.example.com/feed-${index}.xml`,
+				}),
+			).resolves.toMatchObject({ ok: true });
 
 		await expect(
 			alice.rssFeeds.add({

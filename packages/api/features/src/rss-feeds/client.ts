@@ -44,12 +44,21 @@ function beforeDeadline<T>(promise: Promise<T>, signal: AbortSignal) {
 	});
 }
 
-function decode(bytes: Uint8Array) {
+/** The byte order mark decides first, then the response's charset, then the XML declaration. */
+export function decodeFeed(bytes: Uint8Array, contentType: string | null) {
 	if (bytes[0] === 0xff && bytes[1] === 0xfe)
 		return new TextDecoder("utf-16le").decode(bytes);
 	if (bytes[0] === 0xfe && bytes[1] === 0xff)
 		return new TextDecoder("utf-16be").decode(bytes);
-	return new TextDecoder().decode(bytes);
+	const declaration = new TextDecoder("latin1").decode(bytes.subarray(0, 200));
+	const charset =
+		/charset\s*=\s*["']?([\w.:-]+)/i.exec(contentType ?? "")?.[1] ??
+		/^<\?xml[^>]*\sencoding\s*=\s*["']([\w.:-]+)/i.exec(declaration)?.[1];
+	try {
+		return new TextDecoder(charset ?? "utf-8").decode(bytes);
+	} catch {
+		return new TextDecoder().decode(bytes);
+	}
 }
 
 async function readCapped(
@@ -82,7 +91,7 @@ async function readCapped(
 		bytes.set(chunk, offset);
 		offset += chunk.byteLength;
 	}
-	return decode(bytes);
+	return decodeFeed(bytes, response.headers.get("content-type"));
 }
 
 async function fetchWithin(

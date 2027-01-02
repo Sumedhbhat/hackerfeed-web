@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isAllowedFeedUrl } from "./client";
+import { decodeFeed, isAllowedFeedUrl } from "./client";
 import { parseFeed } from "./parse";
 
 const FEED_URL = "https://blog.example.com/feed.xml";
@@ -196,6 +196,45 @@ describe("reading a feed", () => {
 		expect(feed?.items.at(-1)?.title).toBe("Day 1");
 	});
 
+	test("keeps an undated post among more dated ones than it can hold", () => {
+		const dated = Array.from(
+			{ length: 60 },
+			(_, index) =>
+				`<item><guid>${index}</guid><title>Post ${index}</title><pubDate>${new Date(Date.UTC(2026, 0, index + 1)).toUTCString()}</pubDate></item>`,
+		);
+		const feed = parseFeed(
+			`<rss version="2.0"><channel><title>T</title>${dated.join("")}<item><guid>u</guid><title>Undated</title></item></channel></rss>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items).toHaveLength(50);
+		expect(feed?.items[0].title).toBe("Undated");
+	});
+
+	test("reads XHTML titles and summaries", () => {
+		const feed = parseFeed(
+			`<feed xmlns="http://www.w3.org/2005/Atom"><title>T</title><entry>
+				<id>urn:example:1</id>
+				<title type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">Hello</div></title>
+				<summary type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><style>p{}</style><p>One.</p><p>Two.</p></div></summary>
+			</entry></feed>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items).toMatchObject([
+			{ title: "Hello", summary: "One. Two." },
+		]);
+	});
+
+	test("accepts a post that only quotes an entity declaration", () => {
+		const feed = parseFeed(
+			`<rss version="2.0"><channel><title>T</title><item><title>XML</title><description><![CDATA[Write &lt;!ENTITY: <!ENTITY example "value">]]></description></item></channel></rss>`,
+			FEED_URL,
+		);
+
+		expect(feed?.items).toHaveLength(1);
+	});
+
 	test("links a GUID only when it is a permalink URL", () => {
 		const feed = parseFeed(
 			`<rss><channel><title>T</title>
@@ -256,4 +295,36 @@ describe("feed addresses", () => {
 	])("blocks %s", (url) => {
 		expect(isAllowedFeedUrl(new URL(url))).toBe(false);
 	});
+});
+
+describe("a feed's encoding", () => {
+	const latin1 = (text: string) =>
+		Uint8Array.from(text, (character) => character.charCodeAt(0));
+
+	test.each([
+		[
+			"the response's charset",
+			"<rss>Caf\u00e9</rss>",
+			"text/xml; charset=ISO-8859-1",
+		],
+		[
+			"the XML declaration",
+			'<?xml version="1.0" encoding="ISO-8859-1"?><rss>Caf\u00e9</rss>',
+			"text/xml",
+		],
+	])("comes from %s", (_, text, contentType) => {
+		expect(decodeFeed(latin1(text), contentType)).toBe(text);
+	});
+
+	test.each([null, "text/xml; charset=nonsense"])(
+		"is UTF-8 when the content type is %s",
+		(contentType) => {
+			expect(
+				decodeFeed(
+					new TextEncoder().encode("<rss>Caf\u00e9</rss>"),
+					contentType,
+				),
+			).toBe("<rss>Caf\u00e9</rss>");
+		},
+	);
 });
