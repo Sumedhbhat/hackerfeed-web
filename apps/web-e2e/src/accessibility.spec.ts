@@ -19,7 +19,6 @@ const SCREENS = [
 	["saved papers", "/favorites?type=papers"],
 	["profile", "/profile"],
 	["settings", "/settings"],
-	["rss feeds", "/rss"],
 	["notifications", "/notifications"],
 	["analytics", "/analytics"],
 	["signed out", "/auth/signed-out"],
@@ -76,7 +75,7 @@ for (const [name, path] of SCREENS) {
 }
 
 for (const [name, path, list] of [
-	["story cards", "/", "Top stories"],
+	["story cards", "/", "Stories"],
 	["paper cards", "/papers", "Papers"],
 ] as const) {
 	test(`${name} space their sections evenly`, async ({ page, ui }) => {

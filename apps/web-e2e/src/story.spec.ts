@@ -69,6 +69,7 @@ for (const { entry, story, link } of storyLinks) {
 		ui,
 	}) => {
 		await open(page, "/");
+		await ui.button({ name: /^Load \d+ more/ }).click();
 		await link(ui).click();
 		await expect(ui.status({ name: "Loading story" })).toBeVisible();
 		await expect(page).toHaveURL(`/story/${story?.id}`);

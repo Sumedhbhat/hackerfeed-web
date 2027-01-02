@@ -8,6 +8,7 @@ export async function open(page: Page, path: string) {
 	const ui = roles(page);
 	await expect(ui.main()).toBeVisible();
 	await expect(ui.status({ name: /^Loading/ })).toHaveCount(0);
+	await expect(ui.main().locator("[aria-busy=true]")).toHaveCount(0);
 }
 
 export async function axeViolations(page: Page) {
