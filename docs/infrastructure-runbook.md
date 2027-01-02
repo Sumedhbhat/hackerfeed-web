@@ -18,10 +18,10 @@ login.
 | Preview minter | `preview-token` secret `CLOUDFLARE_API_TOKEN` | Upload preview `token` and `revoke` jobs |
 | Preview sealing key | `preview` and `preview-token` secret `PREVIEW_TOKEN_KEY`, written by `infra/src/github/preview.ts` | handing each upload token between jobs |
 
-`dev` and `production` also need `CLOUDFLARE_ACCOUNT_ID`, `VITE_WORKOS_CLIENT_ID`
-(that WorkOS environment's client ID), `VITE_SENTRY_DSN` and `SENTRY_AUTH_TOKEN`.
-`preview` and `preview-token` need `CLOUDFLARE_ACCOUNT_ID`. No environment stores
-a token that can upload previews.
+All four environments need the variable `CLOUDFLARE_ACCOUNT_ID`; an account ID
+isn't a secret. `dev` and `production` also need the secrets
+`VITE_WORKOS_CLIENT_ID` (that WorkOS environment's client ID), `VITE_SENTRY_DSN`
+and `SENTRY_AUTH_TOKEN`. No environment stores a token that can upload previews.
 
 `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are optional: with both, the API
 sends Web Push and the web build offers it; otherwise notifications stay in the
@@ -170,8 +170,8 @@ In order; until step 1, any pusher could read a minter stored in
 1. Create `preview-token` limited to master (or let a production deploy create
    it) and confirm its branch policy under **Settings** > **Environments**.
 2. Approve a production deploy to write `PREVIEW_TOKEN_KEY`.
-3. Create the preview minter and store it with `CLOUDFLARE_ACCOUNT_ID` in
-   `preview-token`.
+3. Create the preview minter and store it in `preview-token`, next to the
+   `CLOUDFLARE_ACCOUNT_ID` variable.
 4. Remove **Account API Tokens: Edit** from the production token.
 5. Check a pull request gets a preview and no `hackerfeed-preview-pr-*` token
    remains.

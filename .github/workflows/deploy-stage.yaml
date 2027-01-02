@@ -41,7 +41,7 @@ jobs:
     permissions:
       contents: read
     env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       DO_NOT_TRACK: "1"
     steps:
       - uses: actions/checkout@v7

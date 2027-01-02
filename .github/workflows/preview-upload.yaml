@@ -63,7 +63,7 @@ jobs:
         uses: ./.github/actions/preview-token/mint
         with:
           pull-request: ${{ github.event.workflow_run.pull_requests[0].number }}
-          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           minter: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           key: ${{ secrets.PREVIEW_TOKEN_KEY }}
 
@@ -134,7 +134,7 @@ jobs:
           bunx alchemy state read --config preview.run.ts "hackerfeed-preview/pr-${PR_NUMBER}/output" --no-input --log-level none > "$RUNNER_TEMP/preview.json"
         env:
           DO_NOT_TRACK: "1"
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ steps.upload-token.outputs.token }}
           CLOUDFLARE_WORKERS_SUBDOMAIN: kgqk4vdcfq
 
@@ -180,5 +180,5 @@ jobs:
         uses: ./.github/actions/preview-token/revoke
         with:
           token-id: ${{ needs.token.outputs.id }}
-          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           minter: ${{ secrets.CLOUDFLARE_API_TOKEN }}
