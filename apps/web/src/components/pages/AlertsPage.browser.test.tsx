@@ -5,19 +5,16 @@ import { afterEach, expect, it, vi } from "vitest";
 import { renderWithQueryClient } from "#/test/renderWithQueryClient";
 import { AlertsPage } from "./AlertsPage";
 
-const query = vi.hoisted(() => ({
-	data: undefined as InterestOverview | undefined,
-	isError: false,
+const api = vi.hoisted(() => ({
+	overview: vi.fn<() => Promise<InterestOverview>>(),
 }));
 
+vi.mock("#/hooks/useAuthSession", () => ({
+	useAuthSession: () => ({ isLoading: false, user: { id: "reader" } }),
+}));
 vi.mock("#/hooks/useFeatureFlags", () => ({ useFeatureFlag: () => true }));
-vi.mock("#/hooks/useInterestAlerts", () => ({
-	useInterestOverview: () => ({ ...query }),
-	useInterestAlertActions: () => ({
-		updateSettings: {},
-		saveTopic: {},
-		removeTopic: {},
-	}),
+vi.mock("#/lib/rpc/client", () => ({
+	getApiClient: () => ({ interestAlerts: api }),
 }));
 vi.mock("@tanstack/react-router", async () => ({
 	createLink: (await import("#/test/createLinkMock")).createLinkMock,
@@ -46,24 +43,28 @@ const overview: InterestOverview = {
 
 afterEach(() => {
 	cleanup();
-	query.data = undefined;
-	query.isError = false;
+	api.overview.mockReset();
 });
 
-it("offers no controls until the reader's alerts load", () => {
-	const { rerender } = renderWithQueryClient(<AlertsPage />);
+it("offers no controls until the reader's alerts load", async () => {
+	let load = (_: InterestOverview) => {};
+	api.overview.mockReturnValue(
+		new Promise((resolve) => {
+			load = resolve;
+		}),
+	);
+	renderWithQueryClient(<AlertsPage />);
 	expect(screen.getByText("Loading alerts")).toBeTruthy();
 	expect(ui.query.button({ name: "Follow" })).toBeNull();
 
-	query.data = overview;
-	rerender(<AlertsPage />);
-	expect(ui.button({ name: "Unfollow rust" })).toBeTruthy();
+	load(overview);
+	expect(await screen.findByLabelText("Unfollow rust")).toBeTruthy();
 	expect(ui.query.button({ name: "Unfollow machine learning" })).toBeNull();
 });
 
-it("offers a retry when the alerts can't load", () => {
-	query.isError = true;
+it("offers a retry when the alerts can't load", async () => {
+	api.overview.mockRejectedValue(new Error("offline"));
 	renderWithQueryClient(<AlertsPage />);
-	expect(ui.button({ name: "Try again" })).toBeTruthy();
+	expect(await ui.find.button({ name: "Try again" })).toBeTruthy();
 	expect(screen.queryByText("Loading alerts")).toBeNull();
 });
