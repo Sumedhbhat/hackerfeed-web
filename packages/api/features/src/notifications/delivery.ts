@@ -32,6 +32,7 @@ export type DeliveryOptions = {
 
 export type DeliveryResult = {
 	instant: number;
+	stories: number;
 	digests: number;
 	pushes: number;
 };
@@ -171,7 +172,16 @@ export async function runNotificationDelivery(
 		nowIso,
 		new Date(now.getTime() - INSTANT_WINDOW_MS).toISOString(),
 	);
-	const notified = new Set(instant);
+	let stories: string[] = [];
+	try {
+		stories = await repository.fanOutStoryAlerts(
+			nowIso,
+			new Date(now.getTime() - INSTANT_WINDOW_MS).toISOString(),
+		);
+	} catch (error) {
+		logger.error("Story alert notifications could not be created", { error });
+	}
+	const notified = new Set([...instant, ...stories]);
 
 	const digested = await deliverDigests(repository, now, digestsPerRun);
 	for (const appUserId of digested) notified.add(appUserId);
@@ -188,7 +198,12 @@ export async function runNotificationDelivery(
 			logger.error("Web push delivery failed", { error });
 		}
 	}
-	return { instant: new Set(instant).size, digests: digested.length, pushes };
+	return {
+		instant: new Set(instant).size,
+		stories: new Set(stories).size,
+		digests: digested.length,
+		pushes,
+	};
 }
 
 export function pushSenderFrom(

@@ -71,9 +71,9 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification('HackerFeed', {
-      body: 'New research papers are waiting for you.',
+      body: 'New papers or stories you follow are waiting for you.',
       icon: '/logo192.png',
-      tag: 'hackerfeed-papers',
+      tag: 'hackerfeed-notifications',
       data: { url: '/notifications' },
     })
   );

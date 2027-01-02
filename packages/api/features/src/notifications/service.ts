@@ -5,6 +5,7 @@ import type {
 	NotificationMode,
 	NotificationSchedule,
 } from "@hackerfeed/entity-state/notifications";
+import { toAlertedStory } from "../interest-alerts/service";
 import {
 	createNotificationRepository,
 	type NotificationRow,
@@ -23,14 +24,26 @@ export type NotificationPreferences = {
 	timeZone: string | null;
 };
 
-const toNotification = (row: NotificationRow): Notification => ({
-	id: row.id,
-	kind: row.kind,
-	editionDate: row.editionDate,
-	paperCount: row.paperCount,
-	createdAt: row.createdAt,
-	read: row.readAt !== null,
-});
+function toNotifications(row: NotificationRow): Notification[] {
+	const base = {
+		id: row.id,
+		createdAt: row.createdAt,
+		read: row.readAt !== null,
+	};
+	if (row.kind === "story_alert")
+		return row.story
+			? [{ ...base, kind: row.kind, story: toAlertedStory(row.story) }]
+			: [];
+	if (row.editionDate === null || row.paperCount === null) return [];
+	return [
+		{
+			...base,
+			kind: row.kind,
+			editionDate: row.editionDate,
+			paperCount: row.paperCount,
+		},
+	];
+}
 
 const later = (a: string | null | undefined, b: string) => (a && a > b ? a : b);
 
@@ -130,7 +143,7 @@ export function createNotificationService(
 				repository.listNotifications(appUserId, LIST_LIMIT),
 				repository.countUnread(appUserId),
 			]);
-			return { items: rows.map(toNotification), unreadCount };
+			return { items: rows.flatMap(toNotifications), unreadCount };
 		},
 
 		markRead(appUserId: string, through: string) {

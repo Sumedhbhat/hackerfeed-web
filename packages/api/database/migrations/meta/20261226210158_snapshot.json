@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "df179f87-05d4-486b-bcb9-2089b18ba2cd",
+  "id": "b2e7157a-87eb-439f-b56c-fbee082770ef",
   "prevId": "f125cfa5-adc7-4f3f-bdd5-88933cbfa4ae",
   "tables": {
     "activity_events": {
@@ -507,6 +507,405 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "interest_alert_settings": {
+      "name": "interest_alert_settings",
+      "columns": {
+        "appUserId": {
+          "name": "appUserId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "sensitivity": {
+          "name": "sensitivity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'focused'"
+        },
+        "dailyLimit": {
+          "name": "dailyLimit",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 3
+        },
+        "lastCheckedAt": {
+          "name": "lastCheckedAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "interest_alert_settings_enabled_idx": {
+          "name": "interest_alert_settings_enabled_idx",
+          "columns": [
+            "enabled"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "interest_alert_settings_appUserId_app_users_id_fk": {
+          "name": "interest_alert_settings_appUserId_app_users_id_fk",
+          "tableFrom": "interest_alert_settings",
+          "tableTo": "app_users",
+          "columnsFrom": [
+            "appUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "interest_alert_settings_sensitivity_check": {
+          "name": "interest_alert_settings_sensitivity_check",
+          "value": "\"interest_alert_settings\".\"sensitivity\" in ('focused', 'balanced', 'broad')"
+        },
+        "interest_alert_settings_daily_limit_check": {
+          "name": "interest_alert_settings_daily_limit_check",
+          "value": "\"interest_alert_settings\".\"dailyLimit\" between 1 and 10"
+        }
+      }
+    },
+    "interest_alerts": {
+      "name": "interest_alerts",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "appUserId": {
+          "name": "appUserId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hnStoryId": {
+          "name": "hnStoryId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "points": {
+          "name": "points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "commentCount": {
+          "name": "commentCount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "postedAt": {
+          "name": "postedAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "topic": {
+          "name": "topic",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rule": {
+          "name": "rule",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "openedAt": {
+          "name": "openedAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feedback": {
+          "name": "feedback",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feedbackAt": {
+          "name": "feedbackAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "interest_alerts_app_user_id_created_at_idx": {
+          "name": "interest_alerts_app_user_id_created_at_idx",
+          "columns": [
+            "appUserId",
+            "createdAt"
+          ],
+          "isUnique": false
+        },
+        "interest_alerts_created_at_idx": {
+          "name": "interest_alerts_created_at_idx",
+          "columns": [
+            "createdAt"
+          ],
+          "isUnique": false
+        },
+        "interest_alerts_appUserId_hnStoryId_unique": {
+          "name": "interest_alerts_appUserId_hnStoryId_unique",
+          "columns": [
+            "appUserId",
+            "hnStoryId"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "interest_alerts_appUserId_app_users_id_fk": {
+          "name": "interest_alerts_appUserId_app_users_id_fk",
+          "tableFrom": "interest_alerts",
+          "tableTo": "app_users",
+          "columnsFrom": [
+            "appUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "interest_alerts_feedback_check": {
+          "name": "interest_alerts_feedback_check",
+          "value": "\"interest_alerts\".\"feedback\" is null or \"interest_alerts\".\"feedback\" in ('useful', 'not_interested')"
+        }
+      }
+    },
+    "interest_candidate_stories": {
+      "name": "interest_candidate_stories",
+      "columns": {
+        "hnStoryId": {
+          "name": "hnStoryId",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "points": {
+          "name": "points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "commentCount": {
+          "name": "commentCount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "postedAt": {
+          "name": "postedAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "lastSeenAt": {
+          "name": "lastSeenAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "interest_candidate_stories_posted_at_idx": {
+          "name": "interest_candidate_stories_posted_at_idx",
+          "columns": [
+            "postedAt"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "interest_topics": {
+      "name": "interest_topics",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "appUserId": {
+          "name": "appUserId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "normalized": {
+          "name": "normalized",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "interest_topics_appUserId_kind_normalized_unique": {
+          "name": "interest_topics_appUserId_kind_normalized_unique",
+          "columns": [
+            "appUserId",
+            "kind",
+            "normalized"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "interest_topics_appUserId_app_users_id_fk": {
+          "name": "interest_topics_appUserId_app_users_id_fk",
+          "tableFrom": "interest_topics",
+          "tableTo": "app_users",
+          "columnsFrom": [
+            "appUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "interest_topics_kind_check": {
+          "name": "interest_topics_kind_check",
+          "value": "\"interest_topics\".\"kind\" in ('term', 'site')"
+        },
+        "interest_topics_status_check": {
+          "name": "interest_topics_status_check",
+          "value": "\"interest_topics\".\"status\" in ('followed', 'muted')"
+        }
+      }
+    },
     "notification_schedules": {
       "name": "notification_schedules",
       "columns": {
@@ -616,14 +1015,14 @@
           "name": "editionDate",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "paperCount": {
           "name": "paperCount",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "createdAt": {
@@ -635,6 +1034,13 @@
         },
         "readAt": {
           "name": "readAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "storyAlertId": {
+          "name": "storyAlertId",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -679,6 +1085,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "notifications_storyAlertId_interest_alerts_id_fk": {
+          "name": "notifications_storyAlertId_interest_alerts_id_fk",
+          "tableFrom": "notifications",
+          "tableTo": "interest_alerts",
+          "columnsFrom": [
+            "storyAlertId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -686,7 +1105,7 @@
       "checkConstraints": {
         "notifications_kind_check": {
           "name": "notifications_kind_check",
-          "value": "\"notifications\".\"kind\" in ('new_papers', 'daily_digest')"
+          "value": "(\"notifications\".\"kind\" in ('new_papers', 'daily_digest') and \"notifications\".\"editionDate\" is not null and \"notifications\".\"paperCount\" is not null and \"notifications\".\"storyAlertId\" is null) or (\"notifications\".\"kind\" = 'story_alert' and \"notifications\".\"storyAlertId\" is not null)"
         }
       }
     },
@@ -1612,207 +2031,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "rss_feeds": {
-      "name": "rss_feeds",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "appUserId": {
-          "name": "appUserId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "siteUrl": {
-          "name": "siteUrl",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "lastFetchedAt": {
-          "name": "lastFetchedAt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "lastProblem": {
-          "name": "lastProblem",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "CURRENT_TIMESTAMP"
-        }
-      },
-      "indexes": {
-        "rss_feeds_appUserId_url_unique": {
-          "name": "rss_feeds_appUserId_url_unique",
-          "columns": [
-            "appUserId",
-            "url"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "rss_feeds_appUserId_app_users_id_fk": {
-          "name": "rss_feeds_appUserId_app_users_id_fk",
-          "tableFrom": "rss_feeds",
-          "tableTo": "app_users",
-          "columnsFrom": [
-            "appUserId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "rss_items": {
-      "name": "rss_items",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "feedId": {
-          "name": "feedId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "guid": {
-          "name": "guid",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "summary": {
-          "name": "summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "author": {
-          "name": "author",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "publishedAt": {
-          "name": "publishedAt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "fetchedAt": {
-          "name": "fetchedAt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "rss_items_feed_id_published_at_idx": {
-          "name": "rss_items_feed_id_published_at_idx",
-          "columns": [
-            "feedId",
-            "publishedAt"
-          ],
-          "isUnique": false
-        },
-        "rss_items_feedId_guid_unique": {
-          "name": "rss_items_feedId_guid_unique",
-          "columns": [
-            "feedId",
-            "guid"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "rss_items_feedId_rss_feeds_id_fk": {
-          "name": "rss_items_feedId_rss_feeds_id_fk",
-          "tableFrom": "rss_items",
-          "tableTo": "rss_feeds",
-          "columnsFrom": [
-            "feedId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

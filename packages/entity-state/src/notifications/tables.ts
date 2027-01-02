@@ -8,6 +8,7 @@ import {
 	unique,
 } from "drizzle-orm/sqlite-core";
 import { uuidPrimaryKey } from "../columns";
+import { interestAlerts } from "../interest-alerts/tables";
 import { appUsers } from "../users/tables";
 import { notificationKinds } from "./models";
 
@@ -37,10 +38,13 @@ export const notifications = sqliteTable(
 			.references(() => appUsers.id, { onDelete: "cascade" }),
 		kind: text({ enum: notificationKinds }).notNull(),
 		dedupeKey: text().notNull(),
-		editionDate: text().notNull(),
-		paperCount: integer().notNull(),
+		editionDate: text(),
+		paperCount: integer(),
 		createdAt: text().notNull(),
 		readAt: text(),
+		storyAlertId: text().references(() => interestAlerts.id, {
+			onDelete: "cascade",
+		}),
 	},
 	(table) => [
 		unique().on(table.appUserId, table.dedupeKey),
@@ -51,7 +55,7 @@ export const notifications = sqliteTable(
 		index("notifications_created_at_idx").on(table.createdAt),
 		check(
 			"notifications_kind_check",
-			sql`${table.kind} in ('new_papers', 'daily_digest')`,
+			sql`(${table.kind} in ('new_papers', 'daily_digest') and ${table.editionDate} is not null and ${table.paperCount} is not null and ${table.storyAlertId} is null) or (${table.kind} = 'story_alert' and ${table.storyAlertId} is not null)`,
 		),
 	],
 );

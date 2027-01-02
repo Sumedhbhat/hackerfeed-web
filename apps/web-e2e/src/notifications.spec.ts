@@ -51,11 +51,14 @@ test("the header bell counts unread notifications and opening the inbox reads th
 }) => {
 	await open(page, "/");
 
-	await ui.link({ name: "Notifications, 1 unread", exact: true }).click();
+	await ui.link({ name: "Notifications, 2 unread", exact: true }).click();
 
 	await expect(ui.heading({ level: 1, name: "Notifications" })).toBeVisible();
 	const inbox = ui.within(ui.list({ name: "Notifications" }));
 	await expect(inbox.link({ name: /just arrived$/ })).toBeVisible();
+	await expect(
+		inbox.link({ name: "The Components of Agent Memory", exact: true }),
+	).toBeVisible();
 	await expect(ui.link({ name: "Notifications", exact: true })).toBeVisible();
 
 	await inbox.link({ name: /just arrived$/ }).click();

@@ -6,6 +6,7 @@ import { createDatabaseContext } from "@hackerfeed/api-database/client";
 import { startLocalD1 } from "@hackerfeed/api-database/testing";
 import {
 	createFakeFeeds,
+	createFakeHackerNewsSearch,
 	createFakeHuggingFace,
 	createFakePushService,
 	interceptExternalServices,
@@ -38,9 +39,10 @@ function requireIntegrationTag(task: TestContext["task"]) {
  * - `api`: the API's request handler (`createHttpApi`) with real WorkOS
  *   token checks;
  *   `api.as("user_1")` is an API client signed in as that reader.
- * - `workos`, `huggingFace`, `pushService`: fakes for those services, with
- *   defaults a test can change (`huggingFace.failNext(503)`,
- *   `huggingFace.publish(...)`, `pushService.respondTo(endpoint, 410)`).
+ * - `workos`, `huggingFace`, `hackerNews`, `pushService`: fakes for those
+ *   services, with defaults a test can change (`huggingFace.failNext(503)`,
+ *   `huggingFace.publish(...)`, `hackerNews.post(...)`,
+ *   `pushService.respondTo(endpoint, 410)`).
  * - `feeds`: RSS sites under feeds.example.com (`feeds.publish(path, xml)`).
  * - `world`: the database already holding readers (`world.alice`, `world.bob`),
  *   shared stories and papers, and their saves, reads and appearance
@@ -65,6 +67,7 @@ export const test = base
 			workos: createFakeWorkos(signingKey),
 			huggingFace: createFakeHuggingFace(),
 			feeds: createFakeFeeds(),
+			hackerNews: createFakeHackerNewsSearch(),
 			pushService: createFakePushService(),
 		};
 		onCleanup(interceptExternalServices(Object.values(services)));
@@ -73,6 +76,7 @@ export const test = base
 	.extend("workos", ({ externalServices }) => externalServices.workos)
 	.extend("huggingFace", ({ externalServices }) => externalServices.huggingFace)
 	.extend("feeds", ({ externalServices }) => externalServices.feeds)
+	.extend("hackerNews", ({ externalServices }) => externalServices.hackerNews)
 	.extend("pushService", ({ externalServices }) => externalServices.pushService)
 	.extend("database", async ({ localD1, externalServices: _ }) => {
 		await localD1.wipe();

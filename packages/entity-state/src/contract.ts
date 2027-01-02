@@ -2,6 +2,7 @@ import { analyticsContract } from "./analytics/contract";
 import { palettesContract } from "./appearance/contract";
 import { favoritesContract } from "./favorites/contract";
 import { featureFlagsContract } from "./feature-flags/contract";
+import { interestAlertsContract } from "./interest-alerts/contract";
 import { notificationsContract } from "./notifications/contract";
 import { paperFavoritesContract } from "./paper-favorites/contract";
 import { papersContract } from "./papers/contract";
@@ -20,6 +21,7 @@ export const contract = {
 	rssFeeds: rssFeedsContract,
 	views: viewsContract,
 	featureFlags: featureFlagsContract,
+	interestAlerts: interestAlertsContract,
 	notifications: notificationsContract,
 };
 

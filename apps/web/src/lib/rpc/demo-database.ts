@@ -36,5 +36,14 @@ export async function createDemoDatabase(): Promise<DatabaseContext> {
 	await database.run(
 		sql`UPDATE rss_feeds SET "lastFetchedAt" = strftime(${iso}, "lastFetchedAt", ${seconds}), "createdAt" = strftime(${iso}, "createdAt", ${seconds})`,
 	);
+	await database.run(
+		sql`UPDATE interest_alerts SET "createdAt" = min(datetime("createdAt", ${days}, ${minutes}), datetime('now')), "postedAt" = min(datetime("postedAt", ${days}, ${minutes}), datetime('now')), "openedAt" = min(datetime("openedAt", ${days}, ${minutes}), datetime('now'))`,
+	);
+	await database.run(
+		sql`UPDATE notifications SET "createdAt" = strftime('%Y-%m-%dT%H:%M:%fZ', min(datetime("createdAt", ${days}, ${minutes}), datetime('now'))), "readAt" = CASE WHEN "readAt" IS NULL THEN NULL ELSE strftime('%Y-%m-%dT%H:%M:%fZ', min(datetime("readAt", ${days}, ${minutes}), datetime('now'))) END WHERE "kind" = 'story_alert'`,
+	);
+	await database.run(
+		sql`UPDATE interest_alert_settings SET "lastCheckedAt" = min(datetime("lastCheckedAt", ${days}, ${minutes}), datetime('now'))`,
+	);
 	return database;
 }

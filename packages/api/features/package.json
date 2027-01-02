@@ -6,6 +6,7 @@
 		"./errors": "./src/errors.ts",
 		"./feature-flags": "./src/feature-flags/service.ts",
 		"./ingestion": "./src/papers/ingestion.ts",
+		"./interest-alerts": "./src/interest-alerts/run.ts",
 		"./notifications": "./src/notifications/delivery.ts",
 		"./router": "./src/router.ts",
 		"./testing": "./src/testing/index.ts"
@@ -15,6 +16,7 @@
 		"@hackerfeed/api-database": "workspace:*",
 		"@hackerfeed/entity-state": "workspace:*",
 		"@hackerfeed/runtime": "workspace:*",
+		"@orpc/server": "1.16.6",
 		"drizzle-orm": "^0.45.3",
 		"fast-xml-parser": "5.12.1",
 		"zod": "^4.6.5"

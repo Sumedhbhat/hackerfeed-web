@@ -5,6 +5,7 @@ import * as authors from "./authors";
 import * as dailyPaperEntries from "./daily-paper-entries";
 import * as favorites from "./favorites";
 import * as ingestionRuns from "./ingestion-runs";
+import * as interestAlerts from "./interest-alerts";
 import * as notificationSchedules from "./notification-schedules";
 import * as notifications from "./notifications";
 import * as organizations from "./organizations";
@@ -41,6 +42,10 @@ export const fixtureTables = [
 	[schema.hfIngestionRuns, ingestionRuns.rows],
 	[schema.rssFeeds, rssFeeds.rows],
 	[schema.rssItems, rssItems.rows],
+	[schema.interestCandidateStories, interestAlerts.candidateRows],
+	[schema.interestAlertSettings, interestAlerts.settingsRows],
+	[schema.interestTopics, interestAlerts.topicRows],
+	[schema.interestAlerts, interestAlerts.rows],
 	[schema.notificationSchedules, notificationSchedules.rows],
 	[schema.notifications, notifications.rows],
 	[schema.pushSubscriptions, pushSubscriptions.rows],
