@@ -112,20 +112,25 @@ export function NotificationSettings() {
 		mode !== "off";
 
 	const modeChoice = (
-		<ToggleGroup
-			value={mode}
-			onValueChange={(next) =>
-				change([{ name: "paperNotifications", value: next }])
-			}
-			layout="segmented"
-			aria-labelledby="notifications-heading"
-		>
-			{notificationModeSchema.options.map((option) => (
-				<ToggleGroupItem key={option} variant="segment" value={option}>
-					{MODE_NAMES[option]}
-				</ToggleGroupItem>
-			))}
-		</ToggleGroup>
+		<>
+			<ToggleGroup
+				value={mode}
+				onValueChange={(next) =>
+					change([{ name: "paperNotifications", value: next }])
+				}
+				layout="segmented"
+				aria-labelledby="notifications-heading"
+			>
+				{notificationModeSchema.options.map((option) => (
+					<ToggleGroupItem key={option} variant="segment" value={option}>
+						{MODE_NAMES[option]}
+					</ToggleGroupItem>
+				))}
+			</ToggleGroup>
+			<Text tone="soft" size="xs" relaxed>
+				{MODE_HELP[mode]}
+			</Text>
+		</>
 	);
 
 	return (
@@ -156,9 +161,6 @@ export function NotificationSettings() {
 				) : (
 					<>
 						{modeChoice}
-						<Text tone="soft" size="xs" relaxed>
-							{MODE_HELP[mode]}
-						</Text>
 						{mode === "digest" ? (
 							<Field invalid={!timeValid}>
 								<FieldLabel>Digest time</FieldLabel>

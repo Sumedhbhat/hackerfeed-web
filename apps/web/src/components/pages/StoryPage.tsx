@@ -43,7 +43,7 @@ const COMMENT_PLACEHOLDERS: HackerNewsCommentRecord[] = fake.list(3, (i) => ({
 	by: fake.text(8, i),
 	text: fake.sentence(18 + i * 11, i),
 	time: null,
-	kids: [],
+	kids: i === 0 ? [fake.id(3, "number")] : [],
 	parent: 0,
 	type: "comment",
 	deleted: false,
