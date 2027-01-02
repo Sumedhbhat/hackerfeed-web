@@ -52,7 +52,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 			{
 				name: "description",
 				content:
-					"A fast Hacker News reader for top, new, and best stories with favorites and mobile-friendly reading flows.",
+					"A fast reader for Hacker News and your RSS feeds in one list, with favorites and mobile-friendly reading flows.",
 			},
 			...(["light", "dark"] as const).map((scheme) => ({
 				name: "theme-color",

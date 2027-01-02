@@ -1,6 +1,7 @@
 import type { DatabaseContext } from "@hackerfeed/api-database/client";
 import { DEFAULT_PALETTE } from "@hackerfeed/entity-state/appearance";
 import { DEFAULT_CHAT_PROVIDER } from "@hackerfeed/entity-state/chat-providers";
+import { DEFAULT_FEED_SETTINGS } from "@hackerfeed/entity-state/feed";
 import { DEFAULT_DIGEST_TIME } from "@hackerfeed/entity-state/notifications";
 import type {
 	SettingChange,
@@ -59,6 +60,18 @@ function toValues(changes: SettingChange[]): SettingsValues {
 			case "timeZone":
 				values.timeZone = change.value;
 				break;
+			case "feedWindow":
+				values.feedWindow = change.value;
+				break;
+			case "feedSummaries":
+				values.feedSummaries = change.value;
+				break;
+			case "hackerNews":
+				values.hackerNews = change.value;
+				break;
+			case "hackerNewsView":
+				values.hackerNewsView = change.value;
+				break;
 		}
 	}
 	return values;
@@ -95,6 +108,12 @@ export function createSettingsService(
 			paperNotifications: mode,
 			digestTime,
 			timeZone,
+			feedWindow: values?.feedWindow ?? DEFAULT_FEED_SETTINGS.feedWindow,
+			feedSummaries:
+				values?.feedSummaries ?? DEFAULT_FEED_SETTINGS.feedSummaries,
+			hackerNews: values?.hackerNews ?? DEFAULT_FEED_SETTINGS.hackerNews,
+			hackerNewsView:
+				values?.hackerNewsView ?? DEFAULT_FEED_SETTINGS.hackerNewsView,
 			saved: values !== null,
 		};
 	}

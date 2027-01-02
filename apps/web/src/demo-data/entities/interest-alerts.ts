@@ -87,7 +87,7 @@ export const createFrom = (
 };
 
 export const rows: InterestAlert[] = [
-	createFrom(146, {
+	createFrom(160, {
 		topic: "agent memory",
 		points: 412,
 		createdAt: sqliteAt("08:30:00"),
@@ -100,7 +100,7 @@ export const rows: InterestAlert[] = [
 		feedback: "useful",
 		feedbackAt: sqliteAt("07:55:00"),
 	}),
-	createFrom(200, {
+	createFrom(214, {
 		topic: "kevinboone.me",
 		points: 318,
 		createdAt: sqliteAt("06:30:00"),

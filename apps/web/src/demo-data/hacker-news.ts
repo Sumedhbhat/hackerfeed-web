@@ -25,3 +25,12 @@ export const feeds: Record<string, number[]> = Object.fromEntries(
 		list.map(({ story }) => story.id),
 	]),
 );
+
+const MINUTES_BETWEEN_ITEMS = 8;
+
+/** The higher an item's id, the later it was posted, ending a few minutes ago. */
+export function postedTime(id: number) {
+	const newest = items.reduce((latest, item) => Math.max(latest, item.id), 0);
+	const minutesAgo = (newest - id + 1) * MINUTES_BETWEEN_ITEMS;
+	return Math.floor(Date.now() / 1000) - minutesAgo * 60;
+}

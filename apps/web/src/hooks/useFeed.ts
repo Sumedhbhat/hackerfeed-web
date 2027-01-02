@@ -1,72 +1,114 @@
-import { useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
-import { useTransition } from "react";
+import type { HackerNewsView } from "@hackerfeed/entity-state/feed";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useFeedSettings } from "#/hooks/useFeedSettings";
 import { useHistoryEntryState } from "#/hooks/useHistoryEntryState";
+import { useRssItems } from "#/hooks/useRssFeeds";
+import { useStoriesLastViewed } from "#/hooks/useStoriesLastViewed";
+import { newestFirst, newestStoryIds, postsWithin } from "#/lib/feed/timeline";
 import {
 	feedStoryIdsQueryOptions,
-	type HackerNewsFeedKey,
 	PAGE_SIZE,
 	storyQueryOptions,
 } from "#/lib/hacker-news/queries";
 
-export enum FeedStatus {
-	Empty = "empty",
-	Ready = "ready",
-}
-
-export type UseFeedReturn = {
-	isPending: boolean;
-	displayedIds: number[];
-	nextBatchIds: number[];
-	storyQueries: ReturnType<
-		typeof useSuspenseQueries<ReturnType<typeof storyQueryOptions>[]>
-	>;
-	hasMore: boolean;
-	nextBatchSize: number;
-	activeStatus: FeedStatus;
-	loadMore: () => void;
-	refetch: () => void;
-};
-
-export function useFeed(feed: HackerNewsFeedKey): UseFeedReturn {
+/** Hacker News and the reader's RSS feeds as one list, newest first. */
+export function useFeed() {
+	const queryClient = useQueryClient();
+	const { settings } = useFeedSettings();
+	const view = settings.hackerNewsView;
 	const [loadedCount, setLoadedCount] = useHistoryEntryState(
-		`feed:${feed}:loaded`,
+		"feed:loaded",
 		PAGE_SIZE,
 	);
-	const [isPending, startTransition] = useTransition();
+	const [opened, setOpened] = useHistoryEntryState<{
+		view: HackerNewsView;
+		ids: number[];
+	} | null>("feed:ids", null);
 
-	const idsQuery = useSuspenseQuery(feedStoryIdsQueryOptions(feed));
-	const allIds = idsQuery.data ?? [];
-	const displayedIds = allIds.slice(0, loadedCount);
-	const hasMore = allIds.length > loadedCount;
-	const nextBatchSize = Math.min(allIds.length - loadedCount, PAGE_SIZE);
-	const nextBatchIds = allIds.slice(loadedCount, loadedCount + PAGE_SIZE);
-
-	const storyQueries = useSuspenseQueries({
-		queries: displayedIds.map((id) => storyQueryOptions(id)),
+	const ranking = useQuery({
+		...feedStoryIdsQueryOptions(view),
+		enabled: settings.hackerNews,
 	});
+	const rss = useRssItems();
 
-	const activeStatus: FeedStatus =
-		allIds.length === 0 ? FeedStatus.Empty : FeedStatus.Ready;
+	// The list stays as it was opened; newer stories wait for the reader to ask.
+	const latest = ranking.data;
+	const isOpened = opened?.view === view;
+	useEffect(() => {
+		if (latest && !ranking.isFetching && !isOpened)
+			setOpened({ view, ids: latest });
+	}, [latest, ranking.isFetching, isOpened, view, setOpened]);
 
-	const loadMore = () => {
-		startTransition(() => {
-			setLoadedCount((prev) => prev + PAGE_SIZE);
-		});
-	};
+	const ids = settings.hackerNews
+		? newestStoryIds(view, (isOpened ? opened.ids : latest) ?? [])
+		: [];
+	const newCount =
+		isOpened && latest && ids.length > 0
+			? newestStoryIds(view, latest).filter((id) => id > ids[0]).length
+			: 0;
 
-	const refetch = () => {
-		idsQuery.refetch();
-	};
+	const loadedIds = ids.slice(0, loadedCount);
+	const stories = useQueries({ queries: loadedIds.map(storyQueryOptions) });
+	const lastViewed = useStoriesLastViewed(loadedIds);
+
+	const moreIds = ids.length - loadedIds.length;
+	const allFailed =
+		stories.length > 0 && stories.every((story) => story.isLoadingError);
+	const { rows, remaining } = newestFirst(
+		loadedIds.map((id, index) => ({
+			id,
+			story: stories[index].isLoadingError ? null : stories[index].data,
+		})),
+		postsWithin(rss.data ?? [], settings.feedWindow),
+		{ limit: loadedCount, moreStories: moreIds > 0 && !allFailed },
+	);
+
+	const rankingPending = settings.hackerNews && !isOpened && ranking.isPending;
+	const isPending =
+		rankingPending ||
+		rows.some((row) => row.source === "pending") ||
+		(rows.length === 0 && rss.isPending);
+
+	const allDeleted =
+		rows.length === 0 && moreIds > 0 && !isPending && !allFailed;
+	useEffect(() => {
+		if (allDeleted) setLoadedCount((count) => count + PAGE_SIZE);
+	}, [allDeleted, setLoadedCount]);
+
+	const nextIds = ids.slice(loadedCount, loadedCount + PAGE_SIZE).join();
+	useEffect(() => {
+		if (isPending || !nextIds) return;
+		for (const id of nextIds.split(",").map(Number))
+			queryClient.prefetchQuery(storyQueryOptions(id));
+	}, [isPending, nextIds, queryClient]);
 
 	return {
-		isPending,
-		displayedIds,
-		nextBatchIds,
-		storyQueries,
-		hasMore,
-		nextBatchSize,
-		activeStatus,
-		loadMore,
-		refetch,
+		rows: rankingPending ? [] : rows,
+		lastViewed,
+		isPending: isPending || allDeleted,
+		settings,
+		newCount,
+		hackerNewsFailed:
+			settings.hackerNews &&
+			((ranking.isLoadingError && !isOpened) ||
+				stories.some((story) => story.isLoadingError)),
+		rssFailed: rss.isLoadingError,
+		nextBatchSize: Math.min(PAGE_SIZE, remaining + moreIds),
+		loadMore: () => setLoadedCount((count) => count + PAGE_SIZE),
+		showNew: () => {
+			if (!latest) return;
+			setOpened({ view, ids: latest });
+			setLoadedCount(PAGE_SIZE);
+		},
+		retry: () => {
+			for (const query of [ranking, rss, ...stories])
+				if (query.isLoadingError) query.refetch();
+		},
+		refresh: () => {
+			if (settings.hackerNews) ranking.refetch();
+			rss.refetch();
+			setOpened(null);
+		},
 	};
 }

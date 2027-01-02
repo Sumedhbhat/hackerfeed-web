@@ -15,6 +15,8 @@ import * as paperFavorites from "./paper-favorites";
 import * as paperKeywords from "./paper-keywords";
 import * as papers from "./papers";
 import * as pushSubscriptions from "./push-subscriptions";
+import * as rssFeeds from "./rss-feeds";
+import * as rssItems from "./rss-items";
 import * as stories from "./stories";
 import * as userPreferences from "./user-preferences";
 import * as userSettings from "./user-settings";
@@ -38,6 +40,8 @@ export const fixtureTables = [
 	[schema.hfPaperKeywords, paperKeywords.rows],
 	[schema.hfDailyPaperEntries, dailyPaperEntries.rows],
 	[schema.hfIngestionRuns, ingestionRuns.rows],
+	[schema.rssFeeds, rssFeeds.rows],
+	[schema.rssItems, rssItems.rows],
 	[schema.interestCandidateStories, interestAlerts.candidateRows],
 	[schema.interestAlertSettings, interestAlerts.settingsRows],
 	[schema.interestTopics, interestAlerts.topicRows],

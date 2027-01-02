@@ -31,9 +31,15 @@ export function FieldFrame({
 /** Single-line text input. */
 export function TextInput({
 	variant = "field",
+	grow = false,
 	...props
 }: Omit<Input.Props, "className" | "style" | "render"> & {
 	variant?: keyof typeof INPUT_VARIANT;
+	/** Fill the rest of the row it sits in. */
+	grow?: boolean;
 }) {
-	return <Input className={INPUT_VARIANT[variant] || undefined} {...props} />;
+	const className = grow
+		? `${INPUT_VARIANT[variant]} min-w-0 flex-1`
+		: INPUT_VARIANT[variant];
+	return <Input className={className || undefined} {...props} />;
 }

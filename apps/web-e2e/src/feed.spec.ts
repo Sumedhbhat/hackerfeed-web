@@ -1,9 +1,9 @@
 import { open } from "./support/checks";
 import {
 	articleStory,
-	bestStories,
 	discussionStory,
-	newestStory,
+	readStory,
+	unreadStory,
 } from "./support/data";
 import { expect, test } from "./support/fixtures";
 
@@ -29,6 +29,7 @@ test("Ask HN and Show HN posts open their discussion here", async ({
 	ui,
 }) => {
 	await open(page, "/");
+	await ui.button({ name: /^Load \d+ more/ }).click();
 	const title = (discussionStory.title ?? "").replace(/^(Ask|Show) HN: /, "");
 	await ui
 		.within(ui.heading({ name: title }))
@@ -37,21 +38,28 @@ test("Ask HN and Show HN posts open their discussion here", async ({
 	await expect(page).toHaveURL(`/story/${discussionStory.id}`);
 });
 
-test("Top, New and Best switch the feed", async ({ page, ui }) => {
+test("Hacker News and RSS posts share one list, newest first", async ({
+	page,
+	ui,
+}) => {
 	await open(page, "/");
-	await ui.tab({ name: "New" }).click();
-	await expect(ui.tab({ name: "New", selected: true })).toBeVisible();
-	await expect(
-		ui
-			.within(ui.list({ name: "New stories" }))
-			.listitem()
-			.first(),
-	).toContainText(newestStory.title ?? "");
+	await expect(ui.tab()).toHaveCount(0);
+	const cards = ui.within(ui.list({ name: "Stories" })).listitem();
+	await expect(cards.filter({ hasText: "Hacker News" })).not.toHaveCount(0);
+	await expect(cards.filter({ hasText: "Systems Weekly" })).not.toHaveCount(0);
+	await expect(cards.filter({ hasText: "Paper Trail" })).not.toHaveCount(0);
+
+	const minutes: Record<string, number> = { minute: 1, hour: 60, day: 1440 };
+	const ages = (await cards.allInnerTexts()).map((text) => {
+		const age = /(\d+) (minute|hour|day)s? ago/i.exec(text);
+		return age ? Number(age[1]) * minutes[age[2]] : 0;
+	});
+	expect(ages).toEqual([...ages].sort((a, b) => a - b));
 });
 
 test("Load more puts focus on the first new story", async ({ page, ui }) => {
 	await open(page, "/");
-	const stories = ui.within(ui.list({ name: "Top stories" })).listitem();
+	const stories = ui.within(ui.list({ name: "Stories" })).listitem();
 	const before = await stories.count();
 	await ui.button({ name: /^Load \d+ more/ }).click();
 	await expect(stories).not.toHaveCount(before);
@@ -77,25 +85,20 @@ test("Back from a story returns focus to the link that opened it", async ({
 	await expect(comments).toBeFocused();
 });
 
-test("Back while a story is still loading keeps the feed's tab, stories, scroll and focus", async ({
+test("Back while a story is still loading keeps the feed's stories, scroll and focus", async ({
 	page,
 	ui,
 }) => {
 	await open(page, "/");
-	await ui.tab({ name: "Best" }).click();
-	const stories = ui.within(ui.list({ name: "Best stories" })).listitem();
+	const stories = ui.within(ui.list({ name: "Stories" })).listitem();
 	await expect(stories.first()).toBeVisible();
 	const firstBatch = await stories.count();
 	await ui.button({ name: /^Load \d+ more/ }).click();
 	await expect(stories).not.toHaveCount(firstBatch);
+	await expect(ui.main().locator("[aria-busy=true]")).toHaveCount(0);
 	const loaded = await stories.count();
 	// A story with comments still to fetch, so it opens with the skeleton.
-	const withComments = bestStories.findIndex(
-		(story, index) => index >= firstBatch && story.kids?.length,
-	);
-	const comments = ui
-		.within(stories.nth(withComments))
-		.link({ name: /^\d+ comments?: / });
+	const comments = ui.link({ name: /^[1-9]\d* comments?: / }).last();
 	await comments.scrollIntoViewIfNeeded();
 	await comments.focus();
 	const scrolled = await page.evaluate(() => window.scrollY);
@@ -104,7 +107,6 @@ test("Back while a story is still loading keeps the feed's tab, stories, scroll 
 	await expect(ui.status({ name: "Loading story" })).toBeVisible();
 	await page.goBack();
 
-	await expect(ui.tab({ name: "Best", selected: true })).toBeVisible();
 	await expect(stories).toHaveCount(loaded);
 	await expect(comments).toBeFocused();
 	await expect
@@ -126,18 +128,22 @@ test("stories the reader opened before, on any device, stay greyed like visited 
 	ui,
 }) => {
 	await open(page, "/");
-	const cards = ui.within(ui.list({ name: "Top stories" })).listitem();
-	const title = (card: typeof cards) =>
-		ui.within(ui.within(card).heading({ level: 2 })).link();
-	await expect(title(cards.first())).toHaveAttribute("data-viewed");
+	const title = (story: typeof unreadStory) =>
+		ui
+			.list({ name: "Stories" })
+			.getByText((story.title ?? "").replace(/^(Ask|Show) HN: /, ""), {
+				exact: true,
+			});
+	await ui.button({ name: /^Load \d+ more/ }).click();
+	await ui.button({ name: /^Load \d+ more/ }).click();
+	await expect(title(readStory)).toHaveAttribute("data-viewed");
 
-	const unread = cards.nth(11);
-	await expect(title(unread)).not.toHaveAttribute("data-viewed");
+	await expect(title(unreadStory)).not.toHaveAttribute("data-viewed");
 	await ui
-		.within(unread)
 		.link({ name: /^\d+ comments?: / })
+		.and(page.locator(`[href="/story/${unreadStory.id}"]`))
 		.click();
-	await expect(page).toHaveURL(/\/story\/\d+$/);
+	await expect(page).toHaveURL(`/story/${unreadStory.id}`);
 	await page.goBack();
-	await expect(title(cards.nth(11))).toHaveAttribute("data-viewed");
+	await expect(title(unreadStory)).toHaveAttribute("data-viewed");
 });

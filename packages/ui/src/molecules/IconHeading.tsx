@@ -7,12 +7,14 @@ import { Icon } from "../atoms/Icon";
 export function IconHeading({
 	icon,
 	id,
+	breakAnywhere,
 	level = 2,
 	children,
 }: {
 	icon: LucideIcon;
 	id?: string;
-	level?: 2 | 3;
+	breakAnywhere?: boolean;
+	level?: 2 | 3 | 4;
 	children: ReactNode;
 }) {
 	return (
@@ -20,7 +22,7 @@ export function IconHeading({
 			<span className="flex text-ink-soft">
 				<Icon icon={icon} size={16} />
 			</span>
-			<Heading level={level} size="small" id={id}>
+			<Heading level={level} size="small" id={id} breakAnywhere={breakAnywhere}>
 				{children}
 			</Heading>
 		</div>

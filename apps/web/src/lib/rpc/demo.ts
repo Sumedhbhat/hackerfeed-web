@@ -1,9 +1,12 @@
 import { createInMemoryApi } from "@hackerfeed/api-pipeline/in-memory";
 import { demoUser } from "#/demo-data/entities/app-users";
+import { demoFeedFetch } from "#/demo-data/rss-feeds";
 import { createDemoDatabase } from "./demo-database";
 
 export async function createDemoApi() {
-	return createInMemoryApi(await createDemoDatabase(), demoUser.workosUserId);
+	return createInMemoryApi(await createDemoDatabase(), demoUser.workosUserId, {
+		fetch: demoFeedFetch,
+	});
 }
 
 let browserApi: ReturnType<typeof createDemoApi> | undefined;

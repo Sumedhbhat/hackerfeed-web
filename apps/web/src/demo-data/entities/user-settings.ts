@@ -12,6 +12,10 @@ export const demoSettings: UserSettings = {
 	paperNotifications: null,
 	digestTime: null,
 	timeZone: null,
+	feedWindow: null,
+	feedSummaries: null,
+	hackerNews: null,
+	hackerNewsView: null,
 	updatedAt: sqliteAt("09:00:00"),
 };
 

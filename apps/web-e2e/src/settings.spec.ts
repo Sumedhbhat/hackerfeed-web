@@ -146,7 +146,7 @@ for (const palette of ["Ember", "Iris", "Midnight", "Sunset"]) {
 			expect(await axeViolations(page)).toEqual([]);
 
 			await ui.link({ name: "Stories" }).click();
-			await ui.list({ name: "Top stories" }).waitFor();
+			await ui.list({ name: "Stories" }).waitFor();
 			await settled(page);
 			expect(await axeViolations(page)).toEqual([]);
 		});

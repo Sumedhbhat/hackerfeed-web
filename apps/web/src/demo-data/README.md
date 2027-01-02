@@ -28,12 +28,14 @@ createFrom({
 });
 ```
 
-- `hn-stories.ts` and `hn-comments.ts`: the Top, New and Best feeds, each an
-  array of `createFrom` calls in the order the feed shows, as
+- `hn-stories.ts` and `hn-comments.ts`: the Top, New and Best rankings, each an
+  array of `createFrom` calls in ranking order, as
   `HackerNewsStoryRecord` and `HackerNewsCommentRecord` from
   `@hackerfeed/entity-state/hacker-news`. Show HN and Ask HN
   posts are the same story type made from the `showHn` or `askHn` template.
-  A story in two feeds is declared once above the lists. Every story and
+  A story in two rankings is declared once above the lists. The feed is newest
+  first, so the demo API dates items by id: the higher, the later, ending a few
+  minutes ago. Every story and
   comment arrives after a simulated network delay (`DEMO_ITEM_LATENCY_MS` in
   `src/lib/hacker-news/demo-api.ts`), so previews and e2e tests show the same
   loading states readers see.
@@ -44,6 +46,13 @@ createFrom({
   organizations, keywords, the day's edition) plus the demo reader's own rows
   (saved stories and papers, activity, a palette). `entities/index.ts` lists
   every table with its rows.
+- `rss-feeds.ts`: made-up blogs on example domains (unlike the stories and
+  papers, no real site's posts are invented). The demo API's `fetch` serves
+  them as RSS or Atom, with post times counting back from now; any other
+  address goes to the network, where CORS usually stops it, so previews show
+  a failed check too. `entities/rss-feeds.ts` and `entities/rss-items.ts`
+  hold the two feeds the demo reader already follows; the demo database moves
+  their times up to now.
 - `hacker-news.ts` serves the feeds as those records, which the app's
   normalization of API responses leaves unchanged; preview builds (`VITE_DEMO_DATA=true`) answer Hacker News requests from it
   (`src/lib/hacker-news/demo-api.ts`). `defaults.ts` holds the demo day
